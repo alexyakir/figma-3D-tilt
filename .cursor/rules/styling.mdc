@@ -1,0 +1,87 @@
+---
+alwaysApply: true
+---
+
+# Styling
+
+## Core Idea
+
+Use utilities for common patterns, custom styles for special cases.
+
+**Stack**: Tailwind + shadcn/ui + SCSS (sparingly)
+
+---
+
+## Utility-First
+
+**Use utilities for**: Spacing, colors, typography, flexbox, grid, hover/focus states, responsive design
+
+**Class order**:
+
+1. Layout (`flex`, `w-[150px]`)
+2. Visual (`bg-*`, `border-*`, `shadow-*`)
+3. Typography (`text-sm`, `font-bold`)
+4. Transform/Animation (`transition-all`, `duration-300`)
+5. Interaction (`hover:*`, `active:*`)
+6. Conditional states (last)
+
+```typescript
+className={cn(
+  "flex items-center",           // layout
+  "bg-white rounded-lg",          // visual
+  isActive && "shadow-lg"         // conditional
+)}
+```
+
+---
+
+## Custom Styles
+
+**Write custom SCSS only for**:
+
+- Complex selectors (`:has()`, `:not()`)
+- CSS variables that cascade
+- Animation keyframes
+- Browser workarounds
+
+Keep minimal. Target 1-2 rules per file.
+
+---
+
+## CSS Naming
+
+Use `${compKey}-{element}-{modifier}` pattern:
+
+```scss
+.user-card {
+  // Base component styles
+}
+
+.user-card-title {
+  // Element style
+}
+
+.user-card-button-active {
+  // Element with modifier
+}
+```
+
+**Pattern**: Single dash separates everything. No `__` or `--`.
+
+---
+
+## Animation
+
+**Prefer CSS transitions**: Define `transition`, change values via state, browser handles animation.
+
+**Use keyframes for**: Multi-step animations, repeating animations, non-state-driven motion.
+
+**Performance**: Animate `transform` and `opacity` (GPU-accelerated), avoid `width`/`height`/`top`/`left` (reflows).
+
+---
+
+## Anti-Patterns
+
+❌ Repeated long className strings → extract component  
+❌ Custom CSS for common patterns → use utilities  
+❌ Magic number spacing → use design system scale

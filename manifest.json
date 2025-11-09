@@ -1,0 +1,7 @@
+{
+  "name": "Figma Plugin Starter",
+  "api": "1.0.0",
+  "editorType": ["figma"],
+  "main": "dist/code.js",
+  "ui": "dist/ui.html"
+}

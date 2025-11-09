@@ -1,0 +1,154 @@
+---
+alwaysApply: true
+---
+
+# Code Quality
+
+## Core Idea
+
+Maintain quality continuously, not in cleanup phases. Technical debt accumulates when quality is deferred.
+
+---
+
+## Evaluation Process
+
+When deep-evaluating code:
+
+1. **Understand context** - Read related files, understand goals
+2. **Check actual usage** - Search for function calls, verify imports are used
+3. **Identify dead code** - Unused imports, unreferenced variables, uncalled functions
+4. **Verify state necessity** - Can component be stateless?
+5. **Confirm dependencies** - Are imports actually needed?
+6. **Test behavior** - Ensure zero functional changes after refactoring
+
+---
+
+## Remove
+
+❌ Unused imports  
+❌ Variables declared but never referenced  
+❌ Generated values nothing consumes  
+❌ Functions nobody calls  
+❌ CSS classes with no corresponding rules  
+❌ Array wrappers when not needed
+
+---
+
+## Keep
+
+✅ Convention-required code (framework exports, config files)  
+✅ State that affects UX (animation masking, drag feedback)  
+✅ All functionality (even if seemingly simple)
+
+---
+
+## Refactoring Standards
+
+**Zero behavior change**: User-facing behavior must be identical.
+
+**Test after every change**: Make small change → run linter → fix errors → repeat.
+
+**Incremental changes**: Change one thing at a time. Isolate failures.
+
+**Functional patterns preferred**:
+- **Immutability**: Create new data rather than mutating existing. Signals intent clearly—this value won't change.
+- **Declarative transformations**: Describe what you want, not how to get it. Let language features handle iteration.
+- **Pure functions**: Given same inputs, always return same output. No hidden dependencies or side effects.
+- **Expression-oriented**: Values over statements. Compute results directly rather than building them step-by-step.
+
+```typescript
+// Good - declarative, immutable
+const active = items.filter(item => item.status === 'active')
+const updated = slots.map(slot => ({ ...slot, selected: slot.id === id }))
+
+// Avoid - imperative, mutations
+let active = []
+for (let item of items) {
+  if (item.status === 'active') active.push(item)
+}
+for (let slot of slots) {
+  if (slot.id === id) slot.selected = true
+}
+
+// Good - expression-oriented
+const greeting = isLoggedIn ? `Hello ${name}` : 'Welcome'
+
+// Avoid - statement-oriented
+let greeting
+if (isLoggedIn) {
+  greeting = `Hello ${name}`
+} else {
+  greeting = 'Welcome'
+}
+```
+
+**When to extract vs inline**:
+- **Extract to function**: Repeated logic (3+ places), complex transformations, or needs descriptive naming
+- **Keep inline**: Simple checks, single use, or when extraction adds no clarity
+
+**Principle**: Abstraction should reduce cognitive load, not increase it. If reading the actual code is clearer than calling a function, keep it inline.
+
+```typescript
+// Good - inline is clearer
+const hasAlpha = 'a' in color
+
+// Bad - over-abstraction
+import { hasAlpha } from './utils'
+const hasAlpha = hasAlpha(color)
+
+// Good - complex logic extracted
+function calculateButtonPadding(size: 'sm' | 'md' | 'lg') {
+  const base = size === 'sm' ? 8 : size === 'md' ? 12 : 16
+  return { x: base * 1.5, y: base }
+}
+```
+
+**Document non-obvious decisions**:
+```typescript
+// Good
+// State needed for drag animation masking
+const [isDragging, setIsDragging] = useState(false)
+
+// Bad
+// Get user name (obvious)
+const name = user.name
+```
+
+---
+
+## Lint Discipline
+
+- Fix errors immediately (fresh context makes fixes easier)
+- No commits with errors (clean git history)
+- Use tooling, not manual search
+- Address root causes, not symptoms
+
+---
+
+## Cleanup Protocol
+
+After completing features, execute detailed cleanup following the **cleanup-protocol** rule.
+
+**Reference**: See `.cursor/rules/cleanup-protocol.mdc` for the complete checklist.
+
+**Key actions** (summary):
+- Remove `console.log()` without production value (keep user-facing errors/warnings)
+- Delete commented-out code (git history preserves it)
+- Remove unused imports (run linter)
+- Fix or track TODO/FIXME (never leave orphaned)
+- Delete temporary files
+
+---
+
+## Anti-Patterns
+
+❌ "I'll clean it up later" → Later rarely comes  
+❌ Commenting out instead of deleting → Confusing noise  
+❌ Leaving debug logs "just in case" → Clutters production  
+❌ Keeping imports "for later" → Stale imports mislead  
+❌ Extracting trivial operations to utilities → Over-engineering  
+❌ Mutable bindings when immutable works → Signals change where none exists  
+❌ Imperative step-by-step over declarative transformation → Harder to reason about  
+❌ Mutating data in place → Side effects breed bugs  
+❌ Adding wrapper divs for styling → Put classes on existing elements  
+❌ Rigidly following rules over pragmatic decisions → Rules serve code, not vice versa

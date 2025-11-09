@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["@figma/plugin-typings"],
+    "composite": true,
+    "noEmit": false,
+    "outDir": "dist/plugin"
+  },
+  "include": [
+    "app/src/platform/**/*.ts",
+    "app/src/shared/**/*.ts"
+  ]
+}
+
+

@@ -1,0 +1,102 @@
+---
+alwaysApply: true
+---
+
+# Component Architecture
+
+## Core Idea
+
+Co-locate related files to make components self-contained and portable.
+
+---
+
+## Structure Pattern
+
+```
+ComponentName/
+  ├── component-name.tsx       # Implementation
+  ├── component-name.types.ts  # Props & types
+  ├── component-name.scss      # Styles (if needed)
+  └── comp-key.ts              # CSS namespace identifier
+```
+
+**Why**: Everything related lives together. Understanding or modifying is easy. Moving is friction-free.
+
+---
+
+## When to Extract
+
+Keep code component-specific until reused in **3+ places**.
+
+**Extract when**: 
+- Three components copy same logic
+- Truly generic (no component assumptions)
+- Reduces total LOC
+
+**Don't extract when**:
+- Only one component uses it
+- Has component-specific assumptions  
+- "Might be useful later" (wait for actual reuse)
+
+---
+
+## State Management
+
+**Default**: Stateless components. Push state up.
+
+**Keep local state only when**:
+- Essential for immediate UX (drag feedback, animation masking)
+- Lifting creates unnecessary complexity
+- Never needs sharing
+
+**Ask**: Could parent benefit? Might sibling need this? If yes → lift it.
+
+---
+
+## Props Design
+
+Be explicit. Define clear contracts.
+
+```typescript
+// Good
+interface ButtonProps {
+  label: string
+  onClick: () => void
+  variant: 'primary' | 'secondary'
+}
+
+// Avoid
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  // Too flexible, unclear intent
+}
+```
+
+**Categories**:
+- **Data**: What to display (`name`, `count`)
+- **Callbacks**: What to do (`onClick`, `onSubmit`)
+- **Style**: How to look (`className`, `style`)
+
+---
+
+## Import Patterns
+
+```typescript
+// Good
+import { useState, useEffect } from 'react'
+import { cn } from '@/ui/utils'
+import { CardHeader } from './card-header'
+
+// Avoid
+import React from 'react'  // When only using hooks
+```
+
+**Path strategy**: Use `@/` aliases with context prefix (`@/ui/utils`, `@/shared/messages`), relative for nearby files (`./card-header`).
+
+---
+
+## Anti-Patterns
+
+❌ **Premature abstraction** - Extract only after 3rd use  
+❌ **God components** - 500+ lines doing everything  
+❌ **Prop drilling 3+ levels** - Use context instead  
+❌ **Mixing smart and dumb** - Separate fetching from rendering
