@@ -18,11 +18,10 @@ _View your Figma layer structure in 3D._
 
 ## Why?
 
-- **See stacking order:** when layers overlap
-- **Identify redundant layers**
-- **Reveal hidden content:** behind other layers
-- **Spot stray layers:** outside the frame
-- **Reduce layer bloat**
-- **Avoid "Pyramid of Doom"**
+1. **Understand stacking order**
+2. **Identify redundant layers & wrappers**
+3. **Reveal hidden content:**
+4. **Spot stray elements**
+5. **Reduce layer bloat & avoid "Pyramid of Doom"**
 
 ---
