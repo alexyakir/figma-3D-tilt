@@ -1,11 +1,16 @@
+import type { Layer } from "./types/layer"
+
 // Request from UI → Platform
-export type GetSelectionInfoRequest = { type: "get-selection-info" }
-export type ShowNotificationRequest = {
-  type: "show-notification"
+export type GetFigmaSelectionInfoRequest = { 
+  type: "get-figma-selection-info" 
+}
+
+export type ShowFigmaNotificationRequest = {
+  type: "show-figma-notification"
   payload: { message: string }
 }
 
-export type PluginRequest = GetSelectionInfoRequest | ShowNotificationRequest
+export type PluginRequest = GetFigmaSelectionInfoRequest | ShowFigmaNotificationRequest
 
 // Response from Platform → UI
 export type PluginOk = { type: "ok"; requestType: string; data?: unknown }
@@ -13,8 +18,14 @@ export type PluginError = { type: "error"; requestType?: string; error: string }
 export type PluginResponse = PluginOk | PluginError
 
 // Notifications from Platform → UI
-export type SelectionChangedNotification = {
-  type: "selection-changed"
+export type FigmaSelectionChangedNotification = {
+  type: "figma-selection-changed"
   payload: { count: number; types: string[] }
 }
-export type PluginNotification = SelectionChangedNotification
+
+export type FigmaLayerTreeNotification = {
+  type: "figma-layer-tree"
+  payload: { figmaLayers: Layer[]; rootId: string | null }
+}
+
+export type PluginNotification = FigmaSelectionChangedNotification | FigmaLayerTreeNotification

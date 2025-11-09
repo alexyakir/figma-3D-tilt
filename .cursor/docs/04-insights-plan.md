@@ -55,12 +55,17 @@
 ## 4. Inputs and outputs
 
 **Inputs this phase expects from Phase 3:**
-- Node model with all properties and hierarchy
-- Tree traversal utilities (getDescendantIds, etc.)
-- Info panel pattern that can be extended
-- Visual overlay system for highlighting nodes
-- Toggle pattern for optional features
-- Working selection and highlight system
+- Layers array (`Layer[]` from `shared/types/layer.ts`) with all properties and hierarchy (built from Figma selection)
+- Tree traversal utilities from `app/src/ui/utils/layer-utils.ts` (getDescendantIds function)
+- LayerInfoPanel component at `app/src/ui/components/LayerInfoPanel/` that can be extended
+- Layer-to-mesh mapping (`Map<string, Mesh>`) for adding visual overlays
+- Toggle pattern from ViewerControls component for optional features
+- Working focus system with `focusedLayerId` state (tracks which layer is highlighted in plugin viewer)
+- TiltViewer component where badges/overlays will be rendered
+
+**Important**: 
+- Continue using `Layer` type, `layerId`, and `layers` naming. Do NOT introduce "node" terminology.
+- Use `focusedLayerId` (not selectedLayerId) to track plugin UI interactions, distinct from Figma selection.
 
 **Outputs this phase produces for Phase 5:**
 - Insight detection algorithms for three structural issues
@@ -75,38 +80,50 @@
 
 **Conceptual model:**
 
-The node model is analyzed to produce insights. Insights are derived data, not stored in the model. Re-run detection when model changes (new selection). Insights are optional overlays on the core visualization.
+The layers array is analyzed to produce insights. Insights are derived data, not stored in the layers. Re-run detection when layers change (new selection). Insights are optional overlays on the core visualization.
 
-**Insight structure:**
-- `nodeId`: ID of flagged node
-- `issueType`: "stray-layer" | "redundant-wrapper" | "deep-nesting"
-- `explanation`: One-sentence description
-- `severity`: "info" | "warning" (for future prioritization)
+**Insight structure (create in `shared/types/insight.ts`):**
+```typescript
+export interface Insight {
+  layerId: string  // ID of flagged layer
+  issueType: "stray-layer" | "redundant-wrapper" | "deep-nesting"
+  explanation: string  // One-sentence description
+  severity: "info" | "warning"  // For future prioritization
+}
+```
+
+**Detection results:**
+- Function returns `Insight[]` array
+- Store in UI state: `const [insights, setInsights] = useState<Insight[]>([])`
+- Run detection when layers change: `useEffect(() => { setInsights(detectInsights(layers)) }, [layers])`
 
 **Detection rules:**
 
 **Stray layer detection:**
-1. For each node, calculate center point: (bounds.x + bounds.width/2, bounds.y + bounds.height/2)
-2. Find all siblings (nodes with same parentId)
-3. If node has siblings, calculate distance from node center to each sibling center
-4. If minimum distance exceeds threshold (suggest 500px), flag as stray
-5. Explanation: "This layer is positioned far from its siblings (Xpx away)."
-6. Skip root node and nodes without siblings
+1. For each layer, calculate center point: `{ x: layer.bounds.x + layer.bounds.width / 2, y: layer.bounds.y + layer.bounds.height / 2 }`
+2. Find all siblings: `const siblings = layers.filter(l => l.parentId === layer.parentId && l.id !== layer.id)`
+3. If layer has siblings (siblings.length > 0), calculate distance from layer center to each sibling center using Euclidean distance: `Math.sqrt((x2-x1)^2 + (y2-y1)^2)`
+4. Find minimum distance: `const minDistance = Math.min(...distances)`
+5. If minDistance > STRAY_THRESHOLD (constant: 500), create insight: `{ layerId: layer.id, issueType: "stray-layer", explanation: \`This layer is positioned ${Math.round(minDistance)}px from its siblings.\`, severity: "info" }`
+6. Skip layers with parentId === null (roots) and layers without siblings
 
 **Redundant wrapper detection:**
-1. For each node of type FRAME or GROUP, check childrenIds.length
-2. If exactly one child, get child node
-3. Compare parent bounds to child bounds (x, y, width, height)
-4. If bounds are identical or nearly identical (within 1px tolerance), flag as redundant
-5. Explanation: "This group contains only one child at the same position and size."
-6. Skip if parent has clip content, effects, or blend mode (serves a purpose)
+1. For each layer where `layer.type === "FRAME" || layer.type === "GROUP"`, check `layer.childrenIds.length`
+2. If exactly one child: `if (layer.childrenIds.length === 1)`
+3. Get child layer: `const child = layers.find(l => l.id === layer.childrenIds[0])`
+4. Compare bounds with tolerance: `const BOUNDS_TOLERANCE = 1` (pixels)
+5. Check if bounds match: `Math.abs(parent.bounds.x - child.bounds.x) <= BOUNDS_TOLERANCE && Math.abs(parent.bounds.y - child.bounds.y) <= BOUNDS_TOLERANCE && Math.abs(parent.bounds.width - child.bounds.width) <= BOUNDS_TOLERANCE && Math.abs(parent.bounds.height - child.bounds.height) <= BOUNDS_TOLERANCE`
+6. If bounds match, create insight: `{ layerId: layer.id, issueType: "redundant-wrapper", explanation: "This group contains only one child at the same position and size.", severity: "info" }`
+7. Note: Phase 1 doesn't capture clip/effects/blend mode properties, so skip this check for MVP. Document as future enhancement.
 
 **Deep nesting detection:**
-1. For each node, calculate depth in hierarchy (how many ancestors)
-2. Start from root (depth 0), each child increments depth by 1
-3. If depth exceeds threshold (suggest 5 levels), flag as deep
-4. Explanation: "This layer is nested N levels deep, making the structure complex."
-5. Flag only leaf nodes (no children) at excessive depth, not intermediate containers
+1. For each layer, calculate hierarchy depth (number of ancestors, not the z-depth property)
+2. Create utility function `calculateHierarchyDepth(layerId: string, layers: Layer[]): number` that counts ancestors by following parentId chain until reaching null
+3. Define threshold: `const DEEP_NESTING_THRESHOLD = 5` (levels)
+4. For each layer: `const hierarchyDepth = calculateHierarchyDepth(layer.id, layers)`
+5. If `hierarchyDepth > DEEP_NESTING_THRESHOLD && layer.childrenIds.length === 0` (leaf nodes only)
+6. Create insight: `{ layerId: layer.id, issueType: "deep-nesting", explanation: \`This layer is nested ${hierarchyDepth} levels deep, making the structure complex.\`, severity: "warning" }`
+7. Skip intermediate containers (layers with children) to avoid flagging entire branches
 
 ## 6. Designer experience
 
@@ -260,14 +277,18 @@ Phase 5 will:
 
 ## Next Actions Checklist
 
-1. Create insight data structure type in shared/types/ with nodeId, issueType, explanation, severity fields
-2. Create detection utility file ui/utils/insights.ts with three detection functions
-3. Implement stray layer detection: calculate center points, measure distances to siblings, flag if > threshold (500px)
-4. Implement redundant wrapper detection: find single-child groups/frames, compare bounds, skip if clip/effects/blend mode present
-5. Implement deep nesting detection: calculate hierarchy depth for each node, flag leaves exceeding threshold (5 levels)
-6. Create SceneStatisticsPanel component directory: ui/components/SceneStatisticsPanel/ with scene-statistics-panel.tsx, types, scss, comp-key
-7. Build insights panel UI listing detected issues with node names and explanations
-8. Add toggle control in ViewerControls for showing/hiding insights
-9. Implement visual badges in Three.js scene for flagged nodes (small spheres or icons at top-right corner, colored by issue type)
-10. Connect insight click to node selection, test with various structures, and verify detection accuracy with no false positives
+1. Create `app/src/shared/types/insight.ts` with exact structure: `export interface Insight { layerId: string; issueType: "stray-layer" | "redundant-wrapper" | "deep-nesting"; explanation: string; severity: "info" | "warning" }`
+2. Create `app/src/ui/utils/insights.ts` with three detection functions, each returning `Insight[]`
+3. Create constants in insights.ts: `const STRAY_THRESHOLD = 500`, `const BOUNDS_TOLERANCE = 1`, `const DEEP_NESTING_THRESHOLD = 5`
+4. Implement `detectStrayLayers(layers: Layer[]): Insight[]` with center point calculation, sibling distance measurement, threshold comparison
+5. Implement `detectRedundantWrappers(layers: Layer[]): Insight[]` finding single-child FRAME/GROUP with matching bounds within tolerance
+6. Implement `calculateHierarchyDepth(layerId: string, layers: Layer[]): number` utility, then `detectDeepNesting(layers: Layer[]): Insight[]` flagging leaves > threshold
+7. Create main function: `export function detectInsights(layers: Layer[]): Insight[] { return [...detectStrayLayers(layers), ...detectRedundantWrappers(layers), ...detectDeepNesting(layers)] }`
+8. Create SceneStatisticsPanel component directory: `app/src/ui/components/SceneStatisticsPanel/` with exact files: `scene-statistics-panel.tsx`, `scene-statistics-panel.types.ts`, `scene-statistics-panel.scss`, `comp-key.ts`
+9. In `comp-key.ts`: `export const compKey = 'scene-statistics-panel'`. In types: `export interface SceneStatisticsPanelProps { insights: Insight[]; layers: Layer[]; onInsightClick: (layerId: string) => void }`
+10. In panel: map over insights, display layer name (lookup from layers), explanation, make clickable to call onInsightClick (this focuses the layer in plugin viewer, setting `focusedLayerId`). Add toggle in ViewerControls: `insightsEnabled: boolean; onToggleInsights: () => void`. Test with known structures, verify no false positives.
+
+**Critical**: 
+- Use `Layer` type, `layerId` naming throughout. File names: `insight.ts` (not node-insight.ts), `insights.ts` detection file, `layer-utils.ts` utilities. NO duplication.
+- When user clicks an insight, it focuses that layer in plugin viewer (updates `focusedLayerId`), not Figma selection.
 

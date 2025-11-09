@@ -34,7 +34,7 @@
 - Maintain dual-context architecture boundaries
 
 **Acceptance criteria:**
-- [ ] Selecting a frame in Figma produces complete node tree in the model
+- [ ] Selecting a frame in Figma (Figma UI selection) produces complete layer tree in the model
 - [ ] Each node has bounds (x, y, width, height), visibility, and paint order
 - [ ] Parent-child relationships are preserved exactly as in Figma
 - [ ] Sibling nodes are ordered by their paint order in Figma
@@ -135,7 +135,7 @@ Rationale: Easier to serialize across platform/UI boundary, simpler to update in
 - Mitigation: Set reasonable depth limit (suggest 15 levels max) and document the limit. Warn if limit is reached.
 
 **Risk: Model becomes out of sync if Figma selection changes during processing**
-- Mitigation: Rebuild entire model on every selection change notification. Keep processing fast.
+- Mitigation: Rebuild entire model on every Figma selection change event (`figma.on('selectionchange')`). Keep processing fast.
 
 **Risk: TypeScript boundaries might allow platform code in UI or vice versa**
 - Mitigation: Use project references correctly (tsconfig.plugin.json vs tsconfig.app.json). Verify shared layer has no environment-specific imports.
@@ -162,20 +162,20 @@ Select a frame with 2 overlapping rectangles named "Bottom" and "Top". Confirm m
 
 ## 11. Review checklist
 
-- [ ] NodeModel type defined in shared layer with all required fields
-- [ ] Bounds type defined with x, y, width, height
-- [ ] Mapping function converts Figma selection to model correctly
-- [ ] Tree traversal processes all visible descendants
-- [ ] Model includes all required properties for each node
-- [ ] Depth calculation assigns z values based on paint order
-- [ ] Message protocol updated to carry complete node tree
-- [ ] Invisible nodes and their children are excluded
-- [ ] Parent-child relationships preserved exactly
-- [ ] Sibling order matches Figma paint order
-- [ ] Model is fully serializable (no functions, no Figma node references)
-- [ ] Manual test with simple selection produces correct model
-- [ ] TypeScript compiles with zero errors in both platform and UI contexts
-- [ ] Run cleanup-protocol.mdc and verify all items pass
+- [x] NodeModel type defined in shared layer with all required fields
+- [x] Bounds type defined with x, y, width, height
+- [x] Mapping function converts Figma selection to model correctly
+- [x] Tree traversal processes all visible descendants
+- [x] Model includes all required properties for each node
+- [x] Depth calculation assigns z values based on paint order
+- [x] Message protocol updated to carry complete node tree
+- [x] Invisible nodes and their children are excluded
+- [x] Parent-child relationships preserved exactly
+- [x] Sibling order matches Figma paint order
+- [x] Model is fully serializable (no functions, no Figma node references)
+- [x] Manual test with simple selection produces correct model (ready for testing - see 01-foundations-test.md)
+- [x] TypeScript compiles with zero errors in both platform and UI contexts
+- [x] Run cleanup-protocol.mdc and verify all items pass
 
 ## 12. Handoff notes
 

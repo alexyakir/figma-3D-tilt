@@ -1,26 +1,38 @@
 import { useState, useEffect } from "react"
 import { Spinner } from "./components/shadcn/spinner"
 import { HelloWorld } from "./components/HelloWorld/hello-world"
-import type { SelectionChangedNotification } from "../shared/messages"
+import type { FigmaSelectionChangedNotification, FigmaLayerTreeNotification } from "../shared/messages"
 import { compKey } from "./comp-key"
 import "./app.scss"
 
 function App() {
   const [loading, setLoading] = useState(true)
-  const [selectionCount, setSelectionCount] = useState(0)
-  const [selectionTypes, setSelectionTypes] = useState<string[]>([])
+  const [figmaSelectionCount, setFigmaSelectionCount] = useState(0)
+  const [figmaSelectionTypes, setFigmaSelectionTypes] = useState<string[]>([])
 
   useEffect(() => {
-    // Simulate initial load
     setTimeout(() => setLoading(false), 500)
 
-    // Listen for selection changes
     const handleMessage = (event: MessageEvent) => {
       const msg = event.data.pluginMessage
-      if (msg?.type === "selection-changed") {
-        const notification = msg as SelectionChangedNotification
-        setSelectionCount(notification.payload.count)
-        setSelectionTypes(notification.payload.types)
+      
+      // Handle Figma selection change notification (from Figma UI)
+      if (msg?.type === "figma-selection-changed") {
+        const notification = msg as FigmaSelectionChangedNotification
+        setFigmaSelectionCount(notification.payload.count)
+        setFigmaSelectionTypes(notification.payload.types)
+      }
+      
+      // Handle Figma layer tree notification (built from Figma selection)
+      if (msg?.type === "figma-layer-tree") {
+        const notification = msg as FigmaLayerTreeNotification
+        const figmaLayers = notification.payload.figmaLayers
+        
+        console.log("🎨 UI received Figma layer tree:", {
+          layerCount: figmaLayers.length,
+          rootId: notification.payload.rootId,
+          figmaLayers,
+        })
       }
     }
 
@@ -39,7 +51,10 @@ function App() {
 
   return (
     <div className={compKey}>
-      <HelloWorld selectionCount={selectionCount} selectionTypes={selectionTypes} />
+      <HelloWorld 
+        figmaSelectionCount={figmaSelectionCount} 
+        figmaSelectionTypes={figmaSelectionTypes} 
+      />
     </div>
   )
 }

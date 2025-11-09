@@ -97,22 +97,62 @@ Performance optimizations are transparent to the user—they don't change behavi
 - Default view: balanced angled position showing all three axes clearly
 - Distance calculated to fit entire scene in view with margin
 
-**Keyboard shortcut mapping:**
-- I: Toggle isolation mode
-- T: Toggle transparency mode
-- S: Toggle insights (statistics)
-- 1: Top view preset
-- 2: Side view preset
-- 3: Isometric view preset
-- 4: Default view preset
-- R: Reset camera to default position
-- Esc: Clear selection
-- H: Toggle help/shortcuts panel
+**Keyboard shortcut mapping (implement in TiltViewer or App component):**
 
-**Plugin command mapping:**
-- "3D Tilt: Open View" → Opens plugin UI, builds model from selection
-- "3D Tilt: Analyze Structure" → Opens plugin with insights panel visible
-- "3D Tilt: Reset View" → Resets camera and clears all modes
+Create event listener: `useEffect(() => { const handleKeyDown = (e: KeyboardEvent) => { ... }; window.addEventListener('keydown', handleKeyDown); return () => window.removeEventListener('keydown', handleKeyDown) }, [dependencies])`
+
+Key mappings:
+- `e.key === 'i' && !e.metaKey && !e.ctrlKey`: Toggle isolation mode (call setIsolationEnabled)
+- `e.key === 't'`: Toggle transparency mode (call setTransparencyEnabled)
+- `e.key === 's'`: Toggle insights panel visibility (call setInsightsEnabled)
+- `e.key === '1'`: Set camera to top view preset (call setCameraPreset('top'))
+- `e.key === '2'`: Set camera to side view preset (call setCameraPreset('side'))
+- `e.key === '3'`: Set camera to isometric view preset (call setCameraPreset('isometric'))
+- `e.key === '4'`: Set camera to default view preset (call setCameraPreset('default'))
+- `e.key === 'r'`: Reset camera to default position and orientation
+- `e.key === 'Escape'`: Clear focused layer in plugin viewer (call setFocusedLayerId(null))
+- `e.key === 'h'`: Toggle help panel visibility (call setShowHelp)
+
+**Important**: 
+- Only handle shortcuts when plugin has focus. Check `document.activeElement` is within plugin iframe.
+- Escape clears plugin UI focus, not Figma selection. These are separate states.
+
+**Plugin command mapping (configure in `manifest.json`):**
+
+Add to manifest.json:
+```json
+{
+  "menu": [
+    { "name": "Open 3D View", "command": "open-view" },
+    { "name": "Analyze Structure", "command": "analyze-structure" },
+    { "name": "Reset View", "command": "reset-view" }
+  ]
+}
+```
+
+Handle in `app/src/platform/index.ts`:
+```typescript
+figma.on('run', ({ command }) => {
+  if (command === 'open-view') {
+    figma.showUI(ui, { width: 800, height: 600 })
+    // Build layer tree from Figma selection immediately
+    const figmaSelectedLayers = figma.currentPage.selection
+    const layers = buildLayerTreeFromFigmaSelection(figmaSelectedLayers)
+    figma.ui.postMessage({ type: 'layer-tree', payload: { layers } })
+  }
+  else if (command === 'analyze-structure') {
+    figma.showUI(ui, { width: 800, height: 600 })
+    // Send message to UI to show insights panel: figma.ui.postMessage({ type: 'show-insights' })
+  }
+  else if (command === 'reset-view') {
+    // Send message to UI to reset camera and clear focused layer: figma.ui.postMessage({ type: 'reset-view' })
+  }
+})
+```
+
+**Important**: 
+- Commands trigger from Figma's Plugins menu. Test via right-click → Plugins → Figma 3D Tilt → [command].
+- "open-view" builds tree from **Figma selection** (layers selected in Figma), not plugin UI state.
 
 ## 6. Designer experience
 
@@ -271,14 +311,16 @@ Code is clean, documented, and follows workspace rules. Each component is self-c
 
 ## Next Actions Checklist
 
-1. Enable Three.js built-in frustum culling on all meshes: `mesh.frustumCulled = true`
-2. Implement performance testing utility that measures FPS with various node counts (50, 100, 200, 500)
-3. Calculate scene bounds utility: `getSceneBounds(nodeModel)` returning min/max x, y, z and center point
-4. Create view preset camera positions based on scene bounds: top, side, isometric, default
-5. Implement keyboard shortcut handler with event listener for I, T, S, 1-4, R, H, Esc keys (only when plugin focused)
-6. Add smooth transition utility for material opacity changes: `transitionMaterial(mesh, targetOpacity, duration)`
-7. Register plugin commands in manifest.json: "Open 3D Tilt View", "Analyze Structure", "Reset View"
-8. Create help panel component showing keyboard shortcuts (toggle with H key)
-9. Add error handling: empty selection message, large selection warning (500+ nodes), hard limit (1000 nodes)
-10. Write concise documentation in README.md covering plugin purpose, usage flow, modes, insights explanations, and keyboard shortcuts in under 1 page
+1. In TiltViewer mesh creation, enable frustum culling: `mesh.frustumCulled = true` for each mesh
+2. Create `app/src/ui/utils/performance.ts` with `measureFPS()` utility using `requestAnimationFrame` to track frame times. Add FPS display component (optional, for testing)
+3. Verify `calculateSceneBounds(layers: Layer[])` exists in `scene-utils.ts`, returns `{ min: Vector3, max: Vector3, center: Vector3, diagonal: number }`
+4. Create `app/src/ui/utils/camera-presets.ts` with function `getCameraPosition(preset: 'top' | 'side' | 'isometric' | 'default', sceneBounds): Vector3` that calculates camera position for each preset
+5. In TiltViewer or App.tsx, add keyboard event listener with conditions for I, T, S, 1-4, R, H, Escape keys. Check `document.activeElement` is within plugin before handling
+6. Create `app/src/ui/utils/transitions.ts` with `transitionMaterialOpacity(mesh: Mesh, targetOpacity: number, duration: number = 200): Promise<void>` using requestAnimationFrame
+7. Update `manifest.json` menu array with three commands: "Open 3D View", "Analyze Structure", "Reset View". Add command handler in `platform/index.ts` using `figma.on('run', ...)`
+8. Create HelpPanel component at `app/src/ui/components/HelpPanel/` with help-panel.tsx showing keyboard shortcuts table. Toggle with H key.
+9. In App.tsx or TiltViewer, add checks: if `layers.length === 0` show "Select a frame in Figma to view its 3D structure", if `layers.length > 500` show warning modal "Large Figma selection (500+ layers) may affect performance. Proceed?", if `layers.length > 1000` refuse with error "Figma selection too large (1000+ layers). Please select a smaller portion."
+10. Update `README.md` at project root with sections: What It Does, How To Use, Keyboard Shortcuts, Insights Explained, Troubleshooting. Keep under 200 lines total.
+
+**Critical**: Use `Layer` type and `layers` array throughout. File naming: `camera-presets.ts`, `performance.ts`, `transitions.ts` (not node-*). Maintain consistency. Before finalizing, verify NO duplicate files (no node-model.ts AND layer.ts, no node-mapper AND layer-mapper).
 

@@ -53,12 +53,17 @@
 ## 4. Inputs and outputs
 
 **Inputs this phase expects from Phase 2:**
-- Working Three.js scene with all surfaces rendered
-- Selection state (selectedNodeId) accessible
-- Node model available in UI context
-- Node-to-mesh mapping for manipulating materials
-- Camera controls functional
-- TiltViewer component established
+- Working Three.js scene with all surfaces rendered in TiltViewer component
+- Focus state (`focusedLayerId: string | null`) accessible via React state for plugin UI interactions
+- Layers array from Phase 1 (`Layer[]` from `shared/types/layer.ts`) stored in UI state (built from Figma selection)
+- Layer-to-mesh mapping (suggest `Map<string, Mesh>` keyed by layer.id) for manipulating materials
+- Camera controls functional (OrbitControls)
+- TiltViewer component at `app/src/ui/components/TiltViewer/tilt-viewer.tsx`
+- Scene utilities at `app/src/ui/utils/scene-utils.ts`
+
+**Important**: 
+- Continue using `Layer` type and `layerId` naming consistently. Do NOT introduce new naming like "node" or "nodeId".
+- Use `focusedLayerId` (not selectedLayerId) to distinguish from Figma selection. This tracks which layer user clicked in plugin viewer.
 
 **Outputs this phase produces for Phase 4:**
 - Focus isolation logic using node hierarchy
@@ -94,12 +99,15 @@ The node model remains the source of truth. UI modes (isolation, transparency) a
 - When transparency mode is off, restore all materials to normal
 
 **Info panel data mapping:**
-- Read from node model using selectedNodeId as lookup
-- Display node.name (string)
-- Display node.type (string, format nicely: "FRAME" → "Frame")
-- Display node.bounds as "Position: x, y • Size: width × height"
-- Display node.depth as "Depth: z"
-- Display node.paintOrder as "Paint order: n"
+- Read from layers array using `focusedLayerId` as lookup: `const focusedLayer = layers.find(l => l.id === focusedLayerId)`
+- Display layer.name exactly as stored (string)
+- Display layer.type formatted: "FRAME" → "Frame", "RECTANGLE" → "Rectangle", etc. (create formatLayerType utility)
+- Display layer.bounds as "Position: {x}, {y} • Size: {width} × {height}" (round to integers)
+- Display layer.depth as "Depth: {depth}" (round to 1 decimal)
+- Display layer.paintOrder as "Paint order: {paintOrder}"
+- If `focusedLayerId` is null, show "No layer focused" message
+
+**Terminology**: "Focused layer" = layer clicked in plugin viewer. Different from Figma selection.
 
 ## 6. Designer experience
 
@@ -243,14 +251,16 @@ Phase 4 will:
 
 ## Next Actions Checklist
 
-1. Create utility function in ui/utils.ts: `getDescendantIds(nodeId, nodeModel)` that recursively collects all descendant node IDs
-2. Create LayerInfoPanel component directory: ui/components/LayerInfoPanel/ with layer-info-panel.tsx, layer-info-panel.types.ts, layer-info-panel.scss, comp-key.ts
-3. Implement info panel UI showing node name, type, bounds (formatted), depth, and paint order from selected node
-4. Create ViewerControls component directory: ui/components/ViewerControls/ with viewer-controls.tsx, viewer-controls.types.ts, viewer-controls.scss, comp-key.ts
-5. Add toggle buttons in ViewerControls for isolation mode and transparency mode with clear labels
-6. Implement isolation mode logic: filter visible nodes to selected + descendants, set mesh.visible accordingly
-7. Implement dim mode as alternative to isolation: reduce material.opacity for non-selected nodes
-8. Implement transparency mode: find nodes with depth < selected depth, set material.opacity = 0.4 and material.transparent = true
-9. Connect toggle buttons to mode state, update scene materials when modes change
-10. Test all mode combinations (isolation alone, transparency alone, both together, neither) with nested structure and verify expected behavior
+1. Create utility in `app/src/ui/utils/layer-utils.ts`: export function `getDescendantIds(layerId: string, layers: Layer[]): string[]` that recursively collects all descendant IDs using childrenIds
+2. Create LayerInfoPanel component directory: `app/src/ui/components/LayerInfoPanel/` with exact files: `layer-info-panel.tsx`, `layer-info-panel.types.ts`, `layer-info-panel.scss`, `comp-key.ts`
+3. In `comp-key.ts`: `export const compKey = 'layer-info-panel'`
+4. In `layer-info-panel.types.ts`: `export interface LayerInfoPanelProps { focusedLayer: Layer | null }` (note: "focused" not "selected")
+5. In `layer-info-panel.tsx`: display layer name, formatLayerType(layer.type), formatted bounds, depth (1 decimal), paintOrder. Handle null case with "No layer focused in viewer"
+6. Create ViewerControls component directory: `app/src/ui/components/ViewerControls/` with exact files: `viewer-controls.tsx`, `viewer-controls.types.ts`, `viewer-controls.scss`, `comp-key.ts`
+7. In `comp-key.ts`: `export const compKey = 'viewer-controls'`
+8. In `viewer-controls.types.ts`: `export interface ViewerControlsProps { isolationEnabled: boolean; onToggleIsolation: () => void; transparencyEnabled: boolean; onToggleTransparency: () => void }`
+9. In `viewer-controls.tsx`: render two toggle buttons using shadcn Button component with variant toggle, clear labels "Isolation" and "Transparency"
+10. In parent component (likely App.tsx or TiltViewer): manage state `const [isolationEnabled, setIsolationEnabled] = useState(false)` and `const [transparencyEnabled, setTransparencyEnabled] = useState(false)`, pass to TiltViewer to update mesh visibility/materials based on modes
+
+**Critical**: Use only `Layer` type, `layerId` naming, and `layers` array. Do NOT create "node" variants. Create utility file `layer-utils.ts` (not node-utils.ts). Keep naming consistent throughout.
 

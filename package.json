@@ -1,5 +1,5 @@
 {
-  "name": "Figma 3D Tilt",
+  "name": "figma-3d-tilt",
   "description": "Figma 3D Tilt is a plugin that tilts flat Figma layer structure into 3D space",
   "private": true,
   "version": "1.0.0",

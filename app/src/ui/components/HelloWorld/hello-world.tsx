@@ -5,14 +5,14 @@ import { compKey } from "./comp-key"
 import type { HelloWorldProps } from "./hello-world.types"
 import "./hello-world.scss"
 
-export function HelloWorld({ selectionCount, selectionTypes }: HelloWorldProps) {
+export function HelloWorld({ figmaSelectionCount, figmaSelectionTypes }: HelloWorldProps) {
   const handleGetInfo = async () => {
-    const response = await sendToPlugin({ type: "get-selection-info" })
+    const response = await sendToPlugin({ type: "get-figma-selection-info" })
     if (response.type === "ok") {
       const data = response.data as { count: number; types: string[] } | undefined
       await sendToPlugin({
-        type: "show-notification",
-        payload: { message: `Found ${data?.count || 0} items selected` },
+        type: "show-figma-notification",
+        payload: { message: `Found ${data?.count || 0} items selected in Figma` },
       })
     }
   }
@@ -23,17 +23,17 @@ export function HelloWorld({ selectionCount, selectionTypes }: HelloWorldProps) 
 
       <div className={`${compKey}-selection-info`}>
         <p>
-          Selection: {selectionCount} item{selectionCount !== 1 ? "s" : ""}
+          Figma selection: {figmaSelectionCount} item{figmaSelectionCount !== 1 ? "s" : ""}
         </p>
-        {selectionTypes.length > 0 && (
-          <p className="text-sm text-muted-foreground">Types: {selectionTypes.join(", ")}</p>
+        {figmaSelectionTypes.length > 0 && (
+          <p className="text-sm text-muted-foreground">Types: {figmaSelectionTypes.join(", ")}</p>
         )}
       </div>
 
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button onClick={handleGetInfo}>Get Selection Info</Button>
+            <Button onClick={handleGetInfo}>Get Figma Selection</Button>
           </TooltipTrigger>
           <TooltipContent>
             <p>Demonstrates UI → Platform communication</p>

@@ -35,9 +35,11 @@
 - Position surfaces at correct x, y, z coordinates based on bounds and depth
 - Allow designer to orbit around the scene intuitively
 - Allow designer to zoom in and out smoothly
-- Click on a surface to select it and provide visual feedback
+- Click on a surface to **focus** it in the plugin viewer (highlight it visually)
 - Maintain structure over polish: clarity trumps aesthetics
 - Create explorable 3D scene matching figma-tilt-project.mdc vision
+
+**Terminology**: Use "focus" or "highlight" for plugin UI interactions, reserve "select" for Figma UI.
 
 **Acceptance criteria:**
 - [ ] All visible nodes from model appear as 3D surfaces (planes)
@@ -45,27 +47,32 @@
 - [ ] Surfaces stacked at correct depths matching paint order
 - [ ] Designer can click and drag to orbit around scene
 - [ ] Designer can scroll to zoom in and out
-- [ ] Clicking a surface highlights it visually (color or outline change)
-- [ ] Scene renders at acceptable frame rate (30+ fps) for selections under 100 nodes
+- [ ] Clicking a surface **in plugin viewer** focuses/highlights it visually (color or outline change)
+- [ ] Scene renders at acceptable frame rate (30+ fps) for layer trees under 100 layers (based on Figma selection size)
 - [ ] Camera starts at reasonable default position showing entire scene
 - [ ] Coordinate system correctly converts Figma top-left origin to Three.js center origin
 
 ## 4. Inputs and outputs
 
 **Inputs this phase expects from Phase 1:**
-- Complete node model with all properties
-- Node bounds (x, y, width, height) and depth values
-- NodeModel and Bounds type definitions from shared layer
-- Message protocol delivering node tree from platform to UI
-- Selection change notifications
+- Complete Layer type from `shared/types/layer.ts` with all properties
+- Layer bounds (x, y, width, height) using Figma's `Rect` type and depth values
+- Layer array delivered via `LayerTreeNotification` message type from `shared/messages.ts`
+- Message protocol delivering layer tree from platform to UI
+- Figma selection change notifications (`FigmaSelectionChangedNotification`)
+
+**Important**: Use the `Layer` type (not NodeModel). This is the established naming from Phase 1.
+**Naming**: "Selection" without context is ambiguous. Always specify "Figma selection" (layers selected in Figma) vs "focused layer" (clicked in plugin 3D viewer).
 
 **Outputs this phase produces for Phase 3:**
 - Working Three.js scene with rendered surfaces
 - TiltViewer component managing scene lifecycle
-- Selection state tracking (selectedNodeId)
+- Focus state tracking (`focusedLayerId: string | null`) for plugin UI interactions
 - Camera controls functional and responsive
-- Node-to-mesh mapping for click detection
+- Layer-to-mesh mapping for click detection
 - Foundation for adding isolation and transparency features
+
+**Important**: `focusedLayerId` refers to the layer clicked in the plugin's 3D viewer, NOT Figma selection.
 
 ## 5. Source of truth and mapping rules
 
@@ -75,25 +82,33 @@ The Three.js scene is a read-only view of the node model. Scene does not mutate 
 
 **Scene structure:**
 - One Three.js scene containing all meshes
-- One mesh (PlaneGeometry + Material) per node in model
-- Mesh userData stores node id for click detection
+- One mesh (PlaneGeometry + Material) per layer in model
+- Mesh userData stores layer.id for click detection in plugin viewer
 - Camera positioned to view entire scene from angled perspective
 - Lights configured for clear visibility without dramatic shadows
 
+**State management:**
+- `focusedLayerId` tracks which layer is highlighted in plugin viewer (clicked by user)
+- This is separate from Figma selection - user can focus different layers in plugin than what's selected in Figma
+
 **Mapping rules from model to scene:**
 
-1. Receive node model via message from platform
-2. Calculate scene bounds (min/max x, y, z across all nodes)
-3. Calculate scene center point
-4. For each node in model:
-   - Create PlaneGeometry with width and height from node.bounds
-   - Position mesh at (bounds.x, bounds.y, depth) converted to Three.js coordinates
-   - Apply material with base color (can vary by node type or use neutral default)
-   - Store node.id in mesh.userData.nodeId for selection lookup
-   - Add mesh to scene
-5. Position camera to view entire scene with comfortable margin
-6. On click: raycast from mouse to scene, find intersected mesh, read nodeId from userData
-7. Update selectedNodeId state, change highlighted mesh material
+1. Receive layer array via `LayerTreeNotification` message from platform (listen for `type: "layer-tree"`)
+2. Store layers in state: `const [layers, setLayers] = useState<Layer[]>([])`
+3. Calculate scene bounds (min/max x, y, z across all layers using bounds.x, bounds.y, bounds.width, bounds.height, depth)
+4. Calculate scene center point: `{ x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 }`
+5. For each layer in layers array:
+   - Create PlaneGeometry with `new PlaneGeometry(layer.bounds.width, layer.bounds.height)`
+   - Calculate mesh center position: `{ x: layer.bounds.x + layer.bounds.width / 2, y: layer.bounds.y + layer.bounds.height / 2, z: layer.depth }`
+   - Position mesh at converted coordinates (see coordinate conversion below)
+   - Apply MeshStandardMaterial with base color (suggest #CCCCCC or color by layer.type)
+   - Store layer.id in `mesh.userData.layerId` for selection lookup
+   - Add mesh to scene with `scene.add(mesh)`
+6. Position camera to view entire scene: distance = sceneDiagonal * 1.5, position at 45-degree angle
+7. On click in plugin viewer: use Raycaster, find intersected mesh, read layerId from `mesh.userData.layerId`, update `focusedLayerId` state
+8. When `focusedLayerId` changes, find mesh by userData, change material.color to highlight color (suggest 0x4A90E2)
+
+**Important**: `focusedLayerId` is plugin UI state, independent of Figma selection. Designer focuses layers by clicking in 3D viewer.
 
 **Coordinate conversion:**
 
@@ -104,13 +119,17 @@ Figma uses top-left origin with +Y down. Three.js uses center origin with +Y up.
 
 ## 6. Designer experience
 
-Designer selects a frame or group in Figma. Plugin UI shows a 3D scene with all layers rendered as flat surfaces stacked in space. Surfaces are positioned where they appear in Figma, stacked by paint order with visible separation.
+Designer selects a frame or group **in Figma** (Figma UI selection). Plugin UI shows a 3D scene with all layers from that Figma selection rendered as flat surfaces stacked in space. Surfaces are positioned where they appear in Figma, stacked by paint order with visible separation.
 
 Designer clicks and drags to orbit around the scene—viewing from different angles reveals which layers sit on top and which are behind. Designer scrolls to zoom in for detail or out for overview.
 
-Designer clicks a surface to select it—the surface changes color or shows an outline. Designer can see at a glance: "These three buttons are stacked on top of this card background, which sits on the main frame."
+Designer clicks a surface **in the plugin's 3D viewer** to focus/highlight it—the surface changes color (to blue). Designer can see at a glance: "These three buttons are stacked on top of this card background, which sits on the main frame."
 
 This is the first "aha" moment: hierarchy becomes tangible and spatial.
+
+**Two separate interactions:**
+1. **Figma selection** (in Figma UI) → determines which layers are rendered in 3D
+2. **Layer focus** (in plugin UI) → highlights a specific layer in the 3D viewer for inspection
 
 ## 7. Three.js tweak points
 
@@ -144,7 +163,7 @@ This is the first "aha" moment: hierarchy becomes tangible and spatial.
 
 **Pan enabled**: Allow dragging to move scene center (default: disabled for simplicity, orbit only)
 
-**Selection highlight color**: Color for selected surface (default: bright blue #4A90E2)
+**Focused layer highlight color**: Color for focused surface in plugin viewer (default: bright blue #4A90E2)
 
 ## 8. Plan options
 
@@ -257,13 +276,16 @@ Phase 3 will:
 ## Next Actions Checklist
 
 1. Install Three.js: `pnpm add three @types/three`
-2. Create TiltViewer component directory structure: `ui/components/TiltViewer/` with tilt-viewer.tsx, tilt-viewer.types.ts, comp-key.ts
-3. Initialize Three.js scene, camera (PerspectiveCamera), and renderer (WebGLRenderer) in TiltViewer component
-4. Add ambient light (AmbientLight) and directional light (DirectionalLight) to scene
-5. Create function to calculate scene bounds and center from node model
-6. Create function to convert node bounds and depth to Three.js mesh with correct positioning
-7. Implement coordinate system conversion (Figma to Three.js)
-8. Add OrbitControls from three/examples/jsm/controls/OrbitControls
-9. Implement click detection with Raycaster, update selection state, and change material color for highlight
-10. Handle window resize to update renderer size and camera aspect ratio, test with simple selection, and verify surfaces match Figma layout
+2. Create TiltViewer component directory: `app/src/ui/components/TiltViewer/` with these exact files: `tilt-viewer.tsx`, `tilt-viewer.types.ts`, `tilt-viewer.scss` (if needed), `comp-key.ts`
+3. In `comp-key.ts` export: `export const compKey = 'tilt-viewer'`
+4. In `tilt-viewer.types.ts` define: `export interface TiltViewerProps { layers: Layer[] }` (import Layer from shared/types/layer)
+5. Initialize Three.js in tilt-viewer.tsx: create Scene, PerspectiveCamera (FOV: 50), WebGLRenderer with canvas ref
+6. Add lights: `new AmbientLight(0xffffff, 0.6)` and `new DirectionalLight(0xffffff, 0.8)` positioned at (100, 200, 100)
+7. Create utility function `calculateSceneBounds(layers: Layer[]): { min: Vector3, max: Vector3, center: Vector3, diagonal: number }` in file `app/src/ui/utils/scene-utils.ts`
+8. Create function `createMeshFromLayer(layer: Layer, sceneCenter: Vector3): Mesh` that creates PlaneGeometry, applies MeshStandardMaterial, positions correctly, and stores layer.id in userData.layerId
+9. Import OrbitControls: `import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'`, initialize with camera and renderer.domElement, enable damping
+10. Implement click with Raycaster, listen for canvas click, raycast from mouse, get intersectedMesh.userData.layerId, update `focusedLayerId` state, change material.color to 0x4A90E2 for focused mesh (store mesh reference in Map for quick lookup)
+
+**Critical**: Do NOT create both "NodeModel" and "Layer" types. Use only `Layer` from `shared/types/layer.ts`. Do NOT create duplicate mapper files.
+**Naming**: Use `focusedLayerId` (not selectedLayerId) to distinguish from Figma selection. This tracks which layer is highlighted in plugin viewer.
 

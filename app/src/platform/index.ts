@@ -1,19 +1,19 @@
 import ui from "../../../dist/ui.html"
 import type { PluginRequest } from "../shared/messages"
 import {
-  initializeSelectionChangeListener,
-  notifyUIOfSelectionChange,
+  initializeFigmaSelectionListener,
+  notifyUIOfFigmaSelectionChange,
 } from "./figma-api/selection-manager"
 import { pluginRequestHandlers, createErrorResponse } from "./figma-api/request-handlers"
 
 // Initialize plugin UI
 figma.showUI(ui, { width: 400, height: 300 })
 
-// Initialize selection listener
-initializeSelectionChangeListener()
+// Initialize Figma selection listener
+initializeFigmaSelectionListener()
 
-// Send initial selection state
-notifyUIOfSelectionChange()
+// Send initial Figma selection state
+notifyUIOfFigmaSelectionChange()
 
 // Handle UI messages
 figma.ui.onmessage = async (message: PluginRequest) => {
