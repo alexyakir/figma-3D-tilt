@@ -1,0 +1,250 @@
+---
+description: Post-feature cleanup protocol to ensure production-ready code
+alwaysApply: false
+---
+# Post-Feature Cleanup Protocol
+
+## Core Philosophy
+
+Maintain quality continuously, not in cleanup phases. Technical debt accumulates when quality is deferred. Each feature must ship production-ready.
+
+## Cleanup Execution
+
+### 1. Console Output Audit
+
+**Remove logs without production value:**
+- Development debugging (`console.log` for testing)
+- Temporary troubleshooting statements
+- Verbose state dumps
+- Test data printing
+
+**Keep production-valuable logs:**
+- Error messages users need to understand failures
+- Warnings for critical issues (missing libraries, permission failures)
+- Success confirmations for important operations
+- Minimal operational feedback
+
+**Human Communication Principle:**
+Balance information vs noise. Users should:
+- Understand when something failed and why
+- Know when critical setup is missing
+- Not be overwhelmed with technical details they can't act on
+- Get feedback phrased in human-friendly, actionable language
+
+**Good examples:**
+```typescript
+console.warn('Shadow styles not imported. Enable ADS Design Language library.')
+console.error('Failed to create frame:', error)
+```
+
+**Bad examples:**
+```typescript
+console.log('Entering function handleClick') // No production value
+console.log('Processing...', data) // Verbose, not actionable
+console.log('[Debug] styleId:', styleId) // Development artifact
+```
+
+**Decision criteria:**
+> Will a user benefit from this message when something goes wrong? → Keep  
+> Is this only useful during local development? → Remove
+
+---
+
+### 2. Commented-Out Code
+
+**Principle:** Git history preserves everything. Commented code is noise.
+
+**Remove:**
+- Old implementations
+- Alternative approaches tried and rejected
+- Temporarily disabled features
+- "Just in case" code backups
+
+**Never keep commented code.** If it might be useful, git history has it.
+
+---
+
+### 3. Unused Imports
+
+**Remove:**
+- Imports not referenced anywhere in file
+- Type imports for deleted functionality
+- Dependencies from earlier iterations
+
+**How to verify:**
+- Run linter (automatically catches unused imports)
+- Search for each imported symbol in the file
+- If zero usage → delete the import
+
+**Impact:** Reduces bundle size, clarifies dependencies, speeds builds.
+
+---
+
+### 4. TODO/FIXME/HACK Comments
+
+**Principle:** TODOs are code smells. Fix or track, never leave orphaned.
+
+**Action:**
+- **Trivial fix (< 5 min)**: Fix immediately, remove comment
+- **Non-trivial work**: Create tracked issue, remove comment
+- **Architecture decision**: Document why in code comment (not TODO)
+
+**Never leave:** `// TODO: fix this later` without a tracking ticket.
+
+---
+
+### 5. Temporary Files
+
+**Remove:**
+- Helper scripts from development
+- Test data files not in test suite
+- Backup files (`.bak`, `.tmp`, `.old`, `*-copy.*`)
+- Personal notes or scratch files
+
+**Verify:** Check `.gitignore` covers build artifacts and generated files.
+
+---
+
+### 6. Code Quality Scan
+
+**Always apply the standards from [`code-quality.mdc`](./code-quality.mdc):**
+
+**Redundancy Check:**
+- Duplicate code blocks → Extract to shared function
+- Repeated logic → Create reusable utility
+- Copy-pasted sections → Refactor to single source
+- Same data in multiple places → Single source of truth
+
+**Bloat Check:**
+- Over-abstraction (utility used once) → Inline it
+- Unused function parameters → Remove them
+- Dead code paths (unreachable) → Delete them
+- Functions nobody calls → Delete them
+
+**Over-Engineering Check:**
+- Complex solution to simple problem → Simplify
+- Premature optimization → Defer until proven needed
+- Abstraction without 3+ real uses → Remove it
+
+**Readability Check:**
+- Magic numbers → Named constants
+- Unclear names (`data`, `tmp`, `x`) → Descriptive names
+- Complex nested conditions → Extract to named booleans
+- Long functions (>50 lines) → Break into focused functions
+- Did we use clear SCSS with our styling principals applied?
+
+---
+
+### 7. Comment Quality
+
+**Every comment must justify its existence.**
+
+**Keep comments that:**
+- Explain **why** (not what) for non-obvious logic
+- Document edge cases or gotchas
+- Reference tickets/decisions for context
+- Clarify business rules or domain constraints
+
+**Remove comments that:**
+- Restate what code obviously does
+- Are outdated (code changed, comment didn't)
+- Say "temporary" or "quick fix"
+- Apologize for code quality
+
+**Test:** If deleting the comment makes code less clear → keep it. Otherwise → delete.
+
+---
+
+### 8. Import Organization
+
+**Verify every import is necessary:**
+- Search file for each imported symbol
+- If unused → remove
+- If used once trivially → consider inlining
+- Check for circular dependencies
+
+**Organize logically:**
+- External packages first
+- Internal modules second
+- Relative imports last
+- Group related imports together
+
+---
+
+### 9. User-Facing Messages Review
+
+**For all error/warning/info messages shown to users:**
+
+**Use human language:**
+- ❌ "Variable resolution failed"
+- ✅ "Design system colors not found. Using fallback colors."
+
+**Be actionable:**
+- ❌ "Import error"
+- ✅ "Enable ADS Design Language library in this file."
+
+**Don't overwhelm:**
+- Show only what users can act on
+- Hide internal technical details
+- Provide context, not stack traces
+
+**Balance detail:**
+- Too little: "Error" (user can't fix)
+- Too much: "Error in variable-manager.ts line 45..." (noise)
+- Just right: "Shadow styles not imported. Enable library X."
+
+---
+
+## Execution Checklist
+
+```
+[ ] Remove console.log/debug statements without production value
+[ ] Remove all commented-out code
+[ ] Run linter → verify all imports used
+[ ] Remove TODO/FIXME without tracking
+[ ] Remove temporary/backup files
+[ ] Scan for code duplication
+[ ] Verify all comments add value (explain why, not what)
+[ ] Review user-facing messages for clarity and actionability
+[ ] Run linter → zero errors
+[ ] Run build → clean, no warnings
+[ ] Test feature → works identically
+```
+
+---
+
+## Success Criteria
+
+Cleanup complete when:
+
+✅ Zero linter errors or warnings  
+✅ Clean build with no warnings  
+✅ No debug console.log statements  
+✅ No commented-out code  
+✅ No unused imports  
+✅ No orphaned TODO/FIXME comments  
+✅ No temporary files  
+✅ All comments explain why (not what)  
+✅ User messages are clear and actionable  
+✅ Feature works identically  
+
+---
+
+## Anti-Patterns
+
+❌ "I'll clean it later" → Clean now while context is fresh  
+❌ "This log might be useful" → If useful in production, keep it properly. Otherwise delete.  
+❌ "Keep commented code just in case" → Git history preserves it  
+❌ "Cleanup takes too much time" → It's part of the feature, not extra  
+
+---
+
+## Professional Standards
+
+**The Boy Scout Rule:** Leave code cleaner than you found it.
+
+**Definition of Done:**
+1. Feature works
+2. Code is clean and maintainable
+
+Ship both. Every time.
