@@ -1,3 +1,4 @@
+![alt text](https://firefox-source-docs.mozilla.org/_images/3dview.png)
 # Figma 3D Tilt
 
 _View your Figma layer structure in 3D._

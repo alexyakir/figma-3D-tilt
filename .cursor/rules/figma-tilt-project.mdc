@@ -57,11 +57,6 @@ The plugin serves two audiences:
 - **Learning designers** - Understanding hierarchy and composition
 - **Experienced designers** - Auditing and cleaning up complex files
 
-### 4. Playful Interaction
-
-File hygiene shouldn't be tedious. Future "cleanup mode" may let designers interact with 3D layers directly—selecting or removing redundant layers through spatial interaction.
-
----
 
 ## Technical Approach
 
