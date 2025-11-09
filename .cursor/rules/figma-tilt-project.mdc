@@ -1,0 +1,138 @@
+# Figma Tilt – Project Overview
+
+## Core Idea
+
+Make the invisible structure of Figma designs visible through 3D spatial visualization.
+
+---
+
+## What It Is
+
+A Figma plugin that transforms flat design hierarchies into explorable 3D scenes. Think Firefox's old "3D DOM view," but for Figma layers.
+
+**Input**: A selected frame in Figma  
+**Output**: A 3D scene where each layer becomes a physical surface in space
+
+Designers can orbit, tilt, and pan around their work to see how layers stack, nest, and overlap.
+
+---
+
+## Why It Exists
+
+**Problem**: The Layers panel is a flat list. The canvas is a flat view. Deep nesting and complex hierarchies are hard to comprehend at a glance.
+
+**Solution**: Spatial visualization reveals structure instantly. Depth becomes literal. Nesting becomes visible. Redundancy becomes obvious.
+
+---
+
+## What It Reveals
+
+The 3D view helps designers detect:
+
+- **Unnecessary nesting** - "Pyramids of doom" with excessive frame/group depth
+- **Redundant wrappers** - Containers with single children at identical bounds
+- **Overlapping layers** - Elements that unintentionally cover or duplicate each other
+- **Z-order logic** - What actually sits on top when flattened
+
+---
+
+## Design Principles
+
+### 1. Structure Over Polish
+
+Show how the file is built, not how it looks. This isn't about visual effects—it's about understanding composition.
+
+**Priority**: Clarity and insight over aesthetics.
+
+### 2. Spatial Mapping
+
+Each layer's position in 3D space reflects its:
+- **X/Y coordinates** - Preserved from Figma canvas
+- **Z-depth** - Derived from hierarchy and stacking order
+- **Visual treatment** - Rendered as a plane/slab with minimal decoration
+
+### 3. Educational and Diagnostic
+
+The plugin serves two audiences:
+- **Learning designers** - Understanding hierarchy and composition
+- **Experienced designers** - Auditing and cleaning up complex files
+
+### 4. Playful Interaction
+
+File hygiene shouldn't be tedious. Future "cleanup mode" may let designers interact with 3D layers directly—selecting or removing redundant layers through spatial interaction.
+
+---
+
+## Technical Approach
+
+**Platform (Figma sandbox)**:
+- Traverse selected frame hierarchy
+- Extract layer properties (position, size, type, depth)
+- Calculate Z-positions from nesting level and stacking order
+- Detect structural issues (redundant wrappers, deep nesting)
+- Send serialized scene data to UI
+
+**UI (Browser iframe)**:
+- Render 3D scene using Three.js or similar
+- Handle camera controls (orbit, pan, zoom)
+- Display layer information on hover/selection
+- Provide interaction modes (explore, analyze, cleanup)
+
+**Shared**:
+- Type definitions for layer data
+- Scene structure contracts
+- Spatial calculation utilities
+
+---
+
+## Development Phases
+
+### Phase 1: Core Visualization (MVP)
+- [x] Basic scene rendering from Figma hierarchy
+- [ ] Camera controls (orbit, pan, zoom)
+- [ ] Layer hover/selection feedback
+- [ ] Depth calculation from nesting
+
+### Phase 2: Analysis Features
+- [ ] Detect redundant wrappers
+- [ ] Highlight deep nesting
+- [ ] Show overlapping layers
+- [ ] Display hierarchy metrics
+
+### Phase 3: Interaction & Cleanup
+- [ ] Select layers in 3D to select in Figma
+- [ ] Mark layers for deletion
+- [ ] "Cleanup mode" with spatial interaction
+- [ ] Bulk operations on detected issues
+
+---
+
+## Key Metrics
+
+**Scene complexity**: Number of layers, max depth, total nesting levels  
+**Structural issues**: Redundant wrappers count, deep nesting spots, overlaps  
+**Performance**: Render time for scenes with 100+, 500+, 1000+ layers
+
+---
+
+## User Experience Goals
+
+**First impression**: "Wow, that's what my file actually looks like underneath."  
+**Learning moment**: "I didn't realize I had 8 levels of nested frames there."  
+**Action taken**: "Let me flatten these redundant groups."
+
+---
+
+## Anti-Patterns
+
+❌ Over-decorating the 3D view (keep it structural)  
+❌ Making cleanup fully automatic (designer should understand and decide)  
+❌ Trying to visualize visual properties (gradients, effects, etc.)  
+❌ Ignoring performance for large files  
+❌ Building cleanup features before exploration works well
+
+✅ Show structure clearly  
+✅ Let designers explore and understand first  
+✅ Make issues obvious, actions optional  
+✅ Keep it fast and responsive  
+✅ Bridge spatial view with Figma selection
