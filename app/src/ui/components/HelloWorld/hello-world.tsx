@@ -19,7 +19,7 @@ export function HelloWorld({ selectionCount, selectionTypes }: HelloWorldProps) 
 
   return (
     <div className={compKey}>
-      <h1 className={`${compKey}-title`}>Figma Plugin Starter</h1>
+      <h1 className={`${compKey}-title`}>Figma 3D Tilt</h1>
 
       <div className={`${compKey}-selection-info`}>
         <p>

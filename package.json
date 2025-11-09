@@ -1,6 +1,6 @@
 {
-  "name": "figma-plugin-starter",
-  "description": "Figma plugin starter kit with dual-context architecture",
+  "name": "Figma 3D Tilt",
+  "description": "Figma 3D Tilt is a plugin that tilts flat Figma layer structure into 3D space",
   "private": true,
   "version": "1.0.0",
   "type": "module",

@@ -6,17 +6,138 @@ alwaysApply: true
 
 ## Core Idea
 
-Use utilities for common patterns, custom styles for special cases.
+Clear naming for component styles. Utilities for common patterns.
 
-**Stack**: Tailwind + shadcn/ui + SCSS (sparingly)
+**Stack**: SCSS + Tailwind + shadcn/ui
 
 ---
 
-## Utility-First
+## CSS Naming (compKey Pattern)
 
-**Use utilities for**: Spacing, colors, typography, flexbox, grid, hover/focus states, responsive design
+Components export a `compKey` constant for namespacing. Use `${compKey}-element-modifier` pattern (single dash separates everything).
 
-**Class order**:
+**Why**: Prevents class name collisions, makes component ownership obvious, keeps specificity flat.
+
+```typescript
+// comp-key.ts
+export const compKey = 'user-card'
+```
+
+```scss
+// user-card.scss
+.user-card {
+  // Base component styles
+}
+
+.user-card-title {
+  // Element within component
+}
+
+.user-card-button-active {
+  // Element with state modifier
+}
+```
+
+**Pattern rules**:
+- Single dashes separate all parts (no BEM `__` or `--`)
+- Format: `${compKey}` or `${compKey}-{element}` or `${compKey}-{element}-{modifier}`
+- Keep hierarchy flat (no `.user-card-header-title-text`)
+
+```typescript
+// Usage in component
+import { compKey } from './comp-key'
+
+<div className={compKey}>
+  <h2 className={`${compKey}-title`}>Title</h2>
+  <button className={cn(
+    `${compKey}-button`,
+    isActive && `${compKey}-button-active`
+  )}>
+    Click
+  </button>
+</div>
+```
+
+---
+
+## Decision Framework
+
+### When to Use Tailwind
+
+**Why**: Tailwind is already baked into shadcn components, so it's there by default. It's fastest for throwaway styling—quick wrappers, containers, one-off spacing adjustments.
+
+**Use for**: Standard layout patterns that don't define what your component *is*. If you're just arranging things in a flex container or adding padding to make something breathe, utilities are fine.
+
+**Don't use for**: Anything that makes a component recognizable or unique. If removing these styles would change what the component fundamentally is, write custom CSS instead.
+
+### When to Use Existing shadcn Component
+
+**Why**: Standard UI patterns (buttons, tooltips, separators) are solved problems. Using existing components means you get accessibility, keyboard navigation, and focus management for free.
+
+**Use when**: The pattern is generic across all applications (not specific to Figma or 3D visualization), and the default behavior is 90%+ what you need. Customize via className prop if needed.
+
+**Examples**: `Button`, `Tooltip`, `Separator`, `Label`, `Spinner`
+
+### When to Install New shadcn Component
+
+**Why**: Some UI patterns are complex to build correctly (dialogs, dropdowns, tabs). If building it yourself means spending hours on focus traps and ARIA attributes, installation wins.
+
+**Install when**: You need a common UI pattern that would take significant time to build, and you'll use most of its features without heavy modification.
+
+**Don't install**: If you only need a fraction of the component's functionality, or if your use case is so domain-specific that you'd be fighting against the abstraction. In those cases, build custom.
+
+### When to Build Custom Component
+
+**Why**: Your plugin's core value is unique—3D visualization of Figma layers. Components that deliver this value are domain-specific and don't have generic equivalents.
+
+**Build custom when**: The component embodies plugin-specific concepts (TiltViewer shows the 3D scene, LayerInfoPanel explains layer hierarchy, SceneStatisticsPanel shows nesting metrics). These components *are* the product, not generic UI chrome.
+
+If the interaction pattern is unique to this problem space, or if adapting a generic component would mean gutting it, build from scratch.
+
+---
+
+## Custom Styles
+
+**Write custom SCSS for**:
+
+- Component-specific styles that define identity
+- Complex selectors (`:has()`, `:not()`, nested states)
+- CSS variables that cascade within component
+- Animation keyframes
+- Browser-specific workarounds
+
+**Keep focused**: Each `.scss` file should target that component only. Aim for 10-30 lines, rarely more.
+
+**Example when SCSS is right**:
+
+```scss
+.tilt-viewer {
+  position: relative;
+  
+  canvas {
+    cursor: grab;
+    
+    &:active {
+      cursor: grabbing;
+    }
+  }
+  
+  &-loading {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+}
+```
+
+---
+
+## Utility Classes
+
+**Use Tailwind for**: Spacing, colors, typography, flexbox, grid, common patterns.
+
+**Why**: Faster for standard patterns, no custom CSS needed.
+
+**Class order when mixing**:
 
 1. Layout (`flex`, `w-[150px]`)
 2. Visual (`bg-*`, `border-*`, `shadow-*`)
@@ -27,46 +148,14 @@ Use utilities for common patterns, custom styles for special cases.
 
 ```typescript
 className={cn(
-  "flex items-center",           // layout
-  "bg-white rounded-lg",          // visual
-  isActive && "shadow-lg"         // conditional
+  "flex items-center gap-2",     // layout
+  "bg-white rounded-lg p-4",     // visual + spacing
+  "text-sm font-medium",         // typography
+  isActive && "shadow-lg"        // conditional
 )}
 ```
 
----
-
-## Custom Styles
-
-**Write custom SCSS only for**:
-
-- Complex selectors (`:has()`, `:not()`)
-- CSS variables that cascade
-- Animation keyframes
-- Browser workarounds
-
-Keep minimal. Target 1-2 rules per file.
-
----
-
-## CSS Naming
-
-Use `${compKey}-{element}-{modifier}` pattern:
-
-```scss
-.user-card {
-  // Base component styles
-}
-
-.user-card-title {
-  // Element style
-}
-
-.user-card-button-active {
-  // Element with modifier
-}
-```
-
-**Pattern**: Single dash separates everything. No `__` or `--`.
+**Balance**: Use utilities for rapid layout and spacing. Use custom CSS for component identity and complex interactions.
 
 ---
 
@@ -82,6 +171,9 @@ Use `${compKey}-{element}-{modifier}` pattern:
 
 ## Anti-Patterns
 
-❌ Repeated long className strings → extract component  
-❌ Custom CSS for common patterns → use utilities  
-❌ Magic number spacing → use design system scale
+❌ Generic class names (`.button`, `.card`) → use compKey pattern  
+❌ Deep class nesting (`.user-card-header-nav-item-link`) → keep flat  
+❌ Repeated long className strings → extract component or use custom CSS  
+❌ Custom CSS for simple spacing/layout → use utilities  
+❌ Magic number spacing → use design system scale  
+❌ Mixing BEM syntax (`__`, `--`) with dash syntax → stick to dashes only

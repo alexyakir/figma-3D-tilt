@@ -4,78 +4,40 @@ alwaysApply: true
 
 # Global Standards
 
-## Overview
-
-Production-ready starter kit for building Figma plugins with clean architecture.
+Production-ready Figma plugin with dual-context architecture (Platform/UI separation).
 
 ---
 
 ## Core Principles
 
-### 1. Dual-Context Architecture
-
-**Principle**: Respect runtime boundaries.
-
-Plugin (Platform) and UI run in separate JavaScript environments. They communicate via serializable messages.
-
-- **Platform**: Figma API access, no DOM
-- **UI**: React/DOM access, no Figma API
-- **Shared**: Pure types and functions only
-
-**See**: [`dual-context.mdc`](./dual-context.mdc) for details.
-
----
-
-### 2. Smart/Dumb Boundary
-
-**Principle**: Separate logic from presentation.
-
-- **Platform (Smart)**: Makes decisions, calls Figma API, derives meaning
-- **UI (Dumb)**: Renders what it's told, sends user actions up
-
-**Data flow**: UI sends requests → Platform processes → Platform sends results → UI displays
-
----
-
-### 3. Single Source of Truth
-
-**Principle**: Define each thing once.
-
-Don't duplicate. Define once, import everywhere. If data can be derived, derive it.
+1. **Dual-Context Architecture** - Platform (Figma API) and UI (React/DOM) are separate environments. See [`dual-context.mdc`](./dual-context.mdc)
+2. **Smart/Dumb Boundary** - Platform makes decisions, UI renders results
+3. **Single Source of Truth** - Define once, import everywhere. Derive data when possible.
 
 ---
 
 ## Code Philosophy
 
-1. **Simplicity first** - Remove redundancy, avoid over-engineering
-2. **Functional by default** - Pure transformations, immutable data, declarative expressions
-3. **Explicit over implicit** - Clear intentions trump clever abstractions
-4. **Extract at 3+ uses** - Wait for real reuse before abstracting
-5. **No premature optimization** - Build working code, then refine
+- **Simplicity first** - Remove redundancy, avoid over-engineering
+- **Functional by default** - Pure transformations, immutable data, declarative expressions
+- **Explicit over implicit** - Clear intentions trump clever abstractions
+- **No premature optimization** - Build working code, then refine
 
 ---
 
-## Standards
+## Standards Summary
 
 **Naming**:
+- Files: `kebab-case.tsx`
+- Types: `PascalCase` with suffix (`UserCardProps`)
+- CSS: See [`styling.mdc`](./styling.mdc)
 
-- Files: kebab-case (`user-card.tsx`)
-- Types: PascalCase, suffixed (`UserCardProps`)
-- CSS: `${compKey}-{element}-{modifier}` pattern (e.g., `user-card-title`, `user-card-button-active`)
-- Components: Export unique `compKey` for CSS namespacing
-
-**Quality**:
-
-- Maintain continuously, not in cleanup phases
-- See [`code-quality.mdc`](./code-quality.mdc) for evaluation process
-- See [`cleanup-protocol.mdc`](./cleanup-protocol.mdc) for post-feature checklist
+**Quality**: See [`code-quality.mdc`](./code-quality.mdc)
 
 **Architecture**:
-
-- Dual-context separation (Platform/UI/Shared)
-- Component co-location (all related files in same folder)
-- Type-safe message passing (discriminated unions)
-- See [`dual-context.mdc`](./dual-context.mdc) for complete architecture guide
+- Component co-location (see [`component-architecture.mdc`](./component-architecture.mdc))
+- Type-safe message passing (see [`dual-context.mdc`](./dual-context.mdc))
+- Project references (see [`project-references.mdc`](./project-references.mdc))
 
 ---
 

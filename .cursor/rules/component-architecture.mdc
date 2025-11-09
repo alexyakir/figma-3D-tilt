@@ -24,22 +24,6 @@ ComponentName/
 
 ---
 
-## When to Extract
-
-Keep code component-specific until reused in **3+ places**.
-
-**Extract when**: 
-- Three components copy same logic
-- Truly generic (no component assumptions)
-- Reduces total LOC
-
-**Don't extract when**:
-- Only one component uses it
-- Has component-specific assumptions  
-- "Might be useful later" (wait for actual reuse)
-
----
-
 ## State Management
 
 **Default**: Stateless components. Push state up.
@@ -58,17 +42,15 @@ Keep code component-specific until reused in **3+ places**.
 Be explicit. Define clear contracts.
 
 ```typescript
-// Good
+// Good - explicit contract
 interface ButtonProps {
   label: string
   onClick: () => void
   variant: 'primary' | 'secondary'
 }
 
-// Avoid
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  // Too flexible, unclear intent
-}
+// Avoid - too flexible, unclear intent
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
 ```
 
 **Categories**:
@@ -90,13 +72,14 @@ import { CardHeader } from './card-header'
 import React from 'react'  // When only using hooks
 ```
 
-**Path strategy**: Use `@/` aliases with context prefix (`@/ui/utils`, `@/shared/messages`), relative for nearby files (`./card-header`).
+**Path strategy**: 
+- `@/` aliases with context prefix (`@/ui/utils`, `@/shared/messages`)
+- Relative for nearby files (`./card-header`)
 
 ---
 
 ## Anti-Patterns
 
-❌ **Premature abstraction** - Extract only after 3rd use  
 ❌ **God components** - 500+ lines doing everything  
 ❌ **Prop drilling 3+ levels** - Use context instead  
 ❌ **Mixing smart and dumb** - Separate fetching from rendering

@@ -163,7 +163,7 @@ Use separate `tsconfig.*.json` files for each context:
 
 **Benefit**: Compile-time validation prevents cross-context imports. Each context gets only the types it should have.
 
-See [`typescript.mdc`](./typescript.mdc) for configuration details.
+See [`project-references.mdc`](./project-references.mdc) for configuration details.
 
 ---
 

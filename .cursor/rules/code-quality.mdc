@@ -12,7 +12,7 @@ Maintain quality continuously, not in cleanup phases. Technical debt accumulates
 
 ## Evaluation Process
 
-When deep-evaluating code:
+When evaluating code:
 
 1. **Understand context** - Read related files, understand goals
 2. **Check actual usage** - Search for function calls, verify imports are used
@@ -23,22 +23,25 @@ When deep-evaluating code:
 
 ---
 
-## Remove
+## What to Remove
 
 ❌ Unused imports  
 ❌ Variables declared but never referenced  
-❌ Generated values nothing consumes  
 ❌ Functions nobody calls  
-❌ CSS classes with no corresponding rules  
-❌ Array wrappers when not needed
+❌ Console.log without production value  
+❌ Commented-out code (git history preserves it)  
+❌ Orphaned TODO/FIXME comments (fix immediately or track)  
+❌ Temporary files (`.bak`, `.tmp`, `.old`)
 
 ---
 
-## Keep
+## What to Keep
 
 ✅ Convention-required code (framework exports, config files)  
 ✅ State that affects UX (animation masking, drag feedback)  
-✅ All functionality (even if seemingly simple)
+✅ All functionality (even if seemingly simple)  
+✅ Production-valuable console output (user-facing errors/warnings)  
+✅ Comments that explain **why** (not what)
 
 ---
 
@@ -51,10 +54,10 @@ When deep-evaluating code:
 **Incremental changes**: Change one thing at a time. Isolate failures.
 
 **Functional patterns preferred**:
-- **Immutability**: Create new data rather than mutating existing. Signals intent clearly—this value won't change.
-- **Declarative transformations**: Describe what you want, not how to get it. Let language features handle iteration.
-- **Pure functions**: Given same inputs, always return same output. No hidden dependencies or side effects.
-- **Expression-oriented**: Values over statements. Compute results directly rather than building them step-by-step.
+- **Immutability**: Create new data rather than mutating
+- **Declarative transformations**: Describe what you want, not how
+- **Pure functions**: Same inputs = same output, no side effects
+- **Expression-oriented**: Values over statements
 
 ```typescript
 // Good - declarative, immutable
@@ -66,52 +69,90 @@ let active = []
 for (let item of items) {
   if (item.status === 'active') active.push(item)
 }
-for (let slot of slots) {
-  if (slot.id === id) slot.selected = true
-}
-
-// Good - expression-oriented
-const greeting = isLoggedIn ? `Hello ${name}` : 'Welcome'
-
-// Avoid - statement-oriented
-let greeting
-if (isLoggedIn) {
-  greeting = `Hello ${name}`
-} else {
-  greeting = 'Welcome'
-}
 ```
 
-**When to extract vs inline**:
-- **Extract to function**: Repeated logic (3+ places), complex transformations, or needs descriptive naming
-- **Keep inline**: Simple checks, single use, or when extraction adds no clarity
+---
 
-**Principle**: Abstraction should reduce cognitive load, not increase it. If reading the actual code is clearer than calling a function, keep it inline.
+## When to Extract vs Inline
+
+**Extract to function/utility when**:
+- Used in **3+ places** (wait for real reuse)
+- Complex logic needs descriptive naming
+- Reduces total cognitive load
+
+**Keep inline when**:
+- Simple checks or single use
+- Extraction adds no clarity
+- Trivial operations
 
 ```typescript
 // Good - inline is clearer
 const hasAlpha = 'a' in color
 
-// Bad - over-abstraction
+// Bad - over-abstraction for single use
 import { hasAlpha } from './utils'
-const hasAlpha = hasAlpha(color)
-
-// Good - complex logic extracted
-function calculateButtonPadding(size: 'sm' | 'md' | 'lg') {
-  const base = size === 'sm' ? 8 : size === 'md' ? 12 : 16
-  return { x: base * 1.5, y: base }
-}
+const result = hasAlpha(color)
 ```
 
-**Document non-obvious decisions**:
+**Principle**: Abstraction should reduce cognitive load, not increase it.
+
+---
+
+## Console Output
+
+**Remove development logs**:
+- `console.log('Entering function...')` - No production value
+- `console.log('Debug data:', data)` - Verbose, not actionable
+- Test data printing
+
+**Keep production-valuable output**:
+- `console.error('Failed to create frame:', error)` - User needs to know
+- `console.warn('Shadow styles not imported. Enable ADS library.')` - Actionable
+
+**Decision criteria**: Will a user benefit from this message when something goes wrong? → Keep. Otherwise → Remove.
+
+---
+
+## Comment Quality
+
+**Keep comments that**:
+- Explain **why** for non-obvious decisions
+- Document edge cases or gotchas
+- Clarify business rules
+
+**Remove comments that**:
+- Restate what code obviously does
+- Are outdated
+- Say "temporary" or "TODO" without tracking
+
 ```typescript
 // Good
 // State needed for drag animation masking
 const [isDragging, setIsDragging] = useState(false)
 
-// Bad
-// Get user name (obvious)
+// Bad - obvious
+// Get user name
 const name = user.name
+```
+
+---
+
+## Post-Feature Cleanup Checklist
+
+After completing features, verify:
+
+```
+[ ] Remove console.log/debug statements without production value
+[ ] Remove all commented-out code
+[ ] Run linter → verify all imports used
+[ ] Remove TODO/FIXME without tracking ticket
+[ ] Remove temporary/backup files
+[ ] Scan for code duplication → extract if used 3+ times
+[ ] Verify all comments explain why (not what)
+[ ] Review user-facing messages for clarity
+[ ] Run linter → zero errors
+[ ] Run build → clean, no warnings
+[ ] Test feature → works identically
 ```
 
 ---
@@ -125,30 +166,12 @@ const name = user.name
 
 ---
 
-## Cleanup Protocol
-
-After completing features, execute detailed cleanup following the **cleanup-protocol** rule.
-
-**Reference**: See `.cursor/rules/cleanup-protocol.mdc` for the complete checklist.
-
-**Key actions** (summary):
-- Remove `console.log()` without production value (keep user-facing errors/warnings)
-- Delete commented-out code (git history preserves it)
-- Remove unused imports (run linter)
-- Fix or track TODO/FIXME (never leave orphaned)
-- Delete temporary files
-
----
-
 ## Anti-Patterns
 
 ❌ "I'll clean it up later" → Later rarely comes  
 ❌ Commenting out instead of deleting → Confusing noise  
-❌ Leaving debug logs "just in case" → Clutters production  
 ❌ Keeping imports "for later" → Stale imports mislead  
 ❌ Extracting trivial operations to utilities → Over-engineering  
 ❌ Mutable bindings when immutable works → Signals change where none exists  
-❌ Imperative step-by-step over declarative transformation → Harder to reason about  
-❌ Mutating data in place → Side effects breed bugs  
 ❌ Adding wrapper divs for styling → Put classes on existing elements  
 ❌ Rigidly following rules over pragmatic decisions → Rules serve code, not vice versa
