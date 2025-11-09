@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react"
 import { Spinner } from "./components/shadcn/spinner"
-import { HelloWorld } from "./components/HelloWorld/hello-world"
-import type { FigmaSelectionChangedNotification, FigmaLayerTreeNotification } from "../shared/messages"
+import { TiltViewer } from "./components/TiltViewer"
+import type { SerializableFigmaNodesNotification } from "../shared/messages"
+import type { SerializableFigmaNode } from "../shared/types/serializable-figma-node"
 import { compKey } from "./comp-key"
 import "./app.scss"
 
 function App() {
   const [loading, setLoading] = useState(true)
-  const [figmaSelectionCount, setFigmaSelectionCount] = useState(0)
-  const [figmaSelectionTypes, setFigmaSelectionTypes] = useState<string[]>([])
+  const [figmaNodes, setFigmaNodes] = useState<SerializableFigmaNode[]>([])
 
   useEffect(() => {
     setTimeout(() => setLoading(false), 500)
@@ -16,29 +16,23 @@ function App() {
     const handleMessage = (event: MessageEvent) => {
       const msg = event.data.pluginMessage
       
-      // Handle Figma selection change notification (from Figma UI)
-      if (msg?.type === "figma-selection-changed") {
-        const notification = msg as FigmaSelectionChangedNotification
-        setFigmaSelectionCount(notification.payload.count)
-        setFigmaSelectionTypes(notification.payload.types)
-      }
-      
-      // Handle Figma layer tree notification (built from Figma selection)
-      if (msg?.type === "figma-layer-tree") {
-        const notification = msg as FigmaLayerTreeNotification
-        const figmaLayers = notification.payload.figmaLayers
+      // Handle serializable Figma nodes notification (built from Figma selection)
+      if (msg?.type === "serializable-figma-nodes") {
+        const notification = msg as SerializableFigmaNodesNotification
+        const serializableNodes = notification.payload.nodes
         
-        console.log("🎨 UI received Figma layer tree:", {
-          layerCount: figmaLayers.length,
-          rootId: notification.payload.rootId,
-          figmaLayers,
-        })
+        setFigmaNodes(serializableNodes)
       }
     }
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
   }, [])
+
+  const handleFocusedFigmaNodeChange = (_figmaNodeId: string | null) => {
+    // Focus state is managed by TiltViewer component
+    // Placeholder for future features (e.g., showing info panel for focused node)
+  }
 
   if (loading) {
     return (
@@ -51,9 +45,9 @@ function App() {
 
   return (
     <div className={compKey}>
-      <HelloWorld 
-        figmaSelectionCount={figmaSelectionCount} 
-        figmaSelectionTypes={figmaSelectionTypes} 
+      <TiltViewer 
+        figmaNodes={figmaNodes} 
+        onFocusedFigmaNodeChange={handleFocusedFigmaNodeChange}
       />
     </div>
   )

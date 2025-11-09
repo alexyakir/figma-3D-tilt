@@ -19,13 +19,3 @@ import { twMerge } from "tailwind-merge";
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
-
-/**
- * Convert an RGB or RGBA color object to CSS color string
- * Used for inline styles that need to match Figma's visual output
- */
-export function rgbToCssString(color: RGB | RGBA): string {
-  return ('a' in color)
-    ? `rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${color.a})`
-    : `rgb(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)})`
-}

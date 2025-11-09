@@ -1,5 +1,5 @@
-import type { NodeModel } from "../../shared/types/node-model"
-import { DEPTH_STEP } from "../../shared/types/node-model"
+import type { SerializableFigmaNode } from "../../shared/types/serializable-figma-node"
+import { DEPTH_STEP_IN_3D_UNITS } from "../../shared/types/serializable-figma-node"
 
 /**
  * Maximum tree depth to prevent performance issues with deeply nested structures.
@@ -35,15 +35,15 @@ function hasChildren(node: SceneNode): node is SceneNode & ChildrenMixin {
 }
 
 /**
- * Converts a single Figma node to NodeModel.
- * Does not process children - use buildNodeTree for full tree traversal.
+ * Converts a single Figma node to SerializableFigmaNode.
+ * Does not process children - use buildFigmaNodeTree for full tree traversal.
  */
-function mapNodeToModel(
+function mapFigmaNodeToSerializable(
   node: SceneNode,
   parentId: string | null,
   paintOrder: number,
   depth: number
-): NodeModel | null {
+): SerializableFigmaNode | null {
   // Skip invisible nodes
   if (!node.visible) {
     return null
@@ -73,15 +73,15 @@ function mapNodeToModel(
 }
 
 /**
- * Recursively builds a flat array of NodeModel objects from a Figma node tree.
+ * Recursively builds a flat array of SerializableFigmaNode objects from a Figma node tree.
  * Preserves parent-child relationships and paint order.
  * Calculates depth based on paint order and parent depth.
  * 
  * @param rootNode - The starting node (usually from figma.currentPage.selection)
- * @returns Array of NodeModel objects in depth-first order
+ * @returns Array of SerializableFigmaNode objects in depth-first order
  */
-export function buildNodeTree(rootNode: SceneNode): NodeModel[] {
-  const result: NodeModel[] = []
+export function buildFigmaNodeTree(rootNode: SceneNode): SerializableFigmaNode[] {
+  const result: SerializableFigmaNode[] = []
   
   function traverse(
     node: SceneNode,
@@ -104,16 +104,16 @@ export function buildNodeTree(rootNode: SceneNode): NodeModel[] {
     }
     
     // Calculate depth for this node
-    const depth = parentDepth + paintOrder * DEPTH_STEP
+    const depth = parentDepth + paintOrder * DEPTH_STEP_IN_3D_UNITS
     
-    // Map node to model
-    const nodeModel = mapNodeToModel(node, parentId, paintOrder, depth)
-    if (!nodeModel) {
+    // Map node to serializable form
+    const serializableNode = mapFigmaNodeToSerializable(node, parentId, paintOrder, depth)
+    if (!serializableNode) {
       return
     }
     
     // Add to result
-    result.push(nodeModel)
+    result.push(serializableNode)
     
     // Process children recursively
     if (hasChildren(node)) {
@@ -130,14 +130,14 @@ export function buildNodeTree(rootNode: SceneNode): NodeModel[] {
 }
 
 /**
- * Builds node trees for multiple selected nodes.
+ * Builds serializable node trees for multiple selected Figma nodes.
  * Each root maintains its own tree structure.
  */
-export function buildNodeTreesFromSelection(selection: readonly SceneNode[]): NodeModel[] {
-  const allNodes: NodeModel[] = []
+export function buildSerializableFigmaNodesFromSelection(selection: readonly SceneNode[]): SerializableFigmaNode[] {
+  const allNodes: SerializableFigmaNode[] = []
   
   for (const node of selection) {
-    const tree = buildNodeTree(node)
+    const tree = buildFigmaNodeTree(node)
     allNodes.push(...tree)
   }
   

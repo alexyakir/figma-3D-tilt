@@ -131,39 +131,253 @@ This is the first "aha" moment: hierarchy becomes tangible and spatial.
 1. **Figma selection** (in Figma UI) → determines which layers are rendered in 3D
 2. **Layer focus** (in plugin UI) → highlights a specific layer in the 3D viewer for inspection
 
-## 7. Three.js tweak points
+## 7. Three.js tweak points & Development GUI
 
-**Surface thickness**: Depth of each plane geometry (default: thin like paper, 0.5 units)
+### Purpose of Tweakable Settings
 
-**Material type**: MeshStandardMaterial or MeshBasicMaterial (default: MeshStandardMaterial for better lighting)
+To find the right look and feel for the 3D visualization, we need **real-time experimentation**. All settings below should be exposed via a development GUI (using **lil-gui** library) for rapid iteration without code changes.
 
-**Material base color**: Default color for all surfaces (default: neutral light gray #CCCCCC)
+### Recommended Tool: lil-gui
 
-**Material opacity**: Transparency level (default: fully opaque 1.0, all surfaces solid)
+**Install**: `pnpm add lil-gui`  
+**Why**: Lightweight (17KB), TypeScript support, easy to hide in production, no dependencies  
+**Reference**: See `reference/threejs-tweaking-libraries.md` for full implementation guide
 
-**Node type colors**: Optional color mapping by node type (frames blue, groups green, shapes gray, text yellow)
+### Comprehensive Settings Categories
 
-**Depth scale multiplier**: Global scale applied to all depth values (default: 1.0, increase for more separation)
+#### A. **Materials** (Surface Appearance)
 
-**Background color**: Scene background (default: dark gray #2C2C2C for contrast with light surfaces)
+**Surface Color** (hex color)
+- Default: `#CCCCCC` (neutral light gray)
+- Purpose: Base color for all layer surfaces
+- Range: Any hex color
+- Impact: Overall visual tone of the scene
 
-**Ambient light intensity**: Overall scene brightness (default: 0.6)
+**Surface Opacity** (number)
+- Default: `1.0` (fully opaque)
+- Purpose: Transparency level for all surfaces
+- Range: 0.0 to 1.0
+- Impact: Ability to see through layers
 
-**Directional light intensity**: Highlight intensity from angled light (default: 0.8)
+**Surface Metalness** (number)
+- Default: `0.0` (non-metallic)
+- Purpose: How metallic the surface appears
+- Range: 0.0 to 1.0
+- Impact: Shininess and reflection behavior
 
-**Directional light position**: Where top light comes from (default: slightly above and to side)
+**Surface Roughness** (number)
+- Default: `0.7` (slightly rough)
+- Purpose: Micro-surface detail affecting light scattering
+- Range: 0.0 (smooth/glossy) to 1.0 (rough/matte)
+- Impact: How diffuse vs sharp light reflections appear
 
-**Camera FOV**: Field of view in degrees (default: 50)
+**Surface Thickness** (number)
+- Default: `0.5` units
+- Purpose: Depth of each plane geometry (z-thickness)
+- Range: 0.1 to 5.0
+- Impact: How "paper-thin" vs "cardboard-thick" surfaces look from the side
 
-**Camera initial position**: Starting camera location (default: angled view 45 degrees, distance based on scene bounds)
+**Focused Layer Color** (hex color)
+- Default: `#4A90E2` (bright blue)
+- Purpose: Highlight color when layer is focused in plugin viewer
+- Range: Any hex color
+- Impact: Visual feedback clarity for selection
 
-**Orbit controls damping**: Smoothness of rotation (default: enabled with factor 0.1)
+**Layer Type Colors** (object, optional)
+- Purpose: Color-code by Figma layer type
+- Example: `{ FRAME: '#3498db', GROUP: '#2ecc71', RECTANGLE: '#95a5a6', TEXT: '#f39c12' }`
+- Impact: Visual distinction between layer types
 
-**Zoom limits**: Min and max camera distance (default: prevent getting too close or too far)
+#### B. **Depth & Spacing** (Z-Axis Layout)
 
-**Pan enabled**: Allow dragging to move scene center (default: disabled for simplicity, orbit only)
+**Depth Scale** (number)
+- Default: `10` units (from Phase 1 DEPTH_STEP)
+- Purpose: Multiplier for spacing between paint order levels
+- Range: 1 to 50
+- Impact: Vertical separation between stacked layers (too small = flat, too large = spread out)
 
-**Focused layer highlight color**: Color for focused surface in plugin viewer (default: bright blue #4A90E2)
+**Depth Scale Multiplier** (number)
+- Default: `1.0`
+- Purpose: Global scale applied to all calculated depth values
+- Range: 0.1 to 5.0
+- Impact: Overall "tallness" of the layer stack
+
+#### C. **Lighting** (Scene Illumination)
+
+**Ambient Light Intensity** (number)
+- Default: `0.6`
+- Purpose: Overall scene brightness (non-directional)
+- Range: 0.0 to 2.0
+- Impact: Baseline visibility of all surfaces
+
+**Ambient Light Color** (hex color)
+- Default: `#FFFFFF` (white)
+- Purpose: Tint of ambient lighting
+- Range: Any hex color
+- Impact: Color cast on all surfaces
+
+**Directional Light Intensity** (number)
+- Default: `0.8`
+- Purpose: Strength of angled light creating depth perception
+- Range: 0.0 to 2.0
+- Impact: How pronounced shadows and highlights are
+
+**Directional Light Color** (hex color)
+- Default: `#FFFFFF` (white)
+- Purpose: Color of directional light source
+- Range: Any hex color
+- Impact: Warmth/coolness of highlights
+
+**Directional Light Position X, Y, Z** (numbers)
+- Default: `(100, 200, 100)` (slightly above and to the side)
+- Purpose: 3D position of directional light source
+- Range: -500 to 500 for each axis
+- Impact: Angle and direction of shadows/highlights
+
+#### D. **Camera** (Viewpoint)
+
+**Camera FOV** (number)
+- Default: `50` degrees
+- Purpose: Field of view angle
+- Range: 20 (telephoto/narrow) to 120 (wide-angle)
+- Impact: Perspective distortion and how much scene fits in view
+
+**Camera Initial Distance** (number)
+- Default: `1.5` (multiplier of scene diagonal)
+- Purpose: How far camera starts from scene center
+- Range: 0.5 (close) to 5.0 (far)
+- Impact: Initial zoom level, how much of scene is visible
+
+**Camera Position Preset** (enum)
+- Options: 'default', 'top', 'side', 'isometric'
+- Purpose: Quick camera angle presets
+- Impact: Viewing angle for different use cases
+
+#### E. **Controls** (Interaction Behavior)
+
+**Orbit Speed** (number)
+- Default: `1.0`
+- Purpose: How fast scene rotates when dragging
+- Range: 0.1 (slow) to 2.0 (fast)
+- Impact: Responsiveness of rotation
+
+**Orbit Damping** (number)
+- Default: `0.1`
+- Purpose: Smoothness/inertia of rotation
+- Range: 0.0 (instant stop) to 0.5 (smooth coast)
+- Impact: Feel of interaction (snappy vs smooth)
+
+**Zoom Speed** (number)
+- Default: `1.0`
+- Purpose: How fast camera zooms in/out on scroll
+- Range: 0.1 (slow) to 2.0 (fast)
+- Impact: Zoom responsiveness
+
+**Min Zoom Distance** (number)
+- Default: `0.5` (multiplier of scene size)
+- Purpose: Closest camera can get to scene
+- Range: 0.1 to 2.0
+- Impact: Prevents clipping into surfaces
+
+**Max Zoom Distance** (number)
+- Default: `5.0` (multiplier of scene size)
+- Purpose: Farthest camera can move from scene
+- Range: 2.0 to 10.0
+- Impact: Prevents losing sight of scene entirely
+
+**Pan Enabled** (boolean)
+- Default: `false`
+- Purpose: Allow dragging to move scene center (vs orbit only)
+- Range: true/false
+- Impact: Whether user can pan or only rotate
+
+**Auto Rotate** (boolean, optional for Phase 2)
+- Default: `false`
+- Purpose: Scene slowly rotates automatically
+- Range: true/false
+- Impact: Demo mode or continuous reveal of depth
+
+**Auto Rotate Speed** (number, if enabled)
+- Default: `2.0`
+- Purpose: Rotation speed in auto mode
+- Range: 0.5 to 10.0
+- Impact: How fast automatic rotation is
+
+#### F. **Background & Atmosphere**
+
+**Background Color** (hex color)
+- Default: `#2C2C2C` (dark gray)
+- Purpose: Scene background color
+- Range: Any hex color
+- Impact: Contrast with surfaces, overall mood
+
+**Fog Enabled** (boolean)
+- Default: `false`
+- Purpose: Add depth fog for distance perception
+- Range: true/false
+- Impact: Far surfaces fade into background
+
+**Fog Color** (hex color, if enabled)
+- Default: `#000000` (black)
+- Purpose: Color of fog
+- Range: Any hex color (usually matches or complements background)
+- Impact: Atmospheric effect color
+
+**Fog Near Distance** (number, if enabled)
+- Default: `10` units
+- Purpose: Where fog starts
+- Range: 1 to 500
+- Impact: How close fog begins
+
+**Fog Far Distance** (number, if enabled)
+- Default: `1000` units
+- Purpose: Where fog is fully dense
+- Range: 100 to 2000
+- Impact: How far surfaces remain visible
+
+#### G. **Grid & Helpers** (Development Aids)
+
+**Show Grid** (boolean)
+- Default: `false` (only for development)
+- Purpose: Display reference grid at z=0
+- Range: true/false
+- Impact: Helps orient spatial relationships
+
+**Grid Size** (number, if enabled)
+- Default: `1000` units
+- Purpose: Size of grid
+- Range: 100 to 5000
+- Impact: Coverage area of grid
+
+**Show Axes** (boolean)
+- Default: `false` (only for development)
+- Purpose: Display XYZ axes at origin
+- Range: true/false
+- Impact: Helps understand coordinate system
+
+**Show Bounding Boxes** (boolean)
+- Default: `false` (only for development)
+- Purpose: Display wireframe boxes around each surface
+- Range: true/false
+- Impact: Debug spatial positioning
+
+### Implementation Strategy
+
+1. **Create settings interface** (`SceneSettings`) in `ui/utils/dev-settings.ts`
+2. **Use lil-gui** to create control panel (only in development mode)
+3. **Organize into folders**: Materials, Depth, Lighting, Camera, Controls, Background
+4. **Make reactive**: Settings changes trigger scene updates immediately
+5. **Document optimal values**: Once found, document in code comments
+6. **Hide in production**: Wrap GUI creation in `if (!import.meta.env.PROD)`
+
+### Benefits
+
+✅ **Find sweet spots** for all visual parameters without rebuilding  
+✅ **Rapid iteration** on look and feel  
+✅ **Visual feedback** in real-time  
+✅ **Team collaboration** - share settings configurations  
+✅ **Document decisions** - settings become self-documenting  
+✅ **Easy to remove** - strip GUI for production, keep final values
 
 ## 8. Plan options
 
