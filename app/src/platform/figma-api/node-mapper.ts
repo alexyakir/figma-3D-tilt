@@ -1,8 +1,8 @@
-import type { SerializableFigmaNode } from "../../shared/types/serializable-figma-node"
+import type { FigmaCanvasLayerSnapshot } from "../../shared/types/figma-canvas-layer-snapshot"
 import {
-  DEPTH_STEP_IN_3D_UNITS,
-  SIBLING_DEPTH_STEP_IN_3D_UNITS,
-} from "../../shared/types/serializable-figma-node"
+  HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
+  PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS,
+} from "../../shared/types/figma-canvas-layer-snapshot"
 
 /**
  * Maximum tree depth to prevent performance issues with deeply nested structures.
@@ -16,80 +16,84 @@ const MAX_TREE_DEPTH = 15
  * 
  * Returns Figma's Rect type directly.
  */
-function extractBounds(node: SceneNode): Rect | null {
+function extractBounds(figmaCanvasNode: SceneNode): Rect | null {
   // Try absoluteBoundingBox first (already a Rect)
-  if (node.absoluteBoundingBox) {
-    return node.absoluteBoundingBox
+  if (figmaCanvasNode.absoluteBoundingBox) {
+    return figmaCanvasNode.absoluteBoundingBox
   }
-  
+
   // Fallback to absoluteRenderBounds if available (also a Rect)
-  if ("absoluteRenderBounds" in node && node.absoluteRenderBounds) {
-    return node.absoluteRenderBounds
+  if ("absoluteRenderBounds" in figmaCanvasNode && figmaCanvasNode.absoluteRenderBounds) {
+    return figmaCanvasNode.absoluteRenderBounds
   }
-  
+
   return null
 }
 
 /**
  * Checks if a node has children (is a container type).
  */
-function hasChildren(node: SceneNode): node is SceneNode & ChildrenMixin {
-  return "children" in node && Array.isArray(node.children)
+function hasChildren(figmaCanvasNode: SceneNode): figmaCanvasNode is SceneNode & ChildrenMixin {
+  return "children" in figmaCanvasNode && Array.isArray(figmaCanvasNode.children)
 }
 
 /**
- * Converts a single Figma node to SerializableFigmaNode.
- * Does not process children - use buildFigmaNodeTree for full tree traversal.
+ * Converts a single Figma canvas node to a serializable snapshot.
+ * Does not process children - use buildFigmaCanvasLayerSnapshotTree for full traversal.
  */
-function mapFigmaNodeToSerializable(
-  node: SceneNode,
+function mapFigmaCanvasNodeToSnapshot(
+  figmaCanvasNode: SceneNode,
   parentId: string | null,
   rootNodeId: string,
   paintOrder: number,
   depth: number
-): SerializableFigmaNode | null {
+): FigmaCanvasLayerSnapshot | null {
   // Skip invisible nodes
-  if (!node.visible) {
+  if (!figmaCanvasNode.visible) {
     return null
   }
-  
+
   // Extract bounds
-  const bounds = extractBounds(node)
+  const bounds = extractBounds(figmaCanvasNode)
   if (!bounds) {
-    console.warn(`Node ${node.name} (${node.id}) has no bounds, skipping`)
+    console.warn(`Node ${figmaCanvasNode.name} (${figmaCanvasNode.id}) has no bounds, skipping`)
     return null
   }
-  
+
   // Collect child IDs if node has children
-  const childrenIds = hasChildren(node) ? node.children.map((child) => child.id) : []
-  
+  const childFigmaCanvasLayerIds = hasChildren(figmaCanvasNode)
+    ? figmaCanvasNode.children.map((child) => child.id)
+    : []
+
   return {
-    id: node.id,
-    name: node.name,
-    rootNodeId,
-    type: node.type,
-    bounds,
-    visible: node.visible,
-    parentId,
-    childrenIds,
-    paintOrder,
-    depth,
+    figmaCanvasNodeId: figmaCanvasNode.id,
+    figmaCanvasLayerName: figmaCanvasNode.name,
+    selectedRootFigmaCanvasNodeId: rootNodeId,
+    figmaCanvasNodeType: figmaCanvasNode.type,
+    absoluteFigmaCanvasBounds: bounds,
+    isVisibleOnFigmaCanvas: figmaCanvasNode.visible,
+    parentFigmaCanvasLayerId: parentId,
+    childFigmaCanvasLayerIds,
+    paintOrderIndexWithinFigmaParent: paintOrder,
+    computedPluginSceneDepthIn3DUnits: depth,
   }
 }
 
 /**
- * Recursively builds a flat array of SerializableFigmaNode objects from a Figma node tree.
+ * Recursively builds a flat array of Figma canvas layer snapshots from a Figma node tree.
  * Preserves parent-child relationships and paint order.
  * Calculates depth based on hierarchy level to maintain clear separation between generations.
- * 
+ *
  * @param rootNode - The starting node (usually from figma.currentPage.selection)
- * @returns Array of SerializableFigmaNode objects in depth-first order
+ * @returns Array of FigmaCanvasLayerSnapshot objects in depth-first order
  */
-export function buildFigmaNodeTree(rootNode: SceneNode): SerializableFigmaNode[] {
-  const result: SerializableFigmaNode[] = []
+export function buildFigmaCanvasLayerSnapshotTree(
+  rootFigmaCanvasNode: SceneNode
+): FigmaCanvasLayerSnapshot[] {
+  const result: FigmaCanvasLayerSnapshot[] = []
 
   function traverse(
-    node: SceneNode,
+    figmaCanvasNode: SceneNode,
     parentId: string | null,
     rootNodeId: string,
     paintOrder: number,
@@ -98,72 +102,72 @@ export function buildFigmaNodeTree(rootNode: SceneNode): SerializableFigmaNode[]
     // Check depth limit
     if (currentLevel > MAX_TREE_DEPTH) {
       console.warn(
-        `Maximum tree depth (${MAX_TREE_DEPTH}) reached at node ${node.name}. Stopping traversal.`
+        `Maximum tree depth (${MAX_TREE_DEPTH}) reached at node ${figmaCanvasNode.name}. Stopping traversal.`
       )
       return
     }
-    
+
     // Skip invisible nodes and their children
-    if (!node.visible) {
+    if (!figmaCanvasNode.visible) {
       return
     }
-    
+
     // Calculate depth for this node based on hierarchy level
     const depth =
-      currentLevel * DEPTH_STEP_IN_3D_UNITS +
-      paintOrder * SIBLING_DEPTH_STEP_IN_3D_UNITS
+      currentLevel * HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS +
+      paintOrder * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
 
-    // Map node to serializable form
-    const serializableNode = mapFigmaNodeToSerializable(
-      node,
+    // Map the current Figma canvas node to its transferable snapshot representation
+    const canvasLayerSnapshot = mapFigmaCanvasNodeToSnapshot(
+      figmaCanvasNode,
       parentId,
       rootNodeId,
       paintOrder,
       depth
     )
-    if (!serializableNode) {
+    if (!canvasLayerSnapshot) {
       return
     }
-    
+
     // Add to result
-    result.push(serializableNode)
-    
+    result.push(canvasLayerSnapshot)
+
     // Process children recursively
-    if (hasChildren(node)) {
-      node.children.forEach((child, index) => {
-        traverse(child, node.id, rootNodeId, index, currentLevel + 1)
+    if (hasChildren(figmaCanvasNode)) {
+      figmaCanvasNode.children.forEach((child, index) => {
+        traverse(child, figmaCanvasNode.id, rootNodeId, index, currentLevel + 1)
       })
     }
   }
 
   // Start traversal from root with depth 0
-  traverse(rootNode, null, rootNode.id, 0, 0)
+  traverse(rootFigmaCanvasNode, null, rootFigmaCanvasNode.id, 0, 0)
 
   return result
 }
 
 /**
- * Builds serializable node trees for multiple selected Figma nodes.
+ * Builds serializable snapshots for multiple selected Figma canvas roots.
  * Each root maintains its own tree structure.
  */
-export function buildSerializableFigmaNodesFromSelection(selection: readonly SceneNode[]): {
-  nodes: SerializableFigmaNode[]
-  rootIds: string[]
+export function buildFigmaCanvasLayerSnapshotsFromSelection(selection: readonly SceneNode[]): {
+  figmaCanvasLayerSnapshots: FigmaCanvasLayerSnapshot[]
+  selectedRootFigmaCanvasNodeIds: string[]
 } {
-  const allNodes: SerializableFigmaNode[] = []
-  const rootIds: string[] = []
+  const allSnapshots: FigmaCanvasLayerSnapshot[] = []
+  const selectedRootFigmaCanvasNodeIds: string[] = []
 
-  selection.forEach((node) => {
-    const tree = buildFigmaNodeTree(node)
+  selection.forEach((figmaCanvasRoot) => {
+    const tree = buildFigmaCanvasLayerSnapshotTree(figmaCanvasRoot)
 
-    rootIds.push(node.id)
+    selectedRootFigmaCanvasNodeIds.push(figmaCanvasRoot.id)
     if (tree.length === 0) {
       return
     }
 
-    allNodes.push(...tree)
+    allSnapshots.push(...tree)
   })
 
-  return { nodes: allNodes, rootIds }
+  return { figmaCanvasLayerSnapshots: allSnapshots, selectedRootFigmaCanvasNodeIds }
 }
 

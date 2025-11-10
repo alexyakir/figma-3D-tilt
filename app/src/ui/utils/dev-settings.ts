@@ -9,7 +9,7 @@ export interface SceneSettings {
   surfaceOpacity: number
   surfaceMetalness: number
   surfaceRoughness: number
-  focusedLayerColor: string
+  focusedFigmaCanvasLayerColor: string
   
   // Lighting
   ambientLightIntensity: number
@@ -55,7 +55,7 @@ export const defaultSettings: SceneSettings = {
   surfaceOpacity: 1.0,
   surfaceMetalness: 0.0,
   surfaceRoughness: 0.7,
-  focusedLayerColor: "#4A90E2",
+  focusedFigmaCanvasLayerColor: "#4A90E2",
   
   // Lighting
   ambientLightIntensity: 0.6,
@@ -113,7 +113,7 @@ export function createDevGUI(
   materials.add(settings, "surfaceOpacity", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceMetalness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceRoughness", 0, 1, 0.01).onChange(() => onChange(settings))
-  materials.addColor(settings, "focusedLayerColor").onChange(() => onChange(settings))
+  materials.addColor(settings, "focusedFigmaCanvasLayerColor").onChange(() => onChange(settings))
 
   // Lighting folder
   const lighting = gui.addFolder("Lighting")

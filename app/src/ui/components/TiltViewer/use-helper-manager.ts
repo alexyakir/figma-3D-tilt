@@ -12,7 +12,7 @@ interface HelperManagerOptions {
 
 export function useHelperManager(
   sceneRef: MutableRefObject<Scene | null>,
-  figmaNodeToMeshMapRef: MutableRefObject<Map<string, Mesh>>
+  figmaCanvasLayerIdToMeshMapRef: MutableRefObject<Map<string, Mesh>>
 ) {
   const gridHelperRef = useRef<GridHelper | null>(null)
   const axesHelperRef = useRef<AxesHelper | null>(null)
@@ -58,7 +58,7 @@ export function useHelperManager(
       }
 
       if (showBoundingBoxes && boundingBoxHelpersRef.current.length === 0) {
-        figmaNodeToMeshMapRef.current.forEach((mesh) => {
+        figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh) => {
           const boxHelper = new BoxHelper(mesh, 0xffff00)
           scene.add(boxHelper)
           boundingBoxHelpersRef.current.push(boxHelper)
@@ -68,7 +68,7 @@ export function useHelperManager(
         boundingBoxHelpersRef.current = []
       }
     },
-    [figmaNodeToMeshMapRef, sceneRef]
+    [figmaCanvasLayerIdToMeshMapRef, sceneRef]
   )
 
   return {

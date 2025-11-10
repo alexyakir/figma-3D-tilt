@@ -1,8 +1,8 @@
-import type { SerializableFigmaNode } from "../../../shared/types/serializable-figma-node"
+import type { FigmaCanvasLayerSnapshot } from "../../../shared/types/figma-canvas-layer-snapshot"
 
 export interface TiltViewerProps {
-  figmaNodes: SerializableFigmaNode[]
-  rootNodeIds: string[]
-  onFocusedFigmaNodeChange?: (figmaNodeId: string | null) => void
+  figmaCanvasLayerSnapshots: FigmaCanvasLayerSnapshot[]
+  selectedRootFigmaCanvasNodeIds: string[]
+  onFocusedFigmaCanvasLayerChange?: (figmaCanvasLayerId: string | null) => void
 }
 
