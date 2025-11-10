@@ -1,5 +1,53 @@
 # Phase 5: Performance and Packaging Plan
 
+---
+
+## ⚠️ CRITICAL: Apply All Previous Lessons
+
+**Before implementing, review:**
+- Phase 2 Implementation Lessons in `02-mvp-view-plan-v2.md`
+- Phase 3 & 4 guardrails
+- All `.mdc` rules in `.cursor/rules/`
+
+**Mandatory patterns for Phase 5:**
+
+1. **✅ Performance measurements, not guesses**:
+   - Add FPS counter in dev mode
+   - Log render times for large selections
+   - Measure before optimizing
+
+2. **✅ Don't over-optimize**:
+   - Start with simple culling
+   - Add instancing only if measurements show it's needed
+   - Smooth transitions are nice-to-have, not critical
+
+3. **✅ Keyboard shortcuts as separate concern**:
+   - Create `KeyboardShortcutManager` hook/utility
+   - Don't scatter `addEventListener('keydown')` everywhere
+   - Document shortcuts in UI (tooltip or help panel)
+
+4. **✅ View presets = data, not code duplication**:
+```typescript
+// ✅ CORRECT
+const VIEW_PRESETS = {
+  top: { angle: Math.PI / 2, elevation: 0 },
+  side: { angle: 0, elevation: 0 },
+  isometric: { angle: Math.PI / 4, elevation: Math.PI / 4 }
+}
+
+// ❌ WRONG
+function setTopView() { camera.position.set... }
+function setSideView() { camera.position.set... }
+function setIsometricView() { camera.position.set... }
+```
+
+5. **✅ Remove debug logging** before packaging:
+   - All `console.log("🎨")`, `console.log("📊")` must go
+   - Keep only production-valuable error messages
+   - See `code-quality.mdc` → Console Output section
+
+---
+
 ## 1. Phase summary
 
 **Phase name**: Performance and Packaging  

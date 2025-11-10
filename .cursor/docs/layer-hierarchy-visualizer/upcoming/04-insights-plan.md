@@ -1,5 +1,39 @@
 # Phase 4: Insights Plan
 
+---
+
+## ⚠️ CRITICAL: Apply Lessons from Phases 1-3
+
+**Before implementing, review:**
+- Phase 2 Implementation Lessons in `02-mvp-view-plan-v2.md`
+- `smart-dumb-pattern.mdc` for component separation
+- `styling.mdc` for naming by purpose
+
+**Mandatory patterns:**
+
+1. **✅ Correct terminology**: Use `FigmaCanvasLayerSnapshot`, `figmaCanvasNodeId`
+2. **✅ Smart/Dumb**: 
+   - Insight detection logic → Platform or App.tsx (smart)
+   - Insight display (badges, panel) → Dedicated components (dumb)
+3. **✅ Name by purpose**: 
+   - `-issue-badge` not `-badge`
+   - `-structural-issue-panel` not `-insights-div`
+4. **✅ No overengineering**: Detect issues with simple filters/checks, don't build complex analysis engines
+5. **✅ Composable components**: All new UI components accept `className` props
+
+**Component architecture:**
+```typescript
+// App.tsx orchestrates
+const issues = detectStructuralIssues(figmaCanvasLayerSnapshots)
+const [showInsights, setShowInsights] = useState(true)
+
+return showInsights && issues.length > 0 ? (
+  <StructuralIssuesPanel issues={issues} className="..." />
+) : null
+```
+
+---
+
 ## 1. Phase summary
 
 **Phase name**: Insights  

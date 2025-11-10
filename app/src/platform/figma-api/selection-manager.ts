@@ -21,6 +21,7 @@ export async function notifyUIOfFigmaCanvasSelectionChange() {
     try {
       const { figmaCanvasLayerSnapshots, selectedRootFigmaCanvasNodeIds } =
         buildFigmaCanvasLayerSnapshotsFromSelection(figmaCanvasSelection)
+      
       figma.ui.postMessage({
         type: "figma-canvas-layer-snapshots",
         payload: { figmaCanvasLayerSnapshots, selectedRootFigmaCanvasNodeIds },

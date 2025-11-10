@@ -69,6 +69,173 @@ Use: `figmaSelection` vs `focusedFigmaNodeId` / `onFocusedFigmaNodeChange()`
 
 ---
 
+## ⚠️ PHASE 2 IMPLEMENTATION LESSONS (PREVENT REPEATING)
+
+### **🐛 BUG #1: Camera Positioned in Wrong Coordinate Space**
+
+**Mistake:** Camera was positioned at Figma coordinates `(x: -12320, y: -962, z: 1013)` instead of being centered at origin `(0, 0, 0)` where meshes were centered.
+
+**Why it happened:** `positionThreeJSCameraAtDefaultAngle()` received `bounds.center` (Figma coords) and added it to camera position, but meshes were already centered via coordinate conversion.
+
+**Fix:** Position camera relative to origin, not Figma scene center.
+
+```typescript
+// ❌ WRONG
+camera.position.set(
+  sceneCenter.x + distance * Math.cos(angle),
+  sceneCenter.y + distance * Math.sin(angle),
+  sceneCenter.z + distance
+)
+
+// ✅ CORRECT
+camera.position.set(
+  distance * Math.cos(angle),
+  distance * Math.sin(angle),
+  distance
+)
+```
+
+**Lesson:** When coordinate conversion centers meshes at origin, camera must also work relative to origin.
+
+---
+
+### **🐛 BUG #2: Canvas Conditional Rendering**
+
+**Mistake:** Canvas was removed from DOM when empty, causing Three.js re-initialization failure on reselection.
+
+**Why it happened:** 
+```typescript
+if (noData) return <EmptyState />
+return <canvas />  // Removed and recreated
+```
+
+useEffect with empty deps `[]` only runs on mount. When canvas was destroyed and recreated, the effect didn't re-run.
+
+**Fix:** Keep canvas in DOM always, overlay empty state.
+
+**Lesson:** Never conditionally render the core rendering element when using imperative libraries (Three.js, D3, etc.). Keep it mounted, show/hide overlays instead.
+
+---
+
+### **🐛 BUG #3: Smart/Dumb Separation Violated**
+
+**Mistake:** TiltViewer contained empty states, "View in 3D" button, and flow control logic.
+
+**Why it happened:** Didn't strictly separate orchestration (what to show) from rendering (how to show it).
+
+**Fix:** App.tsx controls all flow. TiltViewer only visualizes.
+
+**Correct architecture:**
+```typescript
+// App.tsx - Smart (orchestration)
+if (loading) return <LoadingState />
+if (noData) return <EmptyNoSelection />
+if (hasDataButNotRendering) return <EmptyReadyState />
+return <TiltViewer data={data} />
+
+// TiltViewer.tsx - Dumb (visualization only)
+export function TiltViewer({ data }) {
+  // Just render the 3D scene, no flow logic
+  return <canvas />
+}
+```
+
+**Lesson:** Created `smart-dumb-pattern.mdc` to enforce this. App.tsx decides WHAT, TiltViewer decides HOW.
+
+---
+
+### **🐛 BUG #4: Overengineering with useMemo**
+
+**Mistake:** Wrapped trivial operations in useMemo/useCallback.
+
+```typescript
+// ❌ WRONG - overengineered
+const summaryClassName = useMemo(() => 
+  condition ? "class-a" : "class-b", 
+  [deps]
+)
+const rootSummary = useMemo(() => "simple string", [deps])
+```
+
+**Fix:** Inline simple operations.
+
+```typescript
+// ✅ CORRECT
+const summaryClassName = condition ? "class-a" : "class-b"
+const getRootSummary = () => "simple string"
+```
+
+**Lesson:** Only use useMemo for expensive operations or preventing child re-renders. String concatenation and conditionals don't need memoization.
+
+---
+
+### **🐛 BUG #5: Naming by Element Type Instead of Purpose**
+
+**Mistake:** Classes named after HTML tags: `-canvas`, `-container`, `-text`
+
+**Why wrong:** When you see `${compKey}-canvas` in DevTools, you learn nothing about its purpose. You already know it's a canvas - the HTML tells you that.
+
+**Fix:** Name by responsibility:
+```typescript
+// ❌ WRONG
+<canvas className={`${compKey}-canvas`} />
+<div className={`${compKey}-container`} />
+<span className={`${compKey}-text`} />
+
+// ✅ CORRECT
+<canvas className={`${compKey}-3d-viewport`} />     // 3D interaction area
+<div className={`${compKey}-selection-info`} />     // Shows selection state
+<span className={`${compKey}-selection-info-label`} /> // Label within info
+```
+
+**Lesson:** Ask "What is this element's job in the product?" not "What HTML tag is it?" Updated `styling.mdc` with this rule.
+
+---
+
+### **🐛 BUG #6: Redundant Wrapper Divs**
+
+**Mistake:** Components didn't accept `className` props, forcing parents to wrap them.
+
+```typescript
+// ❌ WRONG - forces wrapper
+<div className="parent-style">
+  <TiltViewer />  // No className prop
+</div>
+
+// ✅ CORRECT - composable
+<TiltViewer className="parent-style" />
+```
+
+**Lesson:** Most components should accept optional `className` prop for styling flexibility. Exception: Components with their own strong identity (TiltViewer has `compKey="tilt-viewer"`) don't need it.
+
+---
+
+### **🐛 BUG #7: Root className Applied at Wrong Level**
+
+**Mistake:** Passed root className (`"figma-3d-tilt"`) down through component tree.
+
+**Fix:** Apply at mount point in `index.tsx`:
+```typescript
+// ✅ CORRECT
+createRoot(document.getElementById('root')!).render(
+  <App className="figma-3d-tilt" />
+)
+```
+
+**Lesson:** Root container styles belong at the mount point, not managed by the App component itself.
+
+---
+
+### **🐛 BUG #8: Shadcn Import Path Issues**
+
+**Mistake:** Shadcn CLI generated wrong import paths: `@/app/ui/utils` instead of `@/ui/utils`
+
+**Fix:** Updated `components.json` aliases to match tsconfig paths.
+
+**Lesson:** After adding shadcn components, always verify imports are correct. The CLI doesn't always infer paths correctly.
+
+---
+
 ## 1. Phase Summary
 
 **Phase name**: MVP View  

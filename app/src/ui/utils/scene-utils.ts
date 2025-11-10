@@ -115,17 +115,19 @@ export function calculateThreeJSCameraDistance(
 
 /**
  * Positions Three.js camera at default angle (45 degrees) viewing scene center
+ * Note: Meshes are already centered at origin (0,0,0) so camera positions relative to origin
  */
 export function positionThreeJSCameraAtDefaultAngle(
   camera: { position: Vector3 },
   distance: number,
-  sceneCenter: Vector3
+  _sceneCenter: Vector3
 ): void {
   const angle = Math.PI / 4 // 45 degrees
+  // Position camera relative to origin since meshes are centered there
   camera.position.set(
-    sceneCenter.x + distance * Math.cos(angle),
-    sceneCenter.y + distance * Math.sin(angle),
-    sceneCenter.z + distance
+    distance * Math.cos(angle),
+    distance * Math.sin(angle),
+    distance
   )
 }
 

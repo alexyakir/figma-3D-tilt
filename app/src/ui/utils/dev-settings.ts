@@ -1,7 +1,27 @@
 import GUI from "lil-gui"
 
 /**
- * Comprehensive settings for Three.js scene appearance and behavior
+ * ⚙️ DEV SETTINGS CONTROL PANEL
+ * 
+ * This file contains ALL tweakable parameters for the 3D visualization:
+ * - Depth spacing between layers
+ * - Materials (color, opacity, metalness, roughness)
+ * - Lighting (ambient, directional)
+ * - Camera (FOV, distance)
+ * - Controls (orbit, zoom, pan)
+ * - Background and fog
+ * - Grid & helpers (debugging aids)
+ * 
+ * In development mode, a GUI panel (lil-gui) appears in the top-right corner
+ * where you can tweak ALL these settings in real-time.
+ * 
+ * To use:
+ * 1. Run `pnpm dev` (not `pnpm build` - GUI only appears in dev mode)
+ * 2. Open plugin in Figma
+ * 3. Select a frame
+ * 4. Click "View in 3D"
+ * 5. Look for the GUI panel in top-right corner
+ * 6. Expand folders to tweak any parameter
  */
 export interface SceneSettings {
   // Materials

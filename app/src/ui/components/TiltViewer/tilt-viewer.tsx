@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback, useMemo } from "react"
+import { useRef, useEffect, useState, useCallback } from "react"
 import {
   Scene,
   PerspectiveCamera,
@@ -62,37 +62,12 @@ export function TiltViewer({
     figmaCanvasLayerIdToMeshMapRef
   )
 
-  const rootSummary = useMemo(() => {
-    if (selectedRootFigmaCanvasNodeIds.length === 0) {
-      return "Awaiting Figma canvas selection"
-    }
-
-    if (selectedRootFigmaCanvasNodeIds.length === 1) {
-      return "1 Figma canvas root selected"
-    }
-
-    return `${selectedRootFigmaCanvasNodeIds.length} Figma canvas roots selected`
-  }, [selectedRootFigmaCanvasNodeIds])
-
-  const helperOptions = useMemo(
-    () => ({
-      showGrid: settings.showGrid,
-      gridSize: settings.gridSize,
-      showAxes: settings.showAxes,
-      showBoundingBoxes: settings.showBoundingBoxes,
-    }),
-    [
-      settings.gridSize,
-      settings.showAxes,
-      settings.showBoundingBoxes,
-      settings.showGrid,
-    ]
-  )
-
-  const summaryClassName = useMemo(() => {
-    const base = `${compKey}-summary`
-    return selectedRootFigmaCanvasNodeIds.length > 1 ? `${base} ${base}-multiple` : base
-  }, [selectedRootFigmaCanvasNodeIds.length])
+  const getRootSummary = () => {
+    const count = selectedRootFigmaCanvasNodeIds.length
+    if (count === 0) return "Awaiting Figma canvas selection"
+    if (count === 1) return "1 Figma canvas root selected"
+    return `${count} Figma canvas roots selected`
+  }
 
   // Helper function to create a Three.js mesh from a serialized Figma canvas layer snapshot
   const createThreeJSMeshFromFigmaCanvasLayerSnapshot = useCallback((
@@ -285,8 +260,13 @@ export function TiltViewer({
     })
 
     // Update helpers
-    updateHelpers(helperOptions)
-  }, [settings, focusedFigmaCanvasLayerId, helperOptions, updateHelpers])
+    updateHelpers({
+      showGrid: settings.showGrid,
+      gridSize: settings.gridSize,
+      showAxes: settings.showAxes,
+      showBoundingBoxes: settings.showBoundingBoxes,
+    })
+  }, [settings, focusedFigmaCanvasLayerId, updateHelpers])
 
   // Create/update Three.js meshes when serialized Figma canvas layers change
   useEffect(() => {
@@ -343,8 +323,8 @@ export function TiltViewer({
     )
     positionThreeJSCameraAtDefaultAngle(camera, distance, bounds.center)
     
-    // Set controls target to scene center
-    controls.target.copy(bounds.center)
+    // Set controls target to origin where meshes are centered
+    controls.target.set(0, 0, 0)
     
     // Set zoom limits based on scene size
     controls.minDistance = bounds.diagonal * settings.minZoomDistance
@@ -353,17 +333,25 @@ export function TiltViewer({
     controls.update()
 
     // Update helpers
-    updateHelpers(helperOptions)
+    updateHelpers({
+      showGrid: settings.showGrid,
+      gridSize: settings.gridSize,
+      showAxes: settings.showAxes,
+      showBoundingBoxes: settings.showBoundingBoxes,
+    })
   }, [
     figmaCanvasLayerSnapshots,
     clearHelpers,
     createThreeJSMeshFromFigmaCanvasLayerSnapshot,
-    helperOptions,
     updateHelpers,
     settings.cameraFOV,
     settings.cameraInitialDistance,
     settings.minZoomDistance,
     settings.maxZoomDistance,
+    settings.showGrid,
+    settings.gridSize,
+    settings.showAxes,
+    settings.showBoundingBoxes,
   ])
 
   // Handle click to focus a specific Figma canvas layer inside the plugin viewer
@@ -401,25 +389,15 @@ export function TiltViewer({
     return () => canvas.removeEventListener("click", handleClick)
   }, [onFocusedFigmaCanvasLayerChange])
 
-  if (figmaCanvasLayerSnapshots.length === 0) {
-    return (
-      <div className={compKey}>
-        <div className={`${compKey}-empty`}>
-          <p>No Figma canvas layers available for visualization</p>
-          <p>Select a frame or group on the Figma canvas to generate a 3D scene</p>
-        </div>
-        <div className={summaryClassName}>
-          <span>{rootSummary}</span>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className={compKey}>
-      <canvas ref={canvasRef} />
-      <div className={summaryClassName}>
-        <span>{rootSummary}</span>
+      <canvas className={`${compKey}-3d-viewport`} ref={canvasRef} />
+      <div className={
+        selectedRootFigmaCanvasNodeIds.length > 1
+          ? `${compKey}-selection-info ${compKey}-selection-info-multiple`
+          : `${compKey}-selection-info`
+      }>
+        <span className={`${compKey}-selection-info-label`}>{getRootSummary()}</span>
       </div>
     </div>
   )

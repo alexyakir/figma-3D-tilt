@@ -9,12 +9,17 @@
    - Must read before writing any code
    - Quick reference for naming patterns
 
-2. **[02-mvp-view-plan-v2.md](./upcoming/02-mvp-view-plan-v2.md)**
+2. **[LESSONS-LEARNED.md](./LESSONS-LEARNED.md)** ⚠️ **PHASE 2 BUGS & FIXES**
+   - 8 critical bugs encountered and fixed
+   - Prevention strategies for each
+   - Mandatory reading before ANY new phase
+
+3. **[02-mvp-view-plan-v2.md](./upcoming/02-mvp-view-plan-v2.md)**
    - Complete Phase 2 implementation plan
-   - Includes all non-negotiables in context
+   - Includes all non-negotiables + lessons learned
    - Step-by-step implementation checklist
 
-3. **[02-mvp-view-plan.md](./upcoming/02-mvp-view-plan.md)** *(outdated)*
+4. **[02-mvp-view-plan.md](./upcoming/02-mvp-view-plan.md)** *(outdated)*
    - Original plan (kept for historical reference)
    - Contains terminology mistakes
    - Do NOT use for implementation
@@ -102,13 +107,17 @@ function onFocusedFigmaNodeChange(figmaNodeId: string | null)
 
 ## 🎯 Implementation Status
 
-- [x] Phase 1: Foundation (node model, message protocol)
-- [x] Phase 2: MVP View (Three.js visualization) ← **Current**
-  - [x] Type refactoring (Layer → SerializableFigmaNode)
+- [x] **Phase 1: Foundation** (node model, message protocol) ✅ **COMPLETE**
+- [x] **Phase 2: MVP View** (Three.js visualization) ✅ **COMPLETE**
+  - [x] Type refactoring (Layer → FigmaCanvasLayerSnapshot)
   - [x] Function naming cleanup
   - [x] Complete Three.js implementation
+  - [x] Camera positioning fix
+  - [x] Canvas persistence fix
+  - [x] Smart/Dumb separation
+  - [x] Dev GUI for real-time tweaking
   - [x] All tests passing
-- [ ] Phase 3: Usability (isolation, transparency)
+- [ ] Phase 3: Usability (isolation, transparency) ← **Next**
 - [ ] Phase 4: Insights (analysis, metrics)
 - [ ] Phase 5: Performance (optimization)
 

@@ -3,6 +3,14 @@ import type { MutableRefObject } from "react"
 import { AxesHelper, BoxHelper, GridHelper, Mesh, Scene } from "three"
 import type { SceneSettings } from "../../utils/dev-settings"
 
+/**
+ * "Helpers" are Three.js visual debugging tools (dev only):
+ * - GridHelper: Floor grid for spatial reference
+ * - AxesHelper: X/Y/Z axes indicators (red=X, green=Y, blue=Z)
+ * - BoxHelper: Yellow wireframe boxes around meshes
+ * 
+ * Toggle these via the dev GUI panel (lil-gui) in development mode
+ */
 interface HelperManagerOptions {
   showGrid: SceneSettings["showGrid"]
   gridSize: SceneSettings["gridSize"]

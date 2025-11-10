@@ -1,5 +1,27 @@
 # Phase 3: Usability Plan
 
+---
+
+## ⚠️ CRITICAL: Apply Phase 2 Lessons
+
+Before implementing Phase 3, **review Phase 2 Implementation Lessons** in `02-mvp-view-plan-v2.md`.
+
+**Key guardrails for Phase 3:**
+
+1. **✅ Use correct terminology**: `FigmaCanvasLayerSnapshot`, not `Layer`
+2. **✅ Smart/Dumb separation**: New UI controls (toggles, info panel) go in App.tsx or dedicated components, NOT in TiltViewer
+3. **✅ Name by purpose**: Classes like `-isolation-controls`, `-layer-info-panel`, NOT `-container` or `-div`
+4. **✅ Don't overengineer**: No useMemo for simple operations, inline trivial calculations
+5. **✅ Accept className props**: All new components should be composable
+6. **✅ Keep canvas mounted**: Never conditionally unmount the Three.js canvas
+
+**New components expected:**
+- `LayerInfoPanel` (dumb - just displays data)
+- `ViewerControls` (dumb - just renders toggles)
+- App.tsx manages state for isolation/transparency modes
+
+---
+
 ## 1. Phase summary
 
 **Phase name**: Usability  
