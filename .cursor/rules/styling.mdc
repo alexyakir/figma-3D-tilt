@@ -18,6 +18,24 @@ Components export a `compKey` constant for namespacing. Use `${compKey}-element-
 
 **Why**: Prevents class name collisions, makes component ownership obvious, keeps specificity flat.
 
+**Critical Rule: Name by PURPOSE, not by element type**
+
+❌ **Bad - describes HTML element:**
+```tsx
+<canvas className={`${compKey}-canvas`} />     // Just says "it's a canvas"
+<div className={`${compKey}-container`} />     // Just says "it's a div"
+<span className={`${compKey}-text`} />         // Just says "it's a span"
+```
+
+✅ **Good - describes responsibility:**
+```tsx
+<canvas className={`${compKey}-3d-viewport`} />        // 3D interaction area
+<div className={`${compKey}-selection-info`} />     // Shows what's selected
+<span className={`${compKey}-selection-info-label`} />  // The label within that info
+```
+
+**Ask:** "What is this element's job in the product?" Not "What HTML tag is it?"
+
 ```typescript
 // comp-key.ts
 export const compKey = 'user-card'

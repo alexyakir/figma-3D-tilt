@@ -41,6 +41,40 @@ ComponentName/
 
 Be explicit. Define clear contracts.
 
+**Always accept className prop for composability:**
+
+```typescript
+// Good - component accepts className
+interface ButtonProps {
+  label: string
+  onClick: () => void
+  className?: string
+}
+
+function Button({ label, onClick, className }: ButtonProps) {
+  return <button className={cn(compKey, className)} onClick={onClick}>{label}</button>
+}
+
+// Usage - no wrapper needed
+<Button className="my-custom-class" />
+```
+
+**Never force wrapping just for styling:**
+
+```typescript
+// Bad - forces parent to wrap
+<div className="my-wrapper">
+  <Button />
+</div>
+
+// Good - component handles its own styling
+<Button className="my-wrapper" />
+```
+
+## Props Design (continued)
+
+Be explicit. Define clear contracts.
+
 ```typescript
 // Good - explicit contract
 interface ButtonProps {

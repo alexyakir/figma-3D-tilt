@@ -1,7 +1,27 @@
 import GUI from "lil-gui"
 
 /**
- * Comprehensive settings for Three.js scene appearance and behavior
+ * ⚙️ DEV SETTINGS CONTROL PANEL
+ * 
+ * This file contains ALL tweakable parameters for the 3D visualization:
+ * - Depth spacing between layers
+ * - Materials (color, opacity, metalness, roughness)
+ * - Lighting (ambient, directional)
+ * - Camera (FOV, distance)
+ * - Controls (orbit, zoom, pan)
+ * - Background and fog
+ * - Grid & helpers (debugging aids)
+ * 
+ * In development mode, a GUI panel (lil-gui) appears in the top-right corner
+ * where you can tweak ALL these settings in real-time.
+ * 
+ * To use:
+ * 1. Run `pnpm dev` (not `pnpm build` - GUI only appears in dev mode)
+ * 2. Open plugin in Figma
+ * 3. Select a frame
+ * 4. Click "View in 3D"
+ * 5. Look for the GUI panel in top-right corner
+ * 6. Expand folders to tweak any parameter
  */
 export interface SceneSettings {
   // Materials
@@ -9,11 +29,7 @@ export interface SceneSettings {
   surfaceOpacity: number
   surfaceMetalness: number
   surfaceRoughness: number
-  focusedLayerColor: string
-  
-  // Depth & Spacing
-  depthScale: number
-  depthScaleMultiplier: number
+  focusedFigmaCanvasLayerColor: string
   
   // Lighting
   ambientLightIntensity: number
@@ -59,11 +75,7 @@ export const defaultSettings: SceneSettings = {
   surfaceOpacity: 1.0,
   surfaceMetalness: 0.0,
   surfaceRoughness: 0.7,
-  focusedLayerColor: "#4A90E2",
-  
-  // Depth & Spacing
-  depthScale: 10,
-  depthScaleMultiplier: 1.0,
+  focusedFigmaCanvasLayerColor: "#4A90E2",
   
   // Lighting
   ambientLightIntensity: 0.6,
@@ -121,12 +133,7 @@ export function createDevGUI(
   materials.add(settings, "surfaceOpacity", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceMetalness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceRoughness", 0, 1, 0.01).onChange(() => onChange(settings))
-  materials.addColor(settings, "focusedLayerColor").onChange(() => onChange(settings))
-
-  // Depth folder
-  const depth = gui.addFolder("Depth & Spacing")
-  depth.add(settings, "depthScale", 1, 50, 1).onChange(() => onChange(settings))
-  depth.add(settings, "depthScaleMultiplier", 0.1, 5, 0.1).onChange(() => onChange(settings))
+  materials.addColor(settings, "focusedFigmaCanvasLayerColor").onChange(() => onChange(settings))
 
   // Lighting folder
   const lighting = gui.addFolder("Lighting")
@@ -173,7 +180,6 @@ export function createDevGUI(
 
   // Collapse folders by default
   materials.close()
-  depth.close()
   lighting.close()
   camera.close()
   controls.close()
@@ -181,5 +187,12 @@ export function createDevGUI(
   helpers.close()
 
   return gui
+}
+
+export function cloneSceneSettings(settings: SceneSettings): SceneSettings {
+  return {
+    ...settings,
+    directionalLightPosition: { ...settings.directionalLightPosition },
+  }
 }
 

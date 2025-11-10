@@ -12,18 +12,15 @@ import {
   Raycaster,
   Vector2,
   Vector3,
-  GridHelper,
-  AxesHelper,
-  BoxHelper,
   Fog,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { TiltViewerProps } from "./tilt-viewer.types"
-import type { SerializableFigmaNode } from "../../../shared/types/serializable-figma-node"
+import type { FigmaCanvasLayerSnapshot } from "../../../shared/types/figma-canvas-layer-snapshot"
 import {
-  calculateThreeJSSceneBounds,
-  convertFigmaCoordsToThreeJS,
-  getFigmaNodeMeshCenter,
+  calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots,
+  convertFigmaCanvasCoordinatesToThreeJSSpace,
+  getFigmaCanvasLayerSnapshotMeshCenter,
   calculateThreeJSCameraDistance,
   positionThreeJSCameraAtDefaultAngle,
 } from "../../utils/scene-utils"
@@ -31,35 +28,56 @@ import {
   defaultSettings,
   createDevGUI,
   type SceneSettings,
+  cloneSceneSettings,
 } from "../../utils/dev-settings"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
+import { useHelperManager } from "./use-helper-manager"
 
-export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerProps) {
+export function TiltViewer({
+  figmaCanvasLayerSnapshots,
+  selectedRootFigmaCanvasNodeIds,
+  onFocusedFigmaCanvasLayerChange,
+}: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const rendererRef = useRef<WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
-  const figmaNodeToMeshMapRef = useRef<Map<string, Mesh>>(new Map())
+  const figmaCanvasLayerIdToMeshMapRef = useRef<Map<string, Mesh>>(new Map())
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const animationFrameRef = useRef<number>(0)
   const guiRef = useRef<ReturnType<typeof createDevGUI>>(null)
-  const gridHelperRef = useRef<GridHelper | null>(null)
-  const axesHelperRef = useRef<AxesHelper | null>(null)
-  const boundingBoxHelpersRef = useRef<BoxHelper[]>([])
 
-  const [focusedFigmaNodeId, setFocusedFigmaNodeId] = useState<string | null>(null)
-  const [settings, setSettings] = useState<SceneSettings>(defaultSettings)
+  const [focusedFigmaCanvasLayerId, setFocusedFigmaCanvasLayerId] = useState<string | null>(null)
+  const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const lightsRef = useRef({
     ambient: null as AmbientLight | null,
     directional: null as DirectionalLight | null,
   })
 
-  // Helper function to create Three.js mesh from SerializableFigmaNode
-  const createThreeJSMeshFromFigmaNode = useCallback((figmaNode: SerializableFigmaNode, sceneCenter: Vector3): Mesh => {
-    const geometry = new PlaneGeometry(figmaNode.bounds.width, figmaNode.bounds.height)
+  const { updateHelpers, clearHelpers } = useHelperManager(
+    sceneRef,
+    figmaCanvasLayerIdToMeshMapRef
+  )
+
+  const getRootSummary = () => {
+    const count = selectedRootFigmaCanvasNodeIds.length
+    if (count === 0) return "Awaiting Figma canvas selection"
+    if (count === 1) return "1 Figma canvas root selected"
+    return `${count} Figma canvas roots selected`
+  }
+
+  // Helper function to create a Three.js mesh from a serialized Figma canvas layer snapshot
+  const createThreeJSMeshFromFigmaCanvasLayerSnapshot = useCallback((
+    figmaCanvasLayerSnapshot: FigmaCanvasLayerSnapshot,
+    sceneCenter: Vector3
+  ): Mesh => {
+    const geometry = new PlaneGeometry(
+      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.width,
+      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.height
+    )
     const material = new MeshStandardMaterial({
       color: settings.surfaceColor,
       opacity: settings.surfaceOpacity,
@@ -69,69 +87,18 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     })
 
     const mesh = new Mesh(geometry, material)
-    const center = getFigmaNodeMeshCenter(figmaNode)
-    const position = convertFigmaCoordsToThreeJS(center.x, center.y, center.z, sceneCenter)
+    const center = getFigmaCanvasLayerSnapshotMeshCenter(figmaCanvasLayerSnapshot)
+    const position = convertFigmaCanvasCoordinatesToThreeJSSpace(
+      center.x,
+      center.y,
+      center.z,
+      sceneCenter
+    )
     mesh.position.copy(position)
-    mesh.userData.figmaNodeId = figmaNode.id
+    mesh.userData.figmaCanvasLayerId = figmaCanvasLayerSnapshot.figmaCanvasNodeId
 
     return mesh
   }, [settings.surfaceColor, settings.surfaceOpacity, settings.surfaceMetalness, settings.surfaceRoughness])
-
-  // Update helper visibility
-  const updateHelpers = useCallback(() => {
-    const scene = sceneRef.current
-    if (!scene) return
-
-    // Grid helper
-    if (settings.showGrid && !gridHelperRef.current) {
-      gridHelperRef.current = new GridHelper(
-        settings.gridSize,
-        settings.gridSize / 10
-      )
-      scene.add(gridHelperRef.current)
-    } else if (!settings.showGrid && gridHelperRef.current) {
-      scene.remove(gridHelperRef.current)
-      gridHelperRef.current = null
-    }
-
-    // Axes helper
-    if (settings.showAxes && !axesHelperRef.current) {
-      axesHelperRef.current = new AxesHelper(settings.gridSize / 2)
-      scene.add(axesHelperRef.current)
-    } else if (!settings.showAxes && axesHelperRef.current) {
-      scene.remove(axesHelperRef.current)
-      axesHelperRef.current = null
-    }
-
-    // Bounding box helpers
-    if (settings.showBoundingBoxes && boundingBoxHelpersRef.current.length === 0) {
-      figmaNodeToMeshMapRef.current.forEach((mesh) => {
-        const boxHelper = new BoxHelper(mesh, 0xffff00)
-        scene.add(boxHelper)
-        boundingBoxHelpersRef.current.push(boxHelper)
-      })
-    } else if (!settings.showBoundingBoxes && boundingBoxHelpersRef.current.length > 0) {
-      boundingBoxHelpersRef.current.forEach((helper) => scene.remove(helper))
-      boundingBoxHelpersRef.current = []
-    }
-  }, [settings.showGrid, settings.gridSize, settings.showAxes, settings.showBoundingBoxes])
-
-  // Clear all helpers
-  const clearHelpers = useCallback(() => {
-    const scene = sceneRef.current
-    if (!scene) return
-
-    if (gridHelperRef.current) {
-      scene.remove(gridHelperRef.current)
-      gridHelperRef.current = null
-    }
-    if (axesHelperRef.current) {
-      scene.remove(axesHelperRef.current)
-      axesHelperRef.current = null
-    }
-    boundingBoxHelpersRef.current.forEach((helper) => scene.remove(helper))
-    boundingBoxHelpersRef.current = []
-  }, [])
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -192,8 +159,9 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
 
     // Create dev GUI
     if (!import.meta.env.PROD) {
-      guiRef.current = createDevGUI(defaultSettings, (newSettings) => {
-        setSettings({ ...newSettings })
+      const guiSettings = cloneSceneSettings(defaultSettings)
+      guiRef.current = createDevGUI(guiSettings, (newSettings) => {
+        setSettings(cloneSceneSettings(newSettings))
       })
     }
 
@@ -278,12 +246,12 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     controls.zoomSpeed = settings.zoomSpeed
 
     // Update materials
-    figmaNodeToMeshMapRef.current.forEach((mesh, figmaNodeId) => {
+    figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh, figmaCanvasLayerId) => {
       const material = mesh.material as MeshStandardMaterial
-      const isFocused = figmaNodeId === focusedFigmaNodeId
-      
+      const isFocused = figmaCanvasLayerId === focusedFigmaCanvasLayerId
+
       material.color = new Color(
-        isFocused ? settings.focusedLayerColor : settings.surfaceColor
+        isFocused ? settings.focusedFigmaCanvasLayerColor : settings.surfaceColor
       )
       material.opacity = settings.surfaceOpacity
       material.transparent = settings.surfaceOpacity < 1
@@ -292,37 +260,59 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     })
 
     // Update helpers
-    updateHelpers()
-  }, [settings, focusedFigmaNodeId, updateHelpers])
+    updateHelpers({
+      showGrid: settings.showGrid,
+      gridSize: settings.gridSize,
+      showAxes: settings.showAxes,
+      showBoundingBoxes: settings.showBoundingBoxes,
+    })
+  }, [settings, focusedFigmaCanvasLayerId, updateHelpers])
 
-  // Create/update Three.js meshes when Figma nodes change
+  // Create/update Three.js meshes when serialized Figma canvas layers change
   useEffect(() => {
     const scene = sceneRef.current
     const camera = cameraRef.current
     const controls = controlsRef.current
 
     if (!scene || !camera || !controls) return
-    if (figmaNodes.length === 0) return
+    if (figmaCanvasLayerSnapshots.length === 0) {
+      figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh) => {
+        scene.remove(mesh)
+        mesh.geometry.dispose()
+        ;(mesh.material as MeshStandardMaterial).dispose()
+      })
+      figmaCanvasLayerIdToMeshMapRef.current.clear()
+      clearHelpers()
+      return
+    }
 
     // Clear existing meshes
-    figmaNodeToMeshMapRef.current.forEach((mesh) => {
+    figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh) => {
       scene.remove(mesh)
       mesh.geometry.dispose()
       ;(mesh.material as MeshStandardMaterial).dispose()
     })
-    figmaNodeToMeshMapRef.current.clear()
+    figmaCanvasLayerIdToMeshMapRef.current.clear()
 
     // Clear helpers
     clearHelpers()
 
-    // Calculate Three.js scene bounds from Figma nodes
-    const bounds = calculateThreeJSSceneBounds(figmaNodes)
+    // Calculate Three.js scene bounds from serialized Figma canvas layers
+    const bounds = calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots(
+      figmaCanvasLayerSnapshots
+    )
 
-    // Create Three.js meshes for all Figma nodes
-    for (const figmaNode of figmaNodes) {
-      const mesh = createThreeJSMeshFromFigmaNode(figmaNode, bounds.center)
+    // Create Three.js meshes for all serialized Figma canvas layers
+    for (const figmaCanvasLayerSnapshot of figmaCanvasLayerSnapshots) {
+      const mesh = createThreeJSMeshFromFigmaCanvasLayerSnapshot(
+        figmaCanvasLayerSnapshot,
+        bounds.center
+      )
       scene.add(mesh)
-      figmaNodeToMeshMapRef.current.set(figmaNode.id, mesh)
+      figmaCanvasLayerIdToMeshMapRef.current.set(
+        figmaCanvasLayerSnapshot.figmaCanvasNodeId,
+        mesh
+      )
     }
 
     // Position camera to view entire scene
@@ -333,8 +323,8 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     )
     positionThreeJSCameraAtDefaultAngle(camera, distance, bounds.center)
     
-    // Set controls target to scene center
-    controls.target.copy(bounds.center)
+    // Set controls target to origin where meshes are centered
+    controls.target.set(0, 0, 0)
     
     // Set zoom limits based on scene size
     controls.minDistance = bounds.diagonal * settings.minZoomDistance
@@ -343,10 +333,28 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     controls.update()
 
     // Update helpers
-    updateHelpers()
-  }, [figmaNodes, clearHelpers, createThreeJSMeshFromFigmaNode, updateHelpers, settings.cameraFOV, settings.cameraInitialDistance, settings.minZoomDistance, settings.maxZoomDistance])
+    updateHelpers({
+      showGrid: settings.showGrid,
+      gridSize: settings.gridSize,
+      showAxes: settings.showAxes,
+      showBoundingBoxes: settings.showBoundingBoxes,
+    })
+  }, [
+    figmaCanvasLayerSnapshots,
+    clearHelpers,
+    createThreeJSMeshFromFigmaCanvasLayerSnapshot,
+    updateHelpers,
+    settings.cameraFOV,
+    settings.cameraInitialDistance,
+    settings.minZoomDistance,
+    settings.maxZoomDistance,
+    settings.showGrid,
+    settings.gridSize,
+    settings.showAxes,
+    settings.showBoundingBoxes,
+  ])
 
-  // Handle click to focus Figma node in plugin viewer
+  // Handle click to focus a specific Figma canvas layer inside the plugin viewer
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -358,7 +366,7 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
 
       const camera = cameraRef.current
       const raycaster = raycasterRef.current
-      const meshes = Array.from(figmaNodeToMeshMapRef.current.values())
+      const meshes = Array.from(figmaCanvasLayerIdToMeshMapRef.current.values())
 
       if (!camera) return
 
@@ -367,31 +375,30 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
 
       if (intersects.length > 0) {
         const intersectedMesh = intersects[0].object as Mesh
-        const figmaNodeId = intersectedMesh.userData.figmaNodeId as string
-        setFocusedFigmaNodeId(figmaNodeId)
-        onFocusedFigmaNodeChange?.(figmaNodeId)
+        const figmaCanvasLayerId = intersectedMesh.userData
+          .figmaCanvasLayerId as string
+        setFocusedFigmaCanvasLayerId(figmaCanvasLayerId)
+        onFocusedFigmaCanvasLayerChange?.(figmaCanvasLayerId)
       } else {
-        setFocusedFigmaNodeId(null)
-        onFocusedFigmaNodeChange?.(null)
+        setFocusedFigmaCanvasLayerId(null)
+        onFocusedFigmaCanvasLayerChange?.(null)
       }
     }
 
     canvas.addEventListener("click", handleClick)
     return () => canvas.removeEventListener("click", handleClick)
-  }, [onFocusedFigmaNodeChange])
-
-  if (figmaNodes.length === 0) {
-    return (
-      <div className={`${compKey}-empty`}>
-        <p>No Figma nodes to display</p>
-        <p>Select a frame or group in Figma to visualize in 3D</p>
-      </div>
-    )
-  }
+  }, [onFocusedFigmaCanvasLayerChange])
 
   return (
     <div className={compKey}>
-      <canvas ref={canvasRef} />
+      <canvas className={`${compKey}-3d-viewport`} ref={canvasRef} />
+      <div className={
+        selectedRootFigmaCanvasNodeIds.length > 1
+          ? `${compKey}-selection-info ${compKey}-selection-info-multiple`
+          : `${compKey}-selection-info`
+      }>
+        <span className={`${compKey}-selection-info-label`}>{getRootSummary()}</span>
+      </div>
     </div>
   )
 }
