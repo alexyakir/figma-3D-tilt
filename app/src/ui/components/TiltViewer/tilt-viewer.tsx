@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback } from "react"
+import { useRef, useEffect, useState, useCallback, useMemo } from "react"
 import {
   Scene,
   PerspectiveCamera,
@@ -12,9 +12,6 @@ import {
   Raycaster,
   Vector2,
   Vector3,
-  GridHelper,
-  AxesHelper,
-  BoxHelper,
   Fog,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
@@ -31,11 +28,13 @@ import {
   defaultSettings,
   createDevGUI,
   type SceneSettings,
+  cloneSceneSettings,
 } from "../../utils/dev-settings"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
+import { useHelperManager } from "./use-helper-manager"
 
-export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerProps) {
+export function TiltViewer({ figmaNodes, rootNodeIds, onFocusedFigmaNodeChange }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
@@ -46,16 +45,47 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
   const mouseRef = useRef<Vector2>(new Vector2())
   const animationFrameRef = useRef<number>(0)
   const guiRef = useRef<ReturnType<typeof createDevGUI>>(null)
-  const gridHelperRef = useRef<GridHelper | null>(null)
-  const axesHelperRef = useRef<AxesHelper | null>(null)
-  const boundingBoxHelpersRef = useRef<BoxHelper[]>([])
 
   const [focusedFigmaNodeId, setFocusedFigmaNodeId] = useState<string | null>(null)
-  const [settings, setSettings] = useState<SceneSettings>(defaultSettings)
+  const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const lightsRef = useRef({
     ambient: null as AmbientLight | null,
     directional: null as DirectionalLight | null,
   })
+
+  const { updateHelpers, clearHelpers } = useHelperManager(sceneRef, figmaNodeToMeshMapRef)
+
+  const rootSummary = useMemo(() => {
+    if (rootNodeIds.length === 0) {
+      return "Waiting for selection"
+    }
+
+    if (rootNodeIds.length === 1) {
+      return "1 root selected"
+    }
+
+    return `${rootNodeIds.length} roots selected`
+  }, [rootNodeIds])
+
+  const helperOptions = useMemo(
+    () => ({
+      showGrid: settings.showGrid,
+      gridSize: settings.gridSize,
+      showAxes: settings.showAxes,
+      showBoundingBoxes: settings.showBoundingBoxes,
+    }),
+    [
+      settings.gridSize,
+      settings.showAxes,
+      settings.showBoundingBoxes,
+      settings.showGrid,
+    ]
+  )
+
+  const summaryClassName = useMemo(() => {
+    const base = `${compKey}-summary`
+    return rootNodeIds.length > 1 ? `${base} ${base}-multiple` : base
+  }, [rootNodeIds.length])
 
   // Helper function to create Three.js mesh from SerializableFigmaNode
   const createThreeJSMeshFromFigmaNode = useCallback((figmaNode: SerializableFigmaNode, sceneCenter: Vector3): Mesh => {
@@ -76,62 +106,6 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
 
     return mesh
   }, [settings.surfaceColor, settings.surfaceOpacity, settings.surfaceMetalness, settings.surfaceRoughness])
-
-  // Update helper visibility
-  const updateHelpers = useCallback(() => {
-    const scene = sceneRef.current
-    if (!scene) return
-
-    // Grid helper
-    if (settings.showGrid && !gridHelperRef.current) {
-      gridHelperRef.current = new GridHelper(
-        settings.gridSize,
-        settings.gridSize / 10
-      )
-      scene.add(gridHelperRef.current)
-    } else if (!settings.showGrid && gridHelperRef.current) {
-      scene.remove(gridHelperRef.current)
-      gridHelperRef.current = null
-    }
-
-    // Axes helper
-    if (settings.showAxes && !axesHelperRef.current) {
-      axesHelperRef.current = new AxesHelper(settings.gridSize / 2)
-      scene.add(axesHelperRef.current)
-    } else if (!settings.showAxes && axesHelperRef.current) {
-      scene.remove(axesHelperRef.current)
-      axesHelperRef.current = null
-    }
-
-    // Bounding box helpers
-    if (settings.showBoundingBoxes && boundingBoxHelpersRef.current.length === 0) {
-      figmaNodeToMeshMapRef.current.forEach((mesh) => {
-        const boxHelper = new BoxHelper(mesh, 0xffff00)
-        scene.add(boxHelper)
-        boundingBoxHelpersRef.current.push(boxHelper)
-      })
-    } else if (!settings.showBoundingBoxes && boundingBoxHelpersRef.current.length > 0) {
-      boundingBoxHelpersRef.current.forEach((helper) => scene.remove(helper))
-      boundingBoxHelpersRef.current = []
-    }
-  }, [settings.showGrid, settings.gridSize, settings.showAxes, settings.showBoundingBoxes])
-
-  // Clear all helpers
-  const clearHelpers = useCallback(() => {
-    const scene = sceneRef.current
-    if (!scene) return
-
-    if (gridHelperRef.current) {
-      scene.remove(gridHelperRef.current)
-      gridHelperRef.current = null
-    }
-    if (axesHelperRef.current) {
-      scene.remove(axesHelperRef.current)
-      axesHelperRef.current = null
-    }
-    boundingBoxHelpersRef.current.forEach((helper) => scene.remove(helper))
-    boundingBoxHelpersRef.current = []
-  }, [])
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -192,8 +166,9 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
 
     // Create dev GUI
     if (!import.meta.env.PROD) {
-      guiRef.current = createDevGUI(defaultSettings, (newSettings) => {
-        setSettings({ ...newSettings })
+      const guiSettings = cloneSceneSettings(defaultSettings)
+      guiRef.current = createDevGUI(guiSettings, (newSettings) => {
+        setSettings(cloneSceneSettings(newSettings))
       })
     }
 
@@ -292,8 +267,8 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     })
 
     // Update helpers
-    updateHelpers()
-  }, [settings, focusedFigmaNodeId, updateHelpers])
+    updateHelpers(helperOptions)
+  }, [settings, focusedFigmaNodeId, helperOptions, updateHelpers])
 
   // Create/update Three.js meshes when Figma nodes change
   useEffect(() => {
@@ -302,7 +277,16 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     const controls = controlsRef.current
 
     if (!scene || !camera || !controls) return
-    if (figmaNodes.length === 0) return
+    if (figmaNodes.length === 0) {
+      figmaNodeToMeshMapRef.current.forEach((mesh) => {
+        scene.remove(mesh)
+        mesh.geometry.dispose()
+        ;(mesh.material as MeshStandardMaterial).dispose()
+      })
+      figmaNodeToMeshMapRef.current.clear()
+      clearHelpers()
+      return
+    }
 
     // Clear existing meshes
     figmaNodeToMeshMapRef.current.forEach((mesh) => {
@@ -343,8 +327,8 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
     controls.update()
 
     // Update helpers
-    updateHelpers()
-  }, [figmaNodes, clearHelpers, createThreeJSMeshFromFigmaNode, updateHelpers, settings.cameraFOV, settings.cameraInitialDistance, settings.minZoomDistance, settings.maxZoomDistance])
+    updateHelpers(helperOptions)
+  }, [figmaNodes, clearHelpers, createThreeJSMeshFromFigmaNode, helperOptions, updateHelpers, settings.cameraFOV, settings.cameraInitialDistance, settings.minZoomDistance, settings.maxZoomDistance])
 
   // Handle click to focus Figma node in plugin viewer
   useEffect(() => {
@@ -382,9 +366,14 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
 
   if (figmaNodes.length === 0) {
     return (
-      <div className={`${compKey}-empty`}>
-        <p>No Figma nodes to display</p>
-        <p>Select a frame or group in Figma to visualize in 3D</p>
+      <div className={compKey}>
+        <div className={`${compKey}-empty`}>
+          <p>No Figma nodes to display</p>
+          <p>Select a frame or group in Figma to visualize in 3D</p>
+        </div>
+        <div className={summaryClassName}>
+          <span>{rootSummary}</span>
+        </div>
       </div>
     )
   }
@@ -392,6 +381,9 @@ export function TiltViewer({ figmaNodes, onFocusedFigmaNodeChange }: TiltViewerP
   return (
     <div className={compKey}>
       <canvas ref={canvasRef} />
+      <div className={summaryClassName}>
+        <span>{rootSummary}</span>
+      </div>
     </div>
   )
 }

@@ -16,12 +16,12 @@ export async function notifyUIOfFigmaSelectionChange() {
   // If something is selected in Figma, build serializable nodes from it
   if (figmaSelection.length > 0) {
     try {
-      const serializableNodes = buildSerializableFigmaNodesFromSelection(figmaSelection)
-      
-      const rootId = serializableNodes.length > 0 ? serializableNodes[0].id : null
+      const { nodes: serializableNodes, rootIds } = buildSerializableFigmaNodesFromSelection(
+        figmaSelection
+      )
       figma.ui.postMessage({
         type: "serializable-figma-nodes",
-        payload: { nodes: serializableNodes, rootId },
+        payload: { nodes: serializableNodes, rootIds },
       } as SerializableFigmaNodesNotification)
     } catch (error) {
       console.error("Failed to build serializable Figma nodes from selection:", error)

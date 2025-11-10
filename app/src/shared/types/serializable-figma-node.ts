@@ -15,9 +15,12 @@
 export interface SerializableFigmaNode {
   /** Figma node ID (unique identifier from Figma API) */
   id: string
-  
+
   /** Node name as displayed in Figma layers panel */
   name: string
+
+  /** Root node selected in Figma that this node belongs to */
+  rootNodeId: string
   
   /** Figma node type (e.g. "FRAME", "GROUP", "RECTANGLE", "TEXT") */
   type: string
@@ -41,7 +44,7 @@ export interface SerializableFigmaNode {
   
   /** Paint order within parent (0 = bottom/back, higher = top/front) */
   paintOrder: number
-  
+
   /** Calculated Z-position in 3D visualization space */
   depth: number
 }
@@ -51,4 +54,10 @@ export interface SerializableFigmaNode {
  * Controls vertical separation between stacked nodes in the 3D scene.
  */
 export const DEPTH_STEP_IN_3D_UNITS = 10
+
+/**
+ * Additional spacing to offset sibling nodes that share the same hierarchy level.
+ * Keeps layers from occupying identical planes while preserving paint order intent.
+ */
+export const SIBLING_DEPTH_STEP_IN_3D_UNITS = 2
 

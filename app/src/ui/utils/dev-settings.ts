@@ -11,10 +11,6 @@ export interface SceneSettings {
   surfaceRoughness: number
   focusedLayerColor: string
   
-  // Depth & Spacing
-  depthScale: number
-  depthScaleMultiplier: number
-  
   // Lighting
   ambientLightIntensity: number
   ambientLightColor: string
@@ -60,10 +56,6 @@ export const defaultSettings: SceneSettings = {
   surfaceMetalness: 0.0,
   surfaceRoughness: 0.7,
   focusedLayerColor: "#4A90E2",
-  
-  // Depth & Spacing
-  depthScale: 10,
-  depthScaleMultiplier: 1.0,
   
   // Lighting
   ambientLightIntensity: 0.6,
@@ -123,11 +115,6 @@ export function createDevGUI(
   materials.add(settings, "surfaceRoughness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.addColor(settings, "focusedLayerColor").onChange(() => onChange(settings))
 
-  // Depth folder
-  const depth = gui.addFolder("Depth & Spacing")
-  depth.add(settings, "depthScale", 1, 50, 1).onChange(() => onChange(settings))
-  depth.add(settings, "depthScaleMultiplier", 0.1, 5, 0.1).onChange(() => onChange(settings))
-
   // Lighting folder
   const lighting = gui.addFolder("Lighting")
   lighting.add(settings, "ambientLightIntensity", 0, 2, 0.1).onChange(() => onChange(settings))
@@ -173,7 +160,6 @@ export function createDevGUI(
 
   // Collapse folders by default
   materials.close()
-  depth.close()
   lighting.close()
   camera.close()
   controls.close()
@@ -181,5 +167,12 @@ export function createDevGUI(
   helpers.close()
 
   return gui
+}
+
+export function cloneSceneSettings(settings: SceneSettings): SceneSettings {
+  return {
+    ...settings,
+    directionalLightPosition: { ...settings.directionalLightPosition },
+  }
 }
 

@@ -8,7 +8,7 @@ export type FigmaSelectionChangedNotification = {
 
 export type SerializableFigmaNodesNotification = {
   type: "serializable-figma-nodes"
-  payload: { nodes: SerializableFigmaNode[]; rootId: string | null }
+  payload: { nodes: SerializableFigmaNode[]; rootIds: string[] }
 }
 
 export type PluginNotification = FigmaSelectionChangedNotification | SerializableFigmaNodesNotification

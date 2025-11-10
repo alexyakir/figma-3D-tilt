@@ -2,6 +2,7 @@ import type { SerializableFigmaNode } from "../../../shared/types/serializable-f
 
 export interface TiltViewerProps {
   figmaNodes: SerializableFigmaNode[]
+  rootNodeIds: string[]
   onFocusedFigmaNodeChange?: (figmaNodeId: string | null) => void
 }
 
