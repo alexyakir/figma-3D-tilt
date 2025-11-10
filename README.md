@@ -1,27 +1,15 @@
 ![alt text](https://firefox-source-docs.mozilla.org/_images/3dview.png)
-# Figma 3D Tilt
+### Figma 3D Tilt
 
-_View your Figma layer structure in 3D._
-
----
-
-### What can you do?
-
-- **Select** any frame, group, component, or layer
-- **See nesting** as stacked 3D surfaces
-- **Rotate, zoom, and click** to explore:
-  - Understand what sits on top
-  - Find what’s behind
-  - Discover how sections relate
+View your Figma layer structure in 3D.
 
 ---
-
-## Why?
-
-1. **Understand stacking order**
-2. **Identify redundant layers & wrappers**
-3. **Reveal hidden content:**
-4. **Spot stray elements**
-5. **Reduce layer bloat & avoid "Pyramid of Doom"**
-
+	•	Explore your layout as stacked 3D surfaces
+	•	Rotate, zoom, and click to see spatial relationships
+	•	Instantly understand what’s above, below, or nested inside
+	•	Reveal hidden or misplaced elements
+	•	Identify redundant wrappers and unnecessary nesting
+	•	Spot stray layers outside the intended layout
+	•	Simplify complex structures and reduce visual clutter
+	•	Build cleaner, more maintainable design files
 ---
