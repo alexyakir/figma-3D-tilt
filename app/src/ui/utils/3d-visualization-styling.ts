@@ -1,3 +1,4 @@
+import { Color } from "three"
 import { HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS } from "../../shared/constants"
 
 /**
@@ -21,12 +22,22 @@ export interface SceneSettings {
   surfaceThickness: number
   focusedFigmaCanvasLayerColor: string
   
+  // Depth Colors
+  useDepthGradient: boolean
+  depthGradientShallowColor: string
+  depthGradientDeepColor: string
+  depthGradientSaturation: number
+  depthGradientLightness: number
+  
   // Lighting
   ambientLightIntensity: number
   ambientLightColor: string
   directionalLightIntensity: number
   directionalLightColor: string
   directionalLightPosition: { x: number; y: number; z: number }
+  
+  // Shadows
+  shadowSoftness: number
   
   // Camera
   cameraFOV: number
@@ -68,12 +79,22 @@ export const defaultSettings: SceneSettings = {
   surfaceThickness: HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
   focusedFigmaCanvasLayerColor: "#4A90E2",
   
-  // Lighting - adjusted to match reference demo aesthetic
-  ambientLightIntensity: 0.3,
+  // Depth Colors - vibrant gradient from shallow to deep
+  useDepthGradient: true,
+  depthGradientShallowColor: "#00D4FF", // Cyan
+  depthGradientDeepColor: "#FF6B00", // Orange
+  depthGradientSaturation: 0.7,
+  depthGradientLightness: 0.5,
+  
+  // Lighting - softer setup with more ambient fill
+  ambientLightIntensity: 0.6,
   ambientLightColor: "#FFFFFF",
-  directionalLightIntensity: 1.0,
+  directionalLightIntensity: 0.8,
   directionalLightColor: "#FFFFFF",
   directionalLightPosition: { x: 100, y: 200, z: 100 },
+  
+  // Shadows - soft penumbra
+  shadowSoftness: 3.0,
   
   // Camera
   cameraFOV: 50,
@@ -114,5 +135,42 @@ export function cloneSceneSettings(settings: SceneSettings): SceneSettings {
     ...settings,
     directionalLightPosition: { ...settings.directionalLightPosition },
   }
+}
+
+/**
+ * Calculates layer color based on depth position within scene.
+ * Creates color gradient from shallow (cool) to deep (warm) layers.
+ * 
+ * Returns Color instance for efficient use with material.color.copy() or material.color.set()
+ */
+export function calculateLayerColorFromDepth(
+  layerDepth: number,
+  sceneMinLayerDepth: number,
+  sceneMaxLayerDepth: number,
+  settings: SceneSettings
+): Color {
+  // If gradient disabled, use base color
+  if (!settings.useDepthGradient) {
+    return new Color(settings.surfaceColor)
+  }
+  
+  const depthRange = sceneMaxLayerDepth - sceneMinLayerDepth
+  const normalizedDepth = depthRange > 0 
+    ? (layerDepth - sceneMinLayerDepth) / depthRange 
+    : 0.5
+  
+  // Interpolate between shallow and deep colors
+  const shallowColor = new Color(settings.depthGradientShallowColor)
+  const deepColor = new Color(settings.depthGradientDeepColor)
+  
+  const color = shallowColor.lerp(deepColor, normalizedDepth)
+  
+  // Apply saturation and lightness adjustments
+  const hsl = { h: 0, s: 0, l: 0 }
+  color.getHSL(hsl)
+  hsl.s = settings.depthGradientSaturation
+  hsl.l = settings.depthGradientLightness + (normalizedDepth * 0.1)
+  
+  return new Color().setHSL(hsl.h, hsl.s, hsl.l)
 }
 

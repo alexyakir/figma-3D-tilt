@@ -9,6 +9,8 @@ export interface SceneBounds {
   max: Vector3  // In Three.js space (Y-flipped, centered)
   center: Vector3  // In Figma space (needed for mesh positioning)
   diagonal: number
+  sceneMinLayerDepth: number  // Shallowest layer depth in scene
+  sceneMaxLayerDepth: number  // Deepest layer depth in scene
 }
 
 /**
@@ -24,6 +26,8 @@ export function calculateSceneBounds(
       max: new Vector3(0, 0, 0),
       center: new Vector3(0, 0, 0),
       diagonal: 0,
+      sceneMinLayerDepth: 0,
+      sceneMaxLayerDepth: 0,
     }
   }
 
@@ -84,7 +88,14 @@ export function calculateSceneBounds(
     Math.pow(max.z - min.z, 2)
   )
 
-  return { min, max, center, diagonal }
+  return { 
+    min, 
+    max, 
+    center, 
+    diagonal, 
+    sceneMinLayerDepth: figmaMinZ, 
+    sceneMaxLayerDepth: figmaMaxZ 
+  }
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   Fog,
   PCFSoftShadowMap,
   SRGBColorSpace,
+  ACESFilmicToneMapping,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { TiltViewerProps } from "./tilt-viewer.types"
@@ -30,6 +31,7 @@ import {
   defaultSettings,
   type SceneSettings,
   cloneSceneSettings,
+  calculateLayerColorFromDepth,
 } from "../../utils/3d-visualization-styling"
 import { createDevGUI } from "../../utils/3d-visualization-styling-gui"
 import { compKey } from "./comp-key"
@@ -47,10 +49,15 @@ export function TiltViewer({
   const rendererRef = useRef<WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
   const layerIdToMeshMap = useRef<Map<string, Mesh>>(new Map())
+  const layerIdToLayerDataMap = useRef<Map<string, FigmaLayer>>(new Map())
+  const sceneBoundsRef = useRef<{ sceneMinLayerDepth: number; sceneMaxLayerDepth: number }>({ 
+    sceneMinLayerDepth: 0, 
+    sceneMaxLayerDepth: 0 
+  })
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const animationFrameRef = useRef<number>(0)
-  const guiRef = useRef<ReturnType<typeof createDevGUI>>(null)
+  const guiRef = useRef<ReturnType<typeof createDevGUI> | null>(null)
 
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
@@ -75,15 +82,25 @@ export function TiltViewer({
   // Create Three.js mesh from Figma layer data
   const createMeshFromLayer = useCallback((
     layer: FigmaLayer,
-    sceneCenter: Vector3
+    sceneCenter: Vector3,
+    sceneMinLayerDepth: number,
+    sceneMaxLayerDepth: number
   ): Mesh => {
     const geometry = new BoxGeometry(
       layer.bounds.width,
       layer.bounds.height,
       settings.surfaceThickness
     )
+    
+    const layerColor = calculateLayerColorFromDepth(
+      layer.depth,
+      sceneMinLayerDepth,
+      sceneMaxLayerDepth,
+      settings
+    )
+    
     const material = new MeshStandardMaterial({
-      color: settings.surfaceColor,
+      color: layerColor,
       opacity: settings.surfaceOpacity,
       transparent: settings.surfaceOpacity < 1,
       metalness: settings.surfaceMetalness,
@@ -105,7 +122,7 @@ export function TiltViewer({
     mesh.userData.layerId = layer.id
 
     return mesh
-  }, [settings.surfaceColor, settings.surfaceOpacity, settings.surfaceMetalness, settings.surfaceRoughness, settings.surfaceThickness])
+  }, [settings])
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -130,6 +147,8 @@ export function TiltViewer({
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = PCFSoftShadowMap
     renderer.outputColorSpace = SRGBColorSpace
+    renderer.toneMapping = ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.0
     scene.background = new Color(defaultSettings.backgroundColor)
 
     // Add lights
@@ -157,8 +176,9 @@ export function TiltViewer({
     directionalLight.shadow.camera.right = 500
     directionalLight.shadow.camera.top = 500
     directionalLight.shadow.camera.bottom = -500
-    directionalLight.shadow.bias = -0.0001 // Reduce shadow acne
+    directionalLight.shadow.bias = -0.0005 // Reduce shadow acne
     directionalLight.shadow.normalBias = 0.02 // Improve shadow quality
+    directionalLight.shadow.radius = defaultSettings.shadowSoftness // Soften shadow edges (penumbra size)
 
     scene.add(ambientLight)
     scene.add(directionalLight)
@@ -179,14 +199,6 @@ export function TiltViewer({
     cameraRef.current = camera
     rendererRef.current = renderer
     controlsRef.current = controls
-
-    // Create dev GUI
-    if (!import.meta.env.PROD) {
-      const guiSettings = cloneSceneSettings(defaultSettings)
-      guiRef.current = createDevGUI(guiSettings, (newSettings) => {
-        setSettings(cloneSceneSettings(newSettings))
-      })
-    }
 
     // Animation loop
     const animate = () => {
@@ -233,6 +245,24 @@ export function TiltViewer({
       renderer.dispose()
       if (guiRef.current) {
         guiRef.current.destroy()
+        guiRef.current = null
+      }
+    }
+  }, [])
+  
+  // Create GUI separately so it persists through React strict mode remounts
+  useEffect(() => {
+    if (!guiRef.current) {
+      const guiSettings = cloneSceneSettings(defaultSettings)
+      guiRef.current = createDevGUI(guiSettings, (newSettings) => {
+        setSettings(cloneSceneSettings(newSettings))
+      })
+    }
+    
+    return () => {
+      if (guiRef.current) {
+        guiRef.current.destroy()
+        guiRef.current = null
       }
     }
   }, [])
@@ -282,6 +312,8 @@ export function TiltViewer({
         settings.directionalLightPosition.y,
         settings.directionalLightPosition.z
       )
+      // Update shadow softness
+      lightsRef.current.directional.shadow.radius = settings.shadowSoftness
     }
 
     // Update camera
@@ -300,10 +332,22 @@ export function TiltViewer({
     layerIdToMeshMap.current.forEach((mesh, layerId) => {
       const material = mesh.material as MeshStandardMaterial
       const isFocused = layerId === focusedLayerId
+      const layer = layerIdToLayerDataMap.current.get(layerId)
 
-      material.color.set(
-        isFocused ? settings.focusedFigmaCanvasLayerColor : settings.surfaceColor
-      )
+      if (isFocused) {
+        material.color.set(settings.focusedFigmaCanvasLayerColor)
+      } else if (layer) {
+        const layerColor = calculateLayerColorFromDepth(
+          layer.depth,
+          sceneBoundsRef.current.sceneMinLayerDepth,
+          sceneBoundsRef.current.sceneMaxLayerDepth,
+          settings
+        )
+        material.color.set(layerColor)
+      } else {
+        material.color.set(settings.surfaceColor)
+      }
+
       material.opacity = settings.surfaceOpacity
       material.transparent = settings.surfaceOpacity < 1
       material.metalness = settings.surfaceMetalness
@@ -334,6 +378,8 @@ export function TiltViewer({
         ;(mesh.material as MeshStandardMaterial).dispose()
       })
       layerIdToMeshMap.current.clear()
+      layerIdToLayerDataMap.current.clear()
+      sceneBoundsRef.current = { sceneMinLayerDepth: 0, sceneMaxLayerDepth: 0 }
       clearSpatialReference()
       return
     }
@@ -345,24 +391,31 @@ export function TiltViewer({
       ;(mesh.material as MeshStandardMaterial).dispose()
     })
     layerIdToMeshMap.current.clear()
+    layerIdToLayerDataMap.current.clear()
 
     // Clear spatial reference
     clearSpatialReference()
 
     // Calculate scene bounds from layers
     const bounds = calculateSceneBounds(layers)
+    
+    // Store bounds for material updates
+    sceneBoundsRef.current = {
+      sceneMinLayerDepth: bounds.sceneMinLayerDepth,
+      sceneMaxLayerDepth: bounds.sceneMaxLayerDepth,
+    }
 
     // Create meshes for all layers
     for (const layer of layers) {
       const mesh = createMeshFromLayer(
         layer,
-        bounds.center
+        bounds.center,
+        bounds.sceneMinLayerDepth,
+        bounds.sceneMaxLayerDepth
       )
       scene.add(mesh)
-      layerIdToMeshMap.current.set(
-        layer.id,
-        mesh
-      )
+      layerIdToMeshMap.current.set(layer.id, mesh)
+      layerIdToLayerDataMap.current.set(layer.id, layer)
     }
 
     // Position camera to view entire scene

@@ -16,29 +16,33 @@ import type { SceneSettings } from "./3d-visualization-styling"
 export function createDevGUI(
   settings: SceneSettings,
   onChange: (settings: SceneSettings) => void
-): GUI | null {
-  // Only show in development
-  if (import.meta.env.PROD) {
-    return null
-  }
-
+): GUI {
   const gui = new GUI({ title: "Scene Settings", width: 320 })
 
   // Materials folder
   const materials = gui.addFolder("Materials")
-  materials.addColor(settings, "surfaceColor").onChange(() => onChange(settings))
+  materials.addColor(settings, "surfaceColor").name("Base Color (if gradient off)").onChange(() => onChange(settings))
   materials.add(settings, "surfaceOpacity", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceMetalness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceRoughness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceThickness", 0, 10, 0.1).onChange(() => onChange(settings))
-  materials.addColor(settings, "focusedFigmaCanvasLayerColor").onChange(() => onChange(settings))
+  materials.addColor(settings, "focusedFigmaCanvasLayerColor").name("Focused Layer Color").onChange(() => onChange(settings))
+  
+  // Depth Colors folder
+  const depthColors = gui.addFolder("Depth Gradient")
+  depthColors.add(settings, "useDepthGradient").name("Enable Gradient").onChange(() => onChange(settings))
+  depthColors.addColor(settings, "depthGradientShallowColor").name("Shallow Color (front)").onChange(() => onChange(settings))
+  depthColors.addColor(settings, "depthGradientDeepColor").name("Deep Color (back)").onChange(() => onChange(settings))
+  depthColors.add(settings, "depthGradientSaturation", 0, 1, 0.01).name("Saturation").onChange(() => onChange(settings))
+  depthColors.add(settings, "depthGradientLightness", 0, 1, 0.01).name("Lightness").onChange(() => onChange(settings))
 
   // Lighting folder
-  const lighting = gui.addFolder("Lighting")
-  lighting.add(settings, "ambientLightIntensity", 0, 2, 0.1).onChange(() => onChange(settings))
-  lighting.addColor(settings, "ambientLightColor").onChange(() => onChange(settings))
-  lighting.add(settings, "directionalLightIntensity", 0, 2, 0.1).onChange(() => onChange(settings))
-  lighting.addColor(settings, "directionalLightColor").onChange(() => onChange(settings))
+  const lighting = gui.addFolder("Lighting & Shadows")
+  lighting.add(settings, "ambientLightIntensity", 0, 2, 0.1).name("Ambient Intensity").onChange(() => onChange(settings))
+  lighting.addColor(settings, "ambientLightColor").name("Ambient Color").onChange(() => onChange(settings))
+  lighting.add(settings, "directionalLightIntensity", 0, 2, 0.1).name("Directional Intensity").onChange(() => onChange(settings))
+  lighting.addColor(settings, "directionalLightColor").name("Directional Color").onChange(() => onChange(settings))
+  lighting.add(settings, "shadowSoftness", 0, 10, 0.5).name("Shadow Softness").onChange(() => onChange(settings))
   
   const lightPos = lighting.addFolder("Directional Light Position")
   lightPos.add(settings.directionalLightPosition, "x", -500, 500, 10).onChange(() => onChange(settings))
@@ -76,9 +80,10 @@ export function createDevGUI(
   helpers.add(settings, "showAxes").onChange(() => onChange(settings))
   helpers.add(settings, "showBoundingBoxes").onChange(() => onChange(settings))
 
-  // Collapse folders by default
+  // Keep depth colors and lighting open for easy access, collapse others
   materials.close()
-  lighting.close()
+  depthColors.open()
+  lighting.open()
   camera.close()
   controls.close()
   background.close()
