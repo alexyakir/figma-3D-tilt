@@ -1,3 +1,5 @@
+import { HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS } from "../../shared/constants"
+
 /**
  * 3D Visualization Styling Configuration
  * 
@@ -58,18 +60,18 @@ export interface SceneSettings {
  * Default settings optimized for Figma layer visualization
  */
 export const defaultSettings: SceneSettings = {
-  // Materials
+  // Materials - tuned for PBR shading with visible depth
   surfaceColor: "#CCCCCC",
-  surfaceOpacity: .9,
-  surfaceMetalness: .3,
-  surfaceRoughness: 1,
-  surfaceThickness: 15,
+  surfaceOpacity: 1,
+  surfaceMetalness: .25,
+  surfaceRoughness: .4,
+  surfaceThickness: HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
   focusedFigmaCanvasLayerColor: "#4A90E2",
   
-  // Lighting
-  ambientLightIntensity: 1,
+  // Lighting - adjusted to match reference demo aesthetic
+  ambientLightIntensity: 0.3,
   ambientLightColor: "#FFFFFF",
-  directionalLightIntensity: 0.8,
+  directionalLightIntensity: 1.0,
   directionalLightColor: "#FFFFFF",
   directionalLightPosition: { x: 100, y: 200, z: 100 },
   

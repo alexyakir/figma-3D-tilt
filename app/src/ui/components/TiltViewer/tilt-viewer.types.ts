@@ -1,4 +1,4 @@
-import type { FigmaCanvasLayerSnapshot } from "../../../shared/types/figma-canvas-layer-snapshot"
+import type { FigmaLayer } from "../../../shared/types/figma-layer"
 
 /**
  * Pure visualization component - renders 3D scene from Figma layer data
@@ -6,8 +6,8 @@ import type { FigmaCanvasLayerSnapshot } from "../../../shared/types/figma-canva
  * Uses its own compKey for styling - no className prop needed
  */
 export interface TiltViewerProps {
-  figmaCanvasLayerSnapshots: FigmaCanvasLayerSnapshot[]
-  selectedRootFigmaCanvasNodeIds: string[]
-  onFocusedFigmaCanvasLayerChange?: (figmaCanvasLayerId: string | null) => void
+  layers: FigmaLayer[]
+  selectedRootIds: string[]
+  onFocusedLayerChange?: (layerId: string | null) => void
 }
 

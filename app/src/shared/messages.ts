@@ -1,22 +1,22 @@
-import type { FigmaCanvasLayerSnapshot } from "./types/figma-canvas-layer-snapshot"
+import type { FigmaLayer } from "./types/figma-layer"
 
 // Notifications from Platform → UI
-export type FigmaCanvasSelectionChangedNotification = {
-  type: "figma-canvas-selection-changed"
+export type SelectionChangedNotification = {
+  type: "selection-changed"
   payload: { count: number; types: string[] }
 }
 
-export type FigmaCanvasLayerSnapshotsNotification = {
-  type: "figma-canvas-layer-snapshots"
+export type LayersNotification = {
+  type: "layers"
   payload: {
-    figmaCanvasLayerSnapshots: FigmaCanvasLayerSnapshot[]
-    selectedRootFigmaCanvasNodeIds: string[]
+    layers: FigmaLayer[]
+    selectedRootIds: string[]
   }
 }
 
 export type PluginNotification =
-  | FigmaCanvasSelectionChangedNotification
-  | FigmaCanvasLayerSnapshotsNotification
+  | SelectionChangedNotification
+  | LayersNotification
 
 // Note: Request/Response types removed - UI currently only receives notifications
 // If UI needs to send requests in the future, add request types here

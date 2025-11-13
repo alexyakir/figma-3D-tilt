@@ -20,5 +20,5 @@ export const HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS = 10
  * 
  * Current: 2 units per sibling
  */
-export const PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS = 2
+export const PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS = 0
 

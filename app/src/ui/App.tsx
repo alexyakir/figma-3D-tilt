@@ -12,18 +12,16 @@ import {
 } from "./components/shadcn/empty"
 import { Box } from "lucide-react"
 import type {
-  FigmaCanvasLayerSnapshotsNotification,
-  FigmaCanvasSelectionChangedNotification,
+  LayersNotification,
+  SelectionChangedNotification,
 } from "../shared/messages"
-import type { FigmaCanvasLayerSnapshot } from "../shared/types/figma-canvas-layer-snapshot"
+import type { FigmaLayer } from "../shared/types/figma-layer"
 import "./app.scss"
 
 function App({ className }: { className?: string }) {
   const [loading, setLoading] = useState(true)
-  const [figmaCanvasLayerSnapshots, setFigmaCanvasLayerSnapshots] = useState<
-    FigmaCanvasLayerSnapshot[]
-  >([])
-  const [selectedRootFigmaCanvasNodeIds, setSelectedRootFigmaCanvasNodeIds] = useState<string[]>([])
+  const [layers, setLayers] = useState<FigmaLayer[]>([])
+  const [selectedRootIds, setSelectedRootIds] = useState<string[]>([])
   const [shouldRender3D, setShouldRender3D] = useState(false)
 
   // Stop loading after initial mount
@@ -40,26 +38,23 @@ function App({ className }: { className?: string }) {
         return
       }
 
-      if (msg?.type === "figma-canvas-selection-changed") {
-        const notification = msg as FigmaCanvasSelectionChangedNotification
+      if (msg?.type === "selection-changed") {
+        const notification = msg as SelectionChangedNotification
 
         if (notification.payload.count === 0) {
-          setFigmaCanvasLayerSnapshots([])
-          setSelectedRootFigmaCanvasNodeIds([])
+          setLayers([])
+          setSelectedRootIds([])
         }
 
         return
       }
 
-      // Handle serialized Figma canvas layer snapshots originating from the current Figma canvas selection
-      if (msg?.type === "figma-canvas-layer-snapshots") {
-        const notification = msg as FigmaCanvasLayerSnapshotsNotification
-        const canvasLayerSnapshots = notification.payload.figmaCanvasLayerSnapshots
+      // Handle serialized layer data from selection
+      if (msg?.type === "layers") {
+        const notification = msg as LayersNotification
 
-        setFigmaCanvasLayerSnapshots(canvasLayerSnapshots)
-        setSelectedRootFigmaCanvasNodeIds(
-          notification.payload.selectedRootFigmaCanvasNodeIds
-        )
+        setLayers(notification.payload.layers)
+        setSelectedRootIds(notification.payload.selectedRootIds)
         // Reset 3D render state when new data arrives
         setShouldRender3D(false)
       }
@@ -69,9 +64,9 @@ function App({ className }: { className?: string }) {
     return () => window.removeEventListener("message", handleMessage)
   }, [])
 
-  const handleFocusedFigmaCanvasLayerChange = (_figmaCanvasLayerId: string | null) => {
+  const handleFocusedLayerChange = (_layerId: string | null) => {
     // Focus state is managed by TiltViewer component
-    // Placeholder for future features (e.g., showing info panel for focused node)
+    // Placeholder for future features (e.g., showing info panel for focused layer)
   }
 
   const handleRequestRender3D = () => {
@@ -80,13 +75,13 @@ function App({ className }: { className?: string }) {
 
   // Evaluate application state with descriptive variables
   const isInitializing = loading
-  const hasNoFigmaSelection = figmaCanvasLayerSnapshots.length === 0
-  const isReadyToVisualize = !hasNoFigmaSelection && !shouldRender3D
-  const isRendering3D = !hasNoFigmaSelection && shouldRender3D
+  const hasNoSelection = layers.length === 0
+  const isReadyToVisualize = !hasNoSelection && !shouldRender3D
+  const isRendering3D = !hasNoSelection && shouldRender3D
 
   return (
     <div className={className}>
-      {(isInitializing || hasNoFigmaSelection || isReadyToVisualize) && (() => {
+      {(isInitializing || hasNoSelection || isReadyToVisualize) && (() => {
         // Determine content for the empty state
         let headerMedia = null
         let headerTitle = ""
@@ -100,12 +95,12 @@ function App({ className }: { className?: string }) {
             </EmptyMedia>
           )
           headerTitle = "Loading plugin..."
-        } else if (hasNoFigmaSelection) {
+        } else if (hasNoSelection) {
           headerTitle = "No Selection"
           headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
         } else if (isReadyToVisualize) {
           headerTitle = "Ready to Visualize"
-          headerDescription = `${figmaCanvasLayerSnapshots.length} layers detected in selected frame`
+          headerDescription = `${layers.length} layers detected in selected frame`
           content = (
             <EmptyContent>
               <Button onClick={handleRequestRender3D} size="lg">
@@ -130,9 +125,9 @@ function App({ className }: { className?: string }) {
 
       {isRendering3D && (
         <TiltViewer
-          figmaCanvasLayerSnapshots={figmaCanvasLayerSnapshots}
-          selectedRootFigmaCanvasNodeIds={selectedRootFigmaCanvasNodeIds}
-          onFocusedFigmaCanvasLayerChange={handleFocusedFigmaCanvasLayerChange}
+          layers={layers}
+          selectedRootIds={selectedRootIds}
+          onFocusedLayerChange={handleFocusedLayerChange}
         />
       )}
     </div>

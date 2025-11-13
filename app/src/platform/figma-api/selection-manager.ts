@@ -1,39 +1,38 @@
 import type {
-  FigmaCanvasLayerSnapshotsNotification,
-  FigmaCanvasSelectionChangedNotification,
+  LayersNotification,
+  SelectionChangedNotification,
 } from "../../shared/messages"
-import { buildFigmaCanvasLayerSnapshotsFromSelection } from "./node-mapper"
+import { serializeSelection } from "./node-mapper"
 
-export async function notifyUIOfFigmaCanvasSelectionChange() {
-  const figmaCanvasSelection = figma.currentPage.selection
+export async function notifyUIOfSelectionChange() {
+  const selection = figma.currentPage.selection
 
-  // Notify the iframe UI that the Figma canvas selection changed
+  // Notify the iframe UI that the Figma selection changed
   figma.ui.postMessage({
-    type: "figma-canvas-selection-changed",
+    type: "selection-changed",
     payload: {
-      count: figmaCanvasSelection.length,
-      types: figmaCanvasSelection.map((figmaCanvasNode) => figmaCanvasNode.type),
+      count: selection.length,
+      types: selection.map((figmaNode) => figmaNode.type),
     },
-  } as FigmaCanvasSelectionChangedNotification)
+  } as SelectionChangedNotification)
 
-  // If something is selected in Figma, build serialized canvas layer snapshots from it
-  if (figmaCanvasSelection.length > 0) {
+  // If something is selected, serialize Figma nodes to layers and send to UI
+  if (selection.length > 0) {
     try {
-      const { figmaCanvasLayerSnapshots, selectedRootFigmaCanvasNodeIds } =
-        buildFigmaCanvasLayerSnapshotsFromSelection(figmaCanvasSelection)
+      const { layers, selectedRootIds } = serializeSelection(selection)
       
       figma.ui.postMessage({
-        type: "figma-canvas-layer-snapshots",
-        payload: { figmaCanvasLayerSnapshots, selectedRootFigmaCanvasNodeIds },
-      } as FigmaCanvasLayerSnapshotsNotification)
+        type: "layers",
+        payload: { layers, selectedRootIds },
+      } as LayersNotification)
     } catch (error) {
-      console.error("Failed to build serializable Figma canvas layer snapshots:", error)
+      console.error("Failed to serialize selected layers:", error)
     }
   }
 }
 
-export function initializeFigmaCanvasSelectionListener() {
+export function initializeSelectionListener() {
   figma.on("selectionchange", async () => {
-    await notifyUIOfFigmaCanvasSelectionChange()
+    await notifyUIOfSelectionChange()
   })
 }

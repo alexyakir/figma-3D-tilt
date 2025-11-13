@@ -1,23 +1,24 @@
 import { Vector3 } from "three"
-import type { FigmaCanvasLayerSnapshot } from "../../shared/types/figma-canvas-layer-snapshot"
+import type { FigmaLayer } from "../../shared/types/figma-layer"
 
 /**
  * Scene bounds including min/max coordinates and calculated center point in 3D space
  */
-export interface ThreeJSSceneBounds {
-  min: Vector3
-  max: Vector3
-  center: Vector3
+export interface SceneBounds {
+  min: Vector3  // In Three.js space (Y-flipped, centered)
+  max: Vector3  // In Three.js space (Y-flipped, centered)
+  center: Vector3  // In Figma space (needed for mesh positioning)
   diagonal: number
 }
 
 /**
- * Calculates 3D bounding box containing all Figma canvas layers in Three.js space
+ * Calculates 3D bounding box containing all layers in Three.js space
+ * Returns bounds ALREADY converted to Three.js coordinates (Y-flipped and centered)
  */
-export function calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots(
-  figmaCanvasLayerSnapshots: FigmaCanvasLayerSnapshot[]
-): ThreeJSSceneBounds {
-  if (figmaCanvasLayerSnapshots.length === 0) {
+export function calculateSceneBounds(
+  layers: FigmaLayer[]
+): SceneBounds {
+  if (layers.length === 0) {
     return {
       min: new Vector3(0, 0, 0),
       max: new Vector3(0, 0, 0),
@@ -26,41 +27,61 @@ export function calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots(
     }
   }
 
-  let minX = Infinity
-  let minY = Infinity
-  let minZ = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-  let maxZ = -Infinity
+  // First pass: calculate Figma space bounds to get scene center
+  let figmaMinX = Infinity
+  let figmaMinY = Infinity
+  let figmaMinZ = Infinity
+  let figmaMaxX = -Infinity
+  let figmaMaxY = -Infinity
+  let figmaMaxZ = -Infinity
 
-  for (const figmaCanvasLayerSnapshot of figmaCanvasLayerSnapshots) {
-    const { absoluteFigmaCanvasBounds, computedPluginSceneDepthIn3DUnits } =
-      figmaCanvasLayerSnapshot
-    const left = absoluteFigmaCanvasBounds.x
-    const right = absoluteFigmaCanvasBounds.x + absoluteFigmaCanvasBounds.width
-    const top = absoluteFigmaCanvasBounds.y
-    const bottom = absoluteFigmaCanvasBounds.y + absoluteFigmaCanvasBounds.height
+  for (const layer of layers) {
+    const left = layer.bounds.x
+    const right = layer.bounds.x + layer.bounds.width
+    const top = layer.bounds.y
+    const bottom = layer.bounds.y + layer.bounds.height
 
-    minX = Math.min(minX, left)
-    maxX = Math.max(maxX, right)
-    minY = Math.min(minY, top)
-    maxY = Math.max(maxY, bottom)
-    minZ = Math.min(minZ, computedPluginSceneDepthIn3DUnits)
-    maxZ = Math.max(maxZ, computedPluginSceneDepthIn3DUnits)
+    figmaMinX = Math.min(figmaMinX, left)
+    figmaMaxX = Math.max(figmaMaxX, right)
+    figmaMinY = Math.min(figmaMinY, top)
+    figmaMaxY = Math.max(figmaMaxY, bottom)
+    figmaMinZ = Math.min(figmaMinZ, layer.depth)
+    figmaMaxZ = Math.max(figmaMaxZ, layer.depth)
   }
 
-  const min = new Vector3(minX, minY, minZ)
-  const max = new Vector3(maxX, maxY, maxZ)
-  const center = new Vector3(
-    (minX + maxX) / 2,
-    (minY + maxY) / 2,
-    (minZ + maxZ) / 2
+  // Calculate scene center in Figma space
+  const figmaCenter = new Vector3(
+    (figmaMinX + figmaMaxX) / 2,
+    (figmaMinY + figmaMaxY) / 2,
+    (figmaMinZ + figmaMaxZ) / 2
   )
 
+  // Second pass: convert corner points to Three.js space
+  const topLeft = figmaToThreeJSCoordinates(figmaMinX, figmaMinY, figmaMinZ, figmaCenter)
+  const bottomRight = figmaToThreeJSCoordinates(figmaMaxX, figmaMaxY, figmaMaxZ, figmaCenter)
+
+  // In Three.js space after Y-flip:
+  // - topLeft.y is actually the TOP (was min in Figma, becomes max in Three.js)
+  // - bottomRight.y is actually the BOTTOM (was max in Figma, becomes min in Three.js)
+  const min = new Vector3(
+    Math.min(topLeft.x, bottomRight.x),
+    Math.min(topLeft.y, bottomRight.y),  // Bottom in Three.js
+    Math.min(topLeft.z, bottomRight.z)
+  )
+  
+  const max = new Vector3(
+    Math.max(topLeft.x, bottomRight.x),
+    Math.max(topLeft.y, bottomRight.y),  // Top in Three.js
+    Math.max(topLeft.z, bottomRight.z)
+  )
+
+  // Center remains in Figma space - needed for mesh positioning via figmaToThreeJSCoordinates
+  const center = figmaCenter
+
   const diagonal = Math.sqrt(
-    Math.pow(maxX - minX, 2) + 
-    Math.pow(maxY - minY, 2) + 
-    Math.pow(maxZ - minZ, 2)
+    Math.pow(max.x - min.x, 2) + 
+    Math.pow(max.y - min.y, 2) + 
+    Math.pow(max.z - min.z, 2)
   )
 
   return { min, max, center, diagonal }
@@ -70,7 +91,7 @@ export function calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots(
  * Converts Figma coordinates (top-left origin, +Y pointing down) 
  * to Three.js coordinates (center origin, +Y pointing up)
  */
-export function convertFigmaCanvasCoordinatesToThreeJSSpace(
+export function figmaToThreeJSCoordinates(
   figmaX: number,
   figmaY: number,
   figmaZ: number,
@@ -84,26 +105,22 @@ export function convertFigmaCanvasCoordinatesToThreeJSSpace(
 }
 
 /**
- * Gets Three.js mesh center position from Figma node bounds
+ * Gets Three.js mesh center position from Figma layer bounds
  */
-export function getFigmaCanvasLayerSnapshotMeshCenter(
-  figmaCanvasLayerSnapshot: FigmaCanvasLayerSnapshot
+export function getLayerMeshCenter(
+  layer: FigmaLayer
 ): { x: number; y: number; z: number } {
   return {
-    x:
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.x +
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.width / 2,
-    y:
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.y +
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.height / 2,
-    z: figmaCanvasLayerSnapshot.computedPluginSceneDepthIn3DUnits,
+    x: layer.bounds.x + layer.bounds.width / 2,
+    y: layer.bounds.y + layer.bounds.height / 2,
+    z: layer.depth,
   }
 }
 
 /**
- * Calculates optimal Three.js camera distance to fit entire scene in view
+ * Calculates optimal camera distance to fit entire scene in view
  */
-export function calculateThreeJSCameraDistance(
+export function calculateCameraDistance(
   sceneDiagonal: number,
   fov: number,
   distanceMultiplier: number = 1.5
@@ -114,10 +131,10 @@ export function calculateThreeJSCameraDistance(
 }
 
 /**
- * Positions Three.js camera at default angle (45 degrees) viewing scene center
+ * Positions camera at default angle (45 degrees) viewing scene center
  * Note: Meshes are already centered at origin (0,0,0) so camera positions relative to origin
  */
-export function positionThreeJSCameraAtDefaultAngle(
+export function positionCameraAtDefaultAngle(
   camera: { position: Vector3 },
   distance: number,
   _sceneCenter: Vector3

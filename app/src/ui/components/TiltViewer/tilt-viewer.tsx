@@ -13,16 +13,18 @@ import {
   Vector2,
   Vector3,
   Fog,
+  PCFSoftShadowMap,
+  SRGBColorSpace,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { TiltViewerProps } from "./tilt-viewer.types"
-import type { FigmaCanvasLayerSnapshot } from "../../../shared/types/figma-canvas-layer-snapshot"
+import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import {
-  calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots,
-  convertFigmaCanvasCoordinatesToThreeJSSpace,
-  getFigmaCanvasLayerSnapshotMeshCenter,
-  calculateThreeJSCameraDistance,
-  positionThreeJSCameraAtDefaultAngle,
+  calculateSceneBounds,
+  figmaToThreeJSCoordinates,
+  getLayerMeshCenter,
+  calculateCameraDistance,
+  positionCameraAtDefaultAngle,
 } from "../../utils/figma-to-3d-coordinates"
 import {
   defaultSettings,
@@ -32,51 +34,52 @@ import {
 import { createDevGUI } from "../../utils/3d-visualization-styling-gui"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
-import { useHelperManager } from "./use-helper-manager"
+import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
 
 export function TiltViewer({
-  figmaCanvasLayerSnapshots,
-  selectedRootFigmaCanvasNodeIds,
-  onFocusedFigmaCanvasLayerChange,
+  layers,
+  selectedRootIds,
+  onFocusedLayerChange,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const rendererRef = useRef<WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
-  const figmaCanvasLayerIdToMeshMapRef = useRef<Map<string, Mesh>>(new Map())
+  const layerIdToMeshMap = useRef<Map<string, Mesh>>(new Map())
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const animationFrameRef = useRef<number>(0)
   const guiRef = useRef<ReturnType<typeof createDevGUI>>(null)
 
-  const [focusedFigmaCanvasLayerId, setFocusedFigmaCanvasLayerId] = useState<string | null>(null)
+  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
+  const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
   const lightsRef = useRef({
     ambient: null as AmbientLight | null,
     directional: null as DirectionalLight | null,
   })
 
-  const { updateHelpers, clearHelpers } = useHelperManager(
+  const { updateSpatialReference, clearSpatialReference } = useSpatialReferenceGrid(
     sceneRef,
-    figmaCanvasLayerIdToMeshMapRef
+    layerIdToMeshMap
   )
 
   const getRootSummary = () => {
-    const count = selectedRootFigmaCanvasNodeIds.length
-    if (count === 0) return "Awaiting Figma canvas selection"
-    if (count === 1) return "1 Figma canvas root selected"
-    return `${count} Figma canvas roots selected`
+    const count = selectedRootIds.length
+    if (count === 0) return "Awaiting selection"
+    if (count === 1) return "1 root layer selected"
+    return `${count} root layers selected`
   }
 
-  // Helper function to create a Three.js mesh from a serialized Figma canvas layer snapshot
-  const createThreeJSMeshFromFigmaCanvasLayerSnapshot = useCallback((
-    figmaCanvasLayerSnapshot: FigmaCanvasLayerSnapshot,
+  // Create Three.js mesh from Figma layer data
+  const createMeshFromLayer = useCallback((
+    layer: FigmaLayer,
     sceneCenter: Vector3
   ): Mesh => {
     const geometry = new BoxGeometry(
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.width,
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.height,
+      layer.bounds.width,
+      layer.bounds.height,
       settings.surfaceThickness
     )
     const material = new MeshStandardMaterial({
@@ -88,15 +91,18 @@ export function TiltViewer({
     })
 
     const mesh = new Mesh(geometry, material)
-    const center = getFigmaCanvasLayerSnapshotMeshCenter(figmaCanvasLayerSnapshot)
-    const position = convertFigmaCanvasCoordinatesToThreeJSSpace(
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    
+    const center = getLayerMeshCenter(layer)
+    const position = figmaToThreeJSCoordinates(
       center.x,
       center.y,
       center.z,
       sceneCenter
     )
     mesh.position.copy(position)
-    mesh.userData.figmaCanvasLayerId = figmaCanvasLayerSnapshot.figmaCanvasNodeId
+    mesh.userData.layerId = layer.id
 
     return mesh
   }, [settings.surfaceColor, settings.surfaceOpacity, settings.surfaceMetalness, settings.surfaceRoughness, settings.surfaceThickness])
@@ -120,7 +126,10 @@ export function TiltViewer({
     })
 
     renderer.setSize(canvas.clientWidth, canvas.clientHeight)
-    renderer.setPixelRatio(window.devicePixelRatio)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)) // Cap at 2 for performance
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = PCFSoftShadowMap
+    renderer.outputColorSpace = SRGBColorSpace
     scene.background = new Color(defaultSettings.backgroundColor)
 
     // Add lights
@@ -137,6 +146,19 @@ export function TiltViewer({
       defaultSettings.directionalLightPosition.y,
       defaultSettings.directionalLightPosition.z
     )
+    
+    // Configure directional light to cast shadows
+    directionalLight.castShadow = true
+    directionalLight.shadow.mapSize.width = 2048
+    directionalLight.shadow.mapSize.height = 2048
+    directionalLight.shadow.camera.near = 0.5
+    directionalLight.shadow.camera.far = 1000
+    directionalLight.shadow.camera.left = -500
+    directionalLight.shadow.camera.right = 500
+    directionalLight.shadow.camera.top = 500
+    directionalLight.shadow.camera.bottom = -500
+    directionalLight.shadow.bias = -0.0001 // Reduce shadow acne
+    directionalLight.shadow.normalBias = 0.02 // Improve shadow quality
 
     scene.add(ambientLight)
     scene.add(directionalLight)
@@ -174,20 +196,38 @@ export function TiltViewer({
     }
     animate()
 
-    // Handle window resize
-    const handleResize = () => {
-      if (!canvas || !camera || !renderer) return
-      const width = canvas.clientWidth
-      const height = canvas.clientHeight
-      camera.aspect = width / height
-      camera.updateProjectionMatrix()
-      renderer.setSize(width, height)
+    // Handle canvas resize with ResizeObserver (more accurate than window resize)
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === canvas) {
+          const width = entry.contentRect.width
+          const height = entry.contentRect.height
+          camera.aspect = width / height
+          camera.updateProjectionMatrix()
+          renderer.setSize(width, height, false)
+        }
+      }
+    })
+    resizeObserver.observe(canvas)
+
+    // Handle WebGL context loss/restore for robustness
+    const handleContextLost = (event: Event) => {
+      event.preventDefault()
+      cancelAnimationFrame(animationFrameRef.current)
     }
 
-    window.addEventListener("resize", handleResize)
+    const handleContextRestored = () => {
+      // Restart animation loop after context restore
+      animate()
+    }
+
+    canvas.addEventListener('webglcontextlost', handleContextLost)
+    canvas.addEventListener('webglcontextrestored', handleContextRestored)
 
     return () => {
-      window.removeEventListener("resize", handleResize)
+      canvas.removeEventListener('webglcontextlost', handleContextLost)
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored)
+      resizeObserver.disconnect()
       cancelAnimationFrame(animationFrameRef.current)
       controls.dispose()
       renderer.dispose()
@@ -206,26 +246,36 @@ export function TiltViewer({
     if (!scene || !camera || !controls) return
 
     // Update background
-    scene.background = new Color(settings.backgroundColor)
+    if (scene.background instanceof Color) {
+      scene.background.set(settings.backgroundColor)
+    } else {
+      scene.background = new Color(settings.backgroundColor)
+    }
 
     // Update fog
     if (settings.fogEnabled) {
-      scene.fog = new Fog(
-        settings.fogColor,
-        settings.fogNear,
-        settings.fogFar
-      )
+      if (scene.fog instanceof Fog) {
+        scene.fog.color.set(settings.fogColor)
+        scene.fog.near = settings.fogNear
+        scene.fog.far = settings.fogFar
+      } else {
+        scene.fog = new Fog(
+          settings.fogColor,
+          settings.fogNear,
+          settings.fogFar
+        )
+      }
     } else {
       scene.fog = null
     }
 
     // Update lights
     if (lightsRef.current.ambient) {
-      lightsRef.current.ambient.color = new Color(settings.ambientLightColor)
+      lightsRef.current.ambient.color.set(settings.ambientLightColor)
       lightsRef.current.ambient.intensity = settings.ambientLightIntensity
     }
     if (lightsRef.current.directional) {
-      lightsRef.current.directional.color = new Color(settings.directionalLightColor)
+      lightsRef.current.directional.color.set(settings.directionalLightColor)
       lightsRef.current.directional.intensity = settings.directionalLightIntensity
       lightsRef.current.directional.position.set(
         settings.directionalLightPosition.x,
@@ -247,11 +297,11 @@ export function TiltViewer({
     controls.zoomSpeed = settings.zoomSpeed
 
     // Update materials
-    figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh, figmaCanvasLayerId) => {
+    layerIdToMeshMap.current.forEach((mesh, layerId) => {
       const material = mesh.material as MeshStandardMaterial
-      const isFocused = figmaCanvasLayerId === focusedFigmaCanvasLayerId
+      const isFocused = layerId === focusedLayerId
 
-      material.color = new Color(
+      material.color.set(
         isFocused ? settings.focusedFigmaCanvasLayerColor : settings.surfaceColor
       )
       material.opacity = settings.surfaceOpacity
@@ -260,69 +310,85 @@ export function TiltViewer({
       material.roughness = settings.surfaceRoughness
     })
 
-    // Update helpers
-    updateHelpers({
+    // Update spatial reference (grid, axes, bounding boxes)
+    updateSpatialReference({
       showGrid: settings.showGrid,
       gridSize: settings.gridSize,
       showAxes: settings.showAxes,
       showBoundingBoxes: settings.showBoundingBoxes,
+      gridBottomYPosition,
     })
-  }, [settings, focusedFigmaCanvasLayerId, updateHelpers])
+  }, [settings, focusedLayerId, updateSpatialReference, gridBottomYPosition])
 
-  // Create/update Three.js meshes when serialized Figma canvas layers change
+  // Create/update Three.js meshes when layers change
   useEffect(() => {
     const scene = sceneRef.current
     const camera = cameraRef.current
     const controls = controlsRef.current
 
     if (!scene || !camera || !controls) return
-    if (figmaCanvasLayerSnapshots.length === 0) {
-      figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh) => {
+    if (layers.length === 0) {
+      layerIdToMeshMap.current.forEach((mesh) => {
         scene.remove(mesh)
         mesh.geometry.dispose()
         ;(mesh.material as MeshStandardMaterial).dispose()
       })
-      figmaCanvasLayerIdToMeshMapRef.current.clear()
-      clearHelpers()
+      layerIdToMeshMap.current.clear()
+      clearSpatialReference()
       return
     }
 
     // Clear existing meshes
-    figmaCanvasLayerIdToMeshMapRef.current.forEach((mesh) => {
+    layerIdToMeshMap.current.forEach((mesh) => {
       scene.remove(mesh)
       mesh.geometry.dispose()
       ;(mesh.material as MeshStandardMaterial).dispose()
     })
-    figmaCanvasLayerIdToMeshMapRef.current.clear()
+    layerIdToMeshMap.current.clear()
 
-    // Clear helpers
-    clearHelpers()
+    // Clear spatial reference
+    clearSpatialReference()
 
-    // Calculate Three.js scene bounds from serialized Figma canvas layers
-    const bounds = calculateThreeJSSceneBoundsFromFigmaCanvasLayerSnapshots(
-      figmaCanvasLayerSnapshots
-    )
+    // Calculate scene bounds from layers
+    const bounds = calculateSceneBounds(layers)
 
-    // Create Three.js meshes for all serialized Figma canvas layers
-    for (const figmaCanvasLayerSnapshot of figmaCanvasLayerSnapshots) {
-      const mesh = createThreeJSMeshFromFigmaCanvasLayerSnapshot(
-        figmaCanvasLayerSnapshot,
+    // Create meshes for all layers
+    for (const layer of layers) {
+      const mesh = createMeshFromLayer(
+        layer,
         bounds.center
       )
       scene.add(mesh)
-      figmaCanvasLayerIdToMeshMapRef.current.set(
-        figmaCanvasLayerSnapshot.figmaCanvasNodeId,
+      layerIdToMeshMap.current.set(
+        layer.id,
         mesh
       )
     }
 
     // Position camera to view entire scene
-    const distance = calculateThreeJSCameraDistance(
+    const distance = calculateCameraDistance(
       bounds.diagonal,
       settings.cameraFOV,
       settings.cameraInitialDistance
     )
-    positionThreeJSCameraAtDefaultAngle(camera, distance, bounds.center)
+    positionCameraAtDefaultAngle(camera, distance, bounds.center)
+    
+    // Update camera near/far planes based on scene size (prevents z-fighting)
+    camera.near = bounds.diagonal * 0.01 // 1% of scene size
+    camera.far = bounds.diagonal * 10 // 10x scene size
+    camera.updateProjectionMatrix()
+    
+    // Update directional light shadow camera frustum based on scene size
+    if (lightsRef.current.directional) {
+      const shadowSize = bounds.diagonal * 0.75
+      lightsRef.current.directional.shadow.camera.left = -shadowSize
+      lightsRef.current.directional.shadow.camera.right = shadowSize
+      lightsRef.current.directional.shadow.camera.top = shadowSize
+      lightsRef.current.directional.shadow.camera.bottom = -shadowSize
+      lightsRef.current.directional.shadow.camera.near = 0.5
+      lightsRef.current.directional.shadow.camera.far = bounds.diagonal * 3
+      lightsRef.current.directional.shadow.camera.updateProjectionMatrix()
+    }
     
     // Set controls target to origin where meshes are centered
     controls.target.set(0, 0, 0)
@@ -333,18 +399,23 @@ export function TiltViewer({
 
     controls.update()
 
-    // Update helpers
-    updateHelpers({
+    // Position grid flush with bottom of Figma layer structure
+    const newGridBottomYPosition = bounds.min.y
+    setGridBottomYPosition(newGridBottomYPosition)
+    
+    // Update spatial reference with new grid position
+    updateSpatialReference({
       showGrid: settings.showGrid,
       gridSize: settings.gridSize,
       showAxes: settings.showAxes,
       showBoundingBoxes: settings.showBoundingBoxes,
+      gridBottomYPosition: newGridBottomYPosition,
     })
   }, [
-    figmaCanvasLayerSnapshots,
-    clearHelpers,
-    createThreeJSMeshFromFigmaCanvasLayerSnapshot,
-    updateHelpers,
+    layers,
+    clearSpatialReference,
+    createMeshFromLayer,
+    updateSpatialReference,
     settings.cameraFOV,
     settings.cameraInitialDistance,
     settings.minZoomDistance,
@@ -356,7 +427,7 @@ export function TiltViewer({
     settings.showBoundingBoxes,
   ])
 
-  // Handle click to focus a specific Figma canvas layer inside the plugin viewer
+  // Handle click to focus a layer
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -368,7 +439,7 @@ export function TiltViewer({
 
       const camera = cameraRef.current
       const raycaster = raycasterRef.current
-      const meshes = Array.from(figmaCanvasLayerIdToMeshMapRef.current.values())
+      const meshes = Array.from(layerIdToMeshMap.current.values())
 
       if (!camera) return
 
@@ -377,25 +448,24 @@ export function TiltViewer({
 
       if (intersects.length > 0) {
         const intersectedMesh = intersects[0].object as Mesh
-        const figmaCanvasLayerId = intersectedMesh.userData
-          .figmaCanvasLayerId as string
-        setFocusedFigmaCanvasLayerId(figmaCanvasLayerId)
-        onFocusedFigmaCanvasLayerChange?.(figmaCanvasLayerId)
+        const layerId = intersectedMesh.userData.layerId as string
+        setFocusedLayerId(layerId)
+        onFocusedLayerChange?.(layerId)
       } else {
-        setFocusedFigmaCanvasLayerId(null)
-        onFocusedFigmaCanvasLayerChange?.(null)
+        setFocusedLayerId(null)
+        onFocusedLayerChange?.(null)
       }
     }
 
     canvas.addEventListener("click", handleClick)
     return () => canvas.removeEventListener("click", handleClick)
-  }, [onFocusedFigmaCanvasLayerChange])
+  }, [onFocusedLayerChange])
 
   return (
     <div className={compKey}>
       <canvas className={`${compKey}-3d-viewport`} ref={canvasRef} />
       <div className={
-        selectedRootFigmaCanvasNodeIds.length > 1
+        selectedRootIds.length > 1
           ? `${compKey}-selection-info ${compKey}-selection-info-multiple`
           : `${compKey}-selection-info`
       }>
