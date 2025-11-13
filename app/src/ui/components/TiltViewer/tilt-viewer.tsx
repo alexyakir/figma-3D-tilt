@@ -5,7 +5,7 @@ import {
   WebGLRenderer,
   AmbientLight,
   DirectionalLight,
-  PlaneGeometry,
+  BoxGeometry,
   MeshStandardMaterial,
   Mesh,
   Color,
@@ -23,13 +23,13 @@ import {
   getFigmaCanvasLayerSnapshotMeshCenter,
   calculateThreeJSCameraDistance,
   positionThreeJSCameraAtDefaultAngle,
-} from "../../utils/scene-utils"
+} from "../../utils/figma-to-3d-coordinates"
 import {
   defaultSettings,
-  createDevGUI,
   type SceneSettings,
   cloneSceneSettings,
-} from "../../utils/dev-settings"
+} from "../../utils/3d-visualization-styling"
+import { createDevGUI } from "../../utils/3d-visualization-styling-gui"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
 import { useHelperManager } from "./use-helper-manager"
@@ -74,9 +74,10 @@ export function TiltViewer({
     figmaCanvasLayerSnapshot: FigmaCanvasLayerSnapshot,
     sceneCenter: Vector3
   ): Mesh => {
-    const geometry = new PlaneGeometry(
+    const geometry = new BoxGeometry(
       figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.width,
-      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.height
+      figmaCanvasLayerSnapshot.absoluteFigmaCanvasBounds.height,
+      settings.surfaceThickness
     )
     const material = new MeshStandardMaterial({
       color: settings.surfaceColor,
@@ -98,7 +99,7 @@ export function TiltViewer({
     mesh.userData.figmaCanvasLayerId = figmaCanvasLayerSnapshot.figmaCanvasNodeId
 
     return mesh
-  }, [settings.surfaceColor, settings.surfaceOpacity, settings.surfaceMetalness, settings.surfaceRoughness])
+  }, [settings.surfaceColor, settings.surfaceOpacity, settings.surfaceMetalness, settings.surfaceRoughness, settings.surfaceThickness])
 
   // Initialize Three.js scene
   useEffect(() => {
@@ -348,6 +349,7 @@ export function TiltViewer({
     settings.cameraInitialDistance,
     settings.minZoomDistance,
     settings.maxZoomDistance,
+    settings.surfaceThickness,
     settings.showGrid,
     settings.gridSize,
     settings.showAxes,

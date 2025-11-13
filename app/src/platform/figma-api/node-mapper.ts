@@ -2,7 +2,7 @@ import type { FigmaCanvasLayerSnapshot } from "../../shared/types/figma-canvas-l
 import {
   HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
   PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS,
-} from "../../shared/types/figma-canvas-layer-snapshot"
+} from "../../shared/constants"
 
 /**
  * Maximum tree depth to prevent performance issues with deeply nested structures.

@@ -7,6 +7,7 @@ import {
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from "./components/shadcn/empty"
 import { Box } from "lucide-react"
@@ -77,58 +78,63 @@ function App({ className }: { className?: string }) {
     setShouldRender3D(true)
   }
 
-  // Loading state
-  if (loading) {
-    return (
-      <div className={`figma-3d-tilt-loading ${className || ''}`}>
-        <Spinner />
-        <p className="figma-3d-tilt-loading-text">Loading plugin...</p>
-      </div>
-    )
-  }
+  // Evaluate application state with descriptive variables
+  const isInitializing = loading
+  const hasNoFigmaSelection = figmaCanvasLayerSnapshots.length === 0
+  const isReadyToVisualize = !hasNoFigmaSelection && !shouldRender3D
+  const isRendering3D = !hasNoFigmaSelection && shouldRender3D
 
-  // No selection state
-  if (figmaCanvasLayerSnapshots.length === 0) {
-    return (
-      <Empty className={className}>
-        <EmptyHeader>
-          <EmptyTitle>No Selection</EmptyTitle>
-          <EmptyDescription>
-            Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-
-  // Ready to visualize state (has data but user hasn't clicked "View in 3D" yet)
-  if (!shouldRender3D) {
-    return (
-      <Empty className={className}>
-        <EmptyHeader>
-          <EmptyTitle>Ready to Visualize</EmptyTitle>
-          <EmptyDescription>
-            {figmaCanvasLayerSnapshots.length} layers detected in selected frame
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button onClick={handleRequestRender3D} size="lg">
-            <Box />
-            View in 3D
-          </Button>
-        </EmptyContent>
-      </Empty>
-    )
-  }
-
-  // Rendering state - show the 3D viewer
   return (
     <div className={className}>
-      <TiltViewer
-        figmaCanvasLayerSnapshots={figmaCanvasLayerSnapshots}
-        selectedRootFigmaCanvasNodeIds={selectedRootFigmaCanvasNodeIds}
-        onFocusedFigmaCanvasLayerChange={handleFocusedFigmaCanvasLayerChange}
-      />
+      {(isInitializing || hasNoFigmaSelection || isReadyToVisualize) && (() => {
+        // Determine content for the empty state
+        let headerMedia = null
+        let headerTitle = ""
+        let headerDescription = ""
+        let content = null
+
+        if (isInitializing) {
+          headerMedia = (
+            <EmptyMedia variant="icon">
+              <Spinner />
+            </EmptyMedia>
+          )
+          headerTitle = "Loading plugin..."
+        } else if (hasNoFigmaSelection) {
+          headerTitle = "No Selection"
+          headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
+        } else if (isReadyToVisualize) {
+          headerTitle = "Ready to Visualize"
+          headerDescription = `${figmaCanvasLayerSnapshots.length} layers detected in selected frame`
+          content = (
+            <EmptyContent>
+              <Button onClick={handleRequestRender3D} size="lg">
+                <Box />
+                View in 3D
+              </Button>
+            </EmptyContent>
+          )
+        }
+
+        return (
+          <Empty>
+            <EmptyHeader>
+              {headerMedia}
+              <EmptyTitle>{headerTitle}</EmptyTitle>
+              {headerDescription && <EmptyDescription>{headerDescription}</EmptyDescription>}
+            </EmptyHeader>
+            {content}
+          </Empty>
+        )
+      })()}
+
+      {isRendering3D && (
+        <TiltViewer
+          figmaCanvasLayerSnapshots={figmaCanvasLayerSnapshots}
+          selectedRootFigmaCanvasNodeIds={selectedRootFigmaCanvasNodeIds}
+          onFocusedFigmaCanvasLayerChange={handleFocusedFigmaCanvasLayerChange}
+        />
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react"
 import type { MutableRefObject } from "react"
 import { AxesHelper, BoxHelper, GridHelper, Mesh, Scene } from "three"
-import type { SceneSettings } from "../../utils/dev-settings"
+import type { SceneSettings } from "../../utils/3d-visualization-styling"
 
 /**
  * "Helpers" are Three.js visual debugging tools (dev only):
