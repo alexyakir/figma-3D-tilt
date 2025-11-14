@@ -76,5 +76,5 @@ export interface FigmaLayer {
 
   /** Computed Z-depth in 3D space (in Three.js units) */
   depth: number
-}
 
+}

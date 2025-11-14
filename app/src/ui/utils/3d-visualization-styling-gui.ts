@@ -27,14 +27,6 @@ export function createDevGUI(
   materials.add(settings, "surfaceRoughness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceThickness", 0, 10, 0.1).onChange(() => onChange(settings))
   materials.addColor(settings, "focusedFigmaCanvasLayerColor").name("Focused Layer Color").onChange(() => onChange(settings))
-  
-  // Depth Colors folder
-  const depthColors = gui.addFolder("Depth Gradient")
-  depthColors.add(settings, "useDepthGradient").name("Enable Gradient").onChange(() => onChange(settings))
-  depthColors.addColor(settings, "depthGradientShallowColor").name("Shallow Color (front)").onChange(() => onChange(settings))
-  depthColors.addColor(settings, "depthGradientDeepColor").name("Deep Color (back)").onChange(() => onChange(settings))
-  depthColors.add(settings, "depthGradientSaturation", 0, 1, 0.01).name("Saturation").onChange(() => onChange(settings))
-  depthColors.add(settings, "depthGradientLightness", 0, 1, 0.01).name("Lightness").onChange(() => onChange(settings))
 
   // Lighting folder
   const lighting = gui.addFolder("Lighting & Shadows")
@@ -80,9 +72,8 @@ export function createDevGUI(
   helpers.add(settings, "showAxes").onChange(() => onChange(settings))
   helpers.add(settings, "showBoundingBoxes").onChange(() => onChange(settings))
 
-  // Keep depth colors and lighting open for easy access, collapse others
-  materials.close()
-  depthColors.open()
+  // Keep lighting open for immediate tweaking; collapse others by default
+  materials.open()
   lighting.open()
   camera.close()
   controls.close()
@@ -91,4 +82,3 @@ export function createDevGUI(
 
   return gui
 }
-

@@ -31,7 +31,6 @@ import {
   defaultSettings,
   type SceneSettings,
   cloneSceneSettings,
-  calculateLayerColorFromDepth,
 } from "../../utils/3d-visualization-styling"
 import { createDevGUI } from "../../utils/3d-visualization-styling-gui"
 import { compKey } from "./comp-key"
@@ -50,10 +49,6 @@ export function TiltViewer({
   const controlsRef = useRef<OrbitControls | null>(null)
   const layerIdToMeshMap = useRef<Map<string, Mesh>>(new Map())
   const layerIdToLayerDataMap = useRef<Map<string, FigmaLayer>>(new Map())
-  const sceneBoundsRef = useRef<{ sceneMinLayerDepth: number; sceneMaxLayerDepth: number }>({ 
-    sceneMinLayerDepth: 0, 
-    sceneMaxLayerDepth: 0 
-  })
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const animationFrameRef = useRef<number>(0)
@@ -82,9 +77,7 @@ export function TiltViewer({
   // Create Three.js mesh from Figma layer data
   const createMeshFromLayer = useCallback((
     layer: FigmaLayer,
-    sceneCenter: Vector3,
-    sceneMinLayerDepth: number,
-    sceneMaxLayerDepth: number
+    sceneCenter: Vector3
   ): Mesh => {
     const geometry = new BoxGeometry(
       layer.bounds.width,
@@ -92,15 +85,8 @@ export function TiltViewer({
       settings.surfaceThickness
     )
     
-    const layerColor = calculateLayerColorFromDepth(
-      layer.depth,
-      sceneMinLayerDepth,
-      sceneMaxLayerDepth,
-      settings
-    )
-    
     const material = new MeshStandardMaterial({
-      color: layerColor,
+      color: settings.surfaceColor,
       opacity: settings.surfaceOpacity,
       transparent: settings.surfaceOpacity < 1,
       metalness: settings.surfaceMetalness,
@@ -336,14 +322,6 @@ export function TiltViewer({
 
       if (isFocused) {
         material.color.set(settings.focusedFigmaCanvasLayerColor)
-      } else if (layer) {
-        const layerColor = calculateLayerColorFromDepth(
-          layer.depth,
-          sceneBoundsRef.current.sceneMinLayerDepth,
-          sceneBoundsRef.current.sceneMaxLayerDepth,
-          settings
-        )
-        material.color.set(layerColor)
       } else {
         material.color.set(settings.surfaceColor)
       }
@@ -379,7 +357,6 @@ export function TiltViewer({
       })
       layerIdToMeshMap.current.clear()
       layerIdToLayerDataMap.current.clear()
-      sceneBoundsRef.current = { sceneMinLayerDepth: 0, sceneMaxLayerDepth: 0 }
       clearSpatialReference()
       return
     }
@@ -399,19 +376,11 @@ export function TiltViewer({
     // Calculate scene bounds from layers
     const bounds = calculateSceneBounds(layers)
     
-    // Store bounds for material updates
-    sceneBoundsRef.current = {
-      sceneMinLayerDepth: bounds.sceneMinLayerDepth,
-      sceneMaxLayerDepth: bounds.sceneMaxLayerDepth,
-    }
-
     // Create meshes for all layers
     for (const layer of layers) {
       const mesh = createMeshFromLayer(
         layer,
-        bounds.center,
-        bounds.sceneMinLayerDepth,
-        bounds.sceneMaxLayerDepth
+        bounds.center
       )
       scene.add(mesh)
       layerIdToMeshMap.current.set(layer.id, mesh)
@@ -527,4 +496,3 @@ export function TiltViewer({
     </div>
   )
 }
-
