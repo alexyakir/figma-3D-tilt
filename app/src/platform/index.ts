@@ -5,7 +5,7 @@ import {
 } from "./figma-api/selection-manager"
 
 // Initialize plugin UI
-figma.showUI(ui, { width: 800, height: 800 })
+figma.showUI(ui, { width: 1200, height: 800 })
 
 // Initialize Figma selection listener
 initializeSelectionListener()

@@ -33,6 +33,7 @@ export interface FigmaLayer {
 
   /** 
    * Absolute position and dimensions in Figma's coordinate space
+   * Uses absoluteBoundingBox (includes strokes/effects) for positioning.
    * 
    * NOTE: We define our own bounds structure instead of using Figma's Rect type because:
    * - Rect is only available in platform context (@figma/plugin-typings)
@@ -40,6 +41,18 @@ export interface FigmaLayer {
    * - The structure matches Figma's Rect but is context-agnostic
    */
   bounds: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+
+  /**
+   * Visual render bounds for accurate overlap detection.
+   * Uses absoluteRenderBounds if available (actual visual bounds, excludes strokes/effects),
+   * falls back to bounds (absoluteBoundingBox).
+   */
+  renderBounds: {
     x: number
     y: number
     width: number
@@ -57,6 +70,9 @@ export interface FigmaLayer {
 
   /** Stacking order within the parent (0 = back, higher = front) */
   paintOrder: number
+
+  /** Whether the parent container uses auto-layout (affects paint order elevation) */
+  parentIsAutoLayout: boolean
 
   /** Computed Z-depth in 3D space (in Three.js units) */
   depth: number

@@ -17,8 +17,10 @@ export const HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS = 10
 /**
  * Additional spacing that separates siblings sharing the same hierarchy level.
  * This creates slight Z-offset between layers at the same nesting depth.
+ * Only applied when siblings overlap and parent is not auto-layout.
  * 
- * Current: 2 units per sibling
+ * We align the paint-order slots to the same spacing as hierarchy levels so that
+ * each slot represents a discrete slab in the single elevation grid.
  */
-export const PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS = 0
-
+export const PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS =
+  HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS

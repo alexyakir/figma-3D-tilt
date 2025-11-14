@@ -54,6 +54,58 @@ function hasChildren(figmaNode: SceneNode): figmaNode is SceneNode & ChildrenMix
 }
 
 /**
+ * Checks if a Figma node is a Frame or Group with auto-layout enabled.
+ * Note: Only FrameNode has layoutMode; GroupNode never has auto-layout.
+ */
+function isAutoLayoutContainer(figmaNode: SceneNode): boolean {
+  // Only FrameNode can have auto-layout
+  if (figmaNode.type !== "FRAME") {
+    return false
+  }
+  
+  // Check if FrameNode has layoutMode property
+  if ("layoutMode" in figmaNode) {
+    const layoutMode = (figmaNode as FrameNode).layoutMode
+    return layoutMode !== "NONE"
+  }
+  
+  return false
+}
+
+/**
+ * Extracts render bounds from a Figma node for accurate visual overlap detection.
+ * Uses absoluteRenderBounds if available (actual visual bounds), falls back to absoluteBoundingBox.
+ */
+function extractRenderBounds(figmaNode: SceneNode): Rect | null {
+  // Prefer absoluteRenderBounds for visual overlap detection (excludes strokes/effects)
+  if ("absoluteRenderBounds" in figmaNode && figmaNode.absoluteRenderBounds) {
+    return figmaNode.absoluteRenderBounds
+  }
+  
+  // Fallback to absoluteBoundingBox
+  if (figmaNode.absoluteBoundingBox) {
+    return figmaNode.absoluteBoundingBox
+  }
+  
+  return null
+}
+
+/**
+ * Checks if two rectangular bounds overlap.
+ */
+function boundsOverlap(
+  bounds1: { x: number; y: number; width: number; height: number },
+  bounds2: { x: number; y: number; width: number; height: number }
+): boolean {
+  return (
+    bounds1.x < bounds2.x + bounds2.width &&
+    bounds1.x + bounds1.width > bounds2.x &&
+    bounds1.y < bounds2.y + bounds2.height &&
+    bounds1.y + bounds1.height > bounds2.y
+  )
+}
+
+/**
  * Converts a Figma SceneNode to serializable FigmaLayer data.
  * 
  * INPUT: figmaNode (SceneNode) - Figma's native object with methods
@@ -66,19 +118,23 @@ function serializeLayer(
   parentId: string | null,
   rootId: string,
   paintOrder: number,
-  depth: number
+  depth: number,
+  parentIsAutoLayout: boolean
 ): FigmaLayer | null {
   // Skip invisible layers
   if (!figmaNode.visible) {
     return null
   }
 
-  // Extract bounds
+  // Extract bounds for positioning
   const bounds = extractBounds(figmaNode)
   if (!bounds) {
     console.warn(`Layer ${figmaNode.name} (${figmaNode.id}) has no bounds, skipping`)
     return null
   }
+
+  // Extract render bounds for accurate visual overlap detection
+  const renderBounds = extractRenderBounds(figmaNode) || bounds
 
   // Collect child IDs if node has children
   const childIds = hasChildren(figmaNode)
@@ -91,10 +147,12 @@ function serializeLayer(
     rootId: rootId,
     type: figmaNode.type,
     bounds: bounds,
+    renderBounds: renderBounds,
     isVisible: figmaNode.visible,
     parentId: parentId,
     childIds,
     paintOrder: paintOrder,
+    parentIsAutoLayout: parentIsAutoLayout,
     depth: depth,
   }
 }
@@ -119,7 +177,8 @@ export function buildLayerTree(
     parentId: string | null,
     rootId: string,
     paintOrder: number,
-    currentLevel: number
+    currentLevel: number,
+    parentIsAutoLayout: boolean
   ): void {
     // Check depth limit
     if (currentLevel > MAX_TREE_DEPTH) {
@@ -134,10 +193,9 @@ export function buildLayerTree(
       return
     }
 
-    // Calculate depth for this node based on hierarchy level
-    const depth =
-      currentLevel * HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS +
-      paintOrder * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
+    // Calculate base depth for this node based on hierarchy level
+    // Paint order elevation will be applied later if conditions are met
+    const baseDepth = currentLevel * HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS
 
     // Serialize the current Figma node to transferable layer data
     const layer = serializeLayer(
@@ -145,7 +203,8 @@ export function buildLayerTree(
       parentId,
       rootId,
       paintOrder,
-      depth
+      baseDepth,
+      parentIsAutoLayout
     )
     if (!layer) {
       return
@@ -154,18 +213,130 @@ export function buildLayerTree(
     // Add serialized layer to result
     result.push(layer)
 
+    // Check if this node is an auto-layout container for its children
+    const isAutoLayout = isAutoLayoutContainer(figmaNode)
+
     // Process children recursively
     if (hasChildren(figmaNode)) {
       figmaNode.children.forEach((child, index) => {
-        traverse(child, figmaNode.id, rootId, index, currentLevel + 1)
+        traverse(child, figmaNode.id, rootId, index, currentLevel + 1, isAutoLayout)
       })
     }
   }
 
-  // Start traversal from root with depth 0
-  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0)
+  // Start traversal from root with depth 0 (root has no parent, so parentIsAutoLayout is false)
+  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0, false)
+
+  // Second pass: Apply paint order elevation for overlapping siblings in non-auto-layout containers
+  applyPaintOrderElevation(result)
 
   return result
+}
+
+/**
+ * Applies paint order elevation to siblings that overlap.
+ * Only applies to children of non-auto-layout Frames or Groups.
+ * Siblings without overlap remain at the same elevation.
+ */
+function applyPaintOrderElevation(layers: FigmaLayer[]): void {
+  const originalDepths = new Map<string, number>()
+  for (const layer of layers) {
+    originalDepths.set(layer.id, layer.depth)
+  }
+
+  // Group layers by parent
+  const layersByParent = new Map<string | null, FigmaLayer[]>()
+  for (const layer of layers) {
+    const parentId = layer.parentId
+    if (!layersByParent.has(parentId)) {
+      layersByParent.set(parentId, [])
+    }
+    layersByParent.get(parentId)!.push(layer)
+  }
+
+  // Process each parent's children
+  for (const [parentId, siblings] of layersByParent) {
+    // Need at least 2 siblings to have overlap
+    if (siblings.length < 2) {
+      continue
+    }
+
+    // Skip if parent is auto-layout (paint order doesn't affect elevation)
+    if (siblings[0].parentIsAutoLayout) {
+      continue
+    }
+
+    // Find the parent layer to check if it's a Frame or Group
+    const parentLayer = parentId ? layers.find(l => l.id === parentId) : null
+    // If parent exists in layers, it must be a Frame or Group to apply elevation
+    // If parent doesn't exist (null parentId or not in selection), skip to be safe
+    if (parentId === null) {
+      continue
+    }
+    if (parentLayer && parentLayer.type !== "FRAME" && parentLayer.type !== "GROUP") {
+      continue
+    }
+    // If parentId exists but parentLayer is null, parent is outside selection - skip
+    if (parentId !== null && !parentLayer) {
+      continue
+    }
+
+    const siblingsSorted = [...siblings].sort((a, b) => a.paintOrder - b.paintOrder)
+    const slotAssignments = new Map<string, number>()
+    let hasOverlap = false
+    const overlappingPairs: Array<{ layer1: string; layer2: string }> = []
+
+    for (let i = 0; i < siblingsSorted.length; i++) {
+      const current = siblingsSorted[i]
+      const usedSlots = new Set<number>()
+
+      for (let j = 0; j < i; j++) {
+        const previous = siblingsSorted[j]
+        if (!slotAssignments.has(previous.id)) {
+          continue
+        }
+
+        if (boundsOverlap(current.renderBounds, previous.renderBounds)) {
+          hasOverlap = true
+          overlappingPairs.push({ layer1: previous.name, layer2: current.name })
+          usedSlots.add(slotAssignments.get(previous.id) ?? 0)
+        }
+      }
+
+      let slotIndex = 0
+      while (usedSlots.has(slotIndex)) {
+        slotIndex++
+      }
+      slotAssignments.set(current.id, slotIndex)
+    }
+
+    if (!hasOverlap) {
+      console.log(`Skipped elevation for ${siblings.length} siblings in parent ${parentId} (${parentLayer?.name ?? "unknown"}): no overlap`,
+        siblings.map(s => s.name)
+      )
+      continue
+    }
+
+    siblingsSorted.forEach((layer) => {
+      const slotIndex = slotAssignments.get(layer.id) ?? 0
+      const originDepth = originalDepths.get(layer.id) ?? layer.depth
+      const elevationOffset = slotIndex * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
+      layer.depth = originDepth + elevationOffset
+    })
+
+    console.log(
+      `Applied paint order elevation to ${siblings.length} siblings in parent ${parentId}:`,
+      siblingsSorted.map((layer) => ({
+        name: layer.name,
+        paintOrder: layer.paintOrder,
+        slotIndex: slotAssignments.get(layer.id) ?? 0,
+        depth: layer.depth,
+      })),
+      `Overlapping pairs: ${overlappingPairs
+        .map(p => `${p.layer1} <-> ${p.layer2}`)
+        .join(", ")}`
+    )
+  }
 }
 
 /**
@@ -195,4 +366,3 @@ export function serializeSelection(selection: readonly SceneNode[]): {
 
   return { layers: allLayers, selectedRootIds }
 }
-
