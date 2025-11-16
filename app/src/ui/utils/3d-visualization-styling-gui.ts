@@ -25,8 +25,15 @@ export function createDevGUI(
   materials.add(settings, "surfaceOpacity", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceMetalness", 0, 1, 0.01).onChange(() => onChange(settings))
   materials.add(settings, "surfaceRoughness", 0, 1, 0.01).onChange(() => onChange(settings))
-  materials.add(settings, "surfaceThickness", 0, 10, 0.1).onChange(() => onChange(settings))
+  materials.add(settings, "surfaceThickness", 0, 20, 0.5).onChange(() => onChange(settings))
   materials.addColor(settings, "focusedFigmaCanvasLayerColor").name("Focused Layer Color").onChange(() => onChange(settings))
+
+  const projection = gui.addFolder("Front Projection")
+  projection.add(settings, "projectorEnabled").name("Enabled").onChange(() => onChange(settings))
+  projection.add(settings, "projectorFlipY").name("Flip Y").onChange(() => onChange(settings))
+  projection.add(settings, "projectorIntensity", 0, 2, 0.05).name("Intensity").onChange(() => onChange(settings))
+  projection.add(settings, "projectorFacingMinDot", 0, 1, 0.01).name("Facing Threshold").onChange(() => onChange(settings))
+  projection.add(settings, "projectorFacingSmooth", 0.01, 0.5, 0.01).name("Facing Softness").onChange(() => onChange(settings))
 
   // Lighting folder
   const lighting = gui.addFolder("Lighting & Shadows")
@@ -74,6 +81,7 @@ export function createDevGUI(
 
   // Keep lighting open for immediate tweaking; collapse others by default
   materials.open()
+  projection.open()
   lighting.open()
   camera.close()
   controls.close()

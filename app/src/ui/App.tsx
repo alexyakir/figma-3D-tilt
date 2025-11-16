@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Spinner } from "./components/shadcn/spinner"
 import { TiltViewer } from "./components/TiltViewer"
 import { Button } from "./components/shadcn/button"
@@ -13,6 +13,7 @@ import {
 import { Box } from "lucide-react"
 import type {
   LayersNotification,
+  ProjectorImageNotification,
   SelectionChangedNotification,
 } from "../shared/messages"
 import type { FigmaLayer } from "../shared/types/figma-layer"
@@ -23,6 +24,8 @@ function App({ className }: { className?: string }) {
   const [layers, setLayers] = useState<FigmaLayer[]>([])
   const [selectedRootIds, setSelectedRootIds] = useState<string[]>([])
   const [shouldRender3D, setShouldRender3D] = useState(false)
+  const [projectorImageUrl, setProjectorImageUrl] = useState<string | null>(null)
+  const projectorImageObjectUrlRef = useRef<string | null>(null)
 
   // Stop loading after initial mount
   useEffect(() => {
@@ -35,6 +38,27 @@ function App({ className }: { className?: string }) {
       const msg = event.data.pluginMessage
 
       if (!msg) {
+        return
+      }
+
+      if (msg?.type === "projector-image") {
+        const notification = msg as ProjectorImageNotification
+        const payload = notification.payload ?? {}
+        if (projectorImageObjectUrlRef.current) {
+          URL.revokeObjectURL(projectorImageObjectUrlRef.current)
+          projectorImageObjectUrlRef.current = null
+        }
+
+        if (payload.bytes) {
+          const blob = new Blob([new Uint8Array(payload.bytes)], { type: "image/png" })
+          const objectUrl = URL.createObjectURL(blob)
+          projectorImageObjectUrlRef.current = objectUrl
+          setProjectorImageUrl(objectUrl)
+        } else if (payload.url) {
+          setProjectorImageUrl(payload.url)
+        } else {
+          setProjectorImageUrl(null)
+        }
         return
       }
 
@@ -62,6 +86,15 @@ function App({ className }: { className?: string }) {
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (projectorImageObjectUrlRef.current) {
+        URL.revokeObjectURL(projectorImageObjectUrlRef.current)
+        projectorImageObjectUrlRef.current = null
+      }
+    }
   }, [])
 
   const handleFocusedLayerChange = (_layerId: string | null) => {
@@ -127,6 +160,7 @@ function App({ className }: { className?: string }) {
         <TiltViewer
           layers={layers}
           selectedRootIds={selectedRootIds}
+          projectorImageUrl={projectorImageUrl}
           onFocusedLayerChange={handleFocusedLayerChange}
         />
       )}

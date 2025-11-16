@@ -1,5 +1,6 @@
 import type {
   LayersNotification,
+  ProjectorImageNotification,
   SelectionChangedNotification,
 } from "../../shared/messages"
 import { serializeSelection } from "./node-mapper"
@@ -28,6 +29,10 @@ export async function notifyUIOfSelectionChange() {
     } catch (error) {
       console.error("Failed to serialize selected layers:", error)
     }
+
+    await sendProjectorImage(selection[0])
+  } else {
+    await sendProjectorImage(undefined)
   }
 }
 
@@ -35,4 +40,33 @@ export function initializeSelectionListener() {
   figma.on("selectionchange", async () => {
     await notifyUIOfSelectionChange()
   })
+}
+
+async function sendProjectorImage(rootNode: SceneNode | undefined) {
+  if (!rootNode || !("exportAsync" in rootNode)) {
+    figma.ui.postMessage({
+      type: "projector-image",
+      payload: {},
+    } as ProjectorImageNotification)
+    return
+  }
+
+  try {
+    const bytes = await rootNode.exportAsync({
+      format: "PNG",
+      useAbsoluteBounds: true,
+      constraint: { type: "SCALE", value: 1 },
+    })
+
+    figma.ui.postMessage({
+      type: "projector-image",
+      payload: { bytes },
+    } as ProjectorImageNotification)
+  } catch (error) {
+    console.error("Failed to export projector image:", error)
+    figma.ui.postMessage({
+      type: "projector-image",
+      payload: {},
+    } as ProjectorImageNotification)
+  }
 }

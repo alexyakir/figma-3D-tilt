@@ -21,6 +21,13 @@ export interface SceneSettings {
   surfaceThickness: number
   focusedFigmaCanvasLayerColor: string
   
+  // Projector
+  projectorEnabled: boolean
+  projectorFlipY: boolean
+  projectorIntensity: number
+  projectorFacingMinDot: number
+  projectorFacingSmooth: number
+  
   // Lighting
   ambientLightIntensity: number
   ambientLightColor: string
@@ -70,6 +77,13 @@ export const defaultSettings: SceneSettings = {
   surfaceRoughness: .4,
   surfaceThickness: HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
   focusedFigmaCanvasLayerColor: "#4A90E2",
+  
+  // Projector
+  projectorEnabled: true,
+  projectorFlipY: false,
+  projectorIntensity: 1,
+  projectorFacingMinDot: 0.35,
+  projectorFacingSmooth: 0.1,
   
   // Lighting - softer setup with more ambient fill
   ambientLightIntensity: 0.6,
