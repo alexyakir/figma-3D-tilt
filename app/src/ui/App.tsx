@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Spinner } from "./components/shadcn/spinner"
 import { TiltViewer } from "./components/TiltViewer"
 import { Button } from "./components/shadcn/button"
+import { Slider } from "./components/shadcn/slider"
 import {
   Empty,
   EmptyContent,
@@ -13,16 +14,23 @@ import {
 import { Box } from "lucide-react"
 import type {
   LayersNotification,
+  ProjectorImageNotification,
   SelectionChangedNotification,
 } from "../shared/messages"
 import type { FigmaLayer } from "../shared/types/figma-layer"
 import "./app.scss"
+import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER } from "./constants/layer-spacing"
 
 function App({ className }: { className?: string }) {
   const [loading, setLoading] = useState(true)
   const [layers, setLayers] = useState<FigmaLayer[]>([])
   const [selectedRootIds, setSelectedRootIds] = useState<string[]>([])
   const [shouldRender3D, setShouldRender3D] = useState(false)
+  const [projectorImageUrl, setProjectorImageUrl] = useState<string | null>(null)
+  const [layerSpacingScale, setLayerSpacingScale] = useState<number>(
+    DEFAULT_LAYER_SPACING_SCALE
+  )
+  const projectorImageObjectUrlRef = useRef<string | null>(null)
 
   // Stop loading after initial mount
   useEffect(() => {
@@ -35,6 +43,27 @@ function App({ className }: { className?: string }) {
       const msg = event.data.pluginMessage
 
       if (!msg) {
+        return
+      }
+
+      if (msg?.type === "projector-image") {
+        const notification = msg as ProjectorImageNotification
+        const payload = notification.payload ?? {}
+        if (projectorImageObjectUrlRef.current) {
+          URL.revokeObjectURL(projectorImageObjectUrlRef.current)
+          projectorImageObjectUrlRef.current = null
+        }
+
+        if (payload.bytes) {
+          const blob = new Blob([new Uint8Array(payload.bytes)], { type: "image/png" })
+          const objectUrl = URL.createObjectURL(blob)
+          projectorImageObjectUrlRef.current = objectUrl
+          setProjectorImageUrl(objectUrl)
+        } else if (payload.url) {
+          setProjectorImageUrl(payload.url)
+        } else {
+          setProjectorImageUrl(null)
+        }
         return
       }
 
@@ -57,6 +86,7 @@ function App({ className }: { className?: string }) {
         setSelectedRootIds(notification.payload.selectedRootIds)
         // Reset 3D render state when new data arrives
         setShouldRender3D(false)
+        setLayerSpacingScale(DEFAULT_LAYER_SPACING_SCALE)
       }
     }
 
@@ -64,10 +94,14 @@ function App({ className }: { className?: string }) {
     return () => window.removeEventListener("message", handleMessage)
   }, [])
 
-  const handleFocusedLayerChange = (_layerId: string | null) => {
-    // Focus state is managed by TiltViewer component
-    // Placeholder for future features (e.g., showing info panel for focused layer)
-  }
+  useEffect(() => {
+    return () => {
+      if (projectorImageObjectUrlRef.current) {
+        URL.revokeObjectURL(projectorImageObjectUrlRef.current)
+        projectorImageObjectUrlRef.current = null
+      }
+    }
+  }, [])
 
   const handleRequestRender3D = () => {
     setShouldRender3D(true)
@@ -79,56 +113,84 @@ function App({ className }: { className?: string }) {
   const isReadyToVisualize = !hasNoSelection && !shouldRender3D
   const isRendering3D = !hasNoSelection && shouldRender3D
 
+  const shouldShowEmptyState = isInitializing || hasNoSelection || isReadyToVisualize
+
+  let headerMedia = null
+  let headerTitle = ""
+  let headerDescription = ""
+  let content = null
+
+  if (isInitializing) {
+    headerMedia = (
+      <EmptyMedia variant="icon">
+        <Spinner />
+      </EmptyMedia>
+    )
+    headerTitle = "Loading plugin..."
+  } else if (hasNoSelection) {
+    headerTitle = "No Selection"
+    headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
+  } else if (isReadyToVisualize) {
+    headerTitle = "Ready to Visualize"
+    headerDescription = `${layers.length} layers detected in selected frame`
+    content = (
+      <EmptyContent>
+        <Button onClick={handleRequestRender3D} size="lg">
+          <Box />
+          View in 3D
+        </Button>
+      </EmptyContent>
+    )
+  }
+
   return (
     <div className={className}>
-      {(isInitializing || hasNoSelection || isReadyToVisualize) && (() => {
-        // Determine content for the empty state
-        let headerMedia = null
-        let headerTitle = ""
-        let headerDescription = ""
-        let content = null
-
-        if (isInitializing) {
-          headerMedia = (
-            <EmptyMedia variant="icon">
-              <Spinner />
-            </EmptyMedia>
-          )
-          headerTitle = "Loading plugin..."
-        } else if (hasNoSelection) {
-          headerTitle = "No Selection"
-          headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
-        } else if (isReadyToVisualize) {
-          headerTitle = "Ready to Visualize"
-          headerDescription = `${layers.length} layers detected in selected frame`
-          content = (
-            <EmptyContent>
-              <Button onClick={handleRequestRender3D} size="lg">
-                <Box />
-                View in 3D
-              </Button>
-            </EmptyContent>
-          )
-        }
-
-        return (
-          <Empty>
-            <EmptyHeader>
-              {headerMedia}
-              <EmptyTitle>{headerTitle}</EmptyTitle>
-              {headerDescription && <EmptyDescription>{headerDescription}</EmptyDescription>}
-            </EmptyHeader>
-            {content}
-          </Empty>
-        )
-      })()}
+      {shouldShowEmptyState && (
+        <Empty>
+          <EmptyHeader>
+            {headerMedia}
+            <EmptyTitle>{headerTitle}</EmptyTitle>
+            {headerDescription && <EmptyDescription>{headerDescription}</EmptyDescription>}
+          </EmptyHeader>
+          {content}
+        </Empty>
+      )}
 
       {isRendering3D && (
-        <TiltViewer
-          layers={layers}
-          selectedRootIds={selectedRootIds}
-          onFocusedLayerChange={handleFocusedLayerChange}
-        />
+        <>
+          <TiltViewer
+            layers={layers}
+            selectedRootIds={selectedRootIds}
+            projectorImageUrl={projectorImageUrl}
+            layerSpacingScale={layerSpacingScale}
+          />
+
+          <div className="fixed inset-x-0 bottom-6 z-10 flex justify-center px-6">
+            <div className="w-full max-w-xl rounded-2xl border border-border bg-background/90 p-4 shadow-lg backdrop-blur supports-[backdrop-filter]:backdrop-blur">
+              <div className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <span>{LAYER_SPACING_SLIDER.label}</span>
+                <span>
+                  {layerSpacingScale === LAYER_SPACING_SLIDER.min
+                    ? "Collapsed"
+                    : "Expanded"}
+                </span>
+              </div>
+              <Slider
+                min={LAYER_SPACING_SLIDER.min}
+                max={LAYER_SPACING_SLIDER.max}
+                step={LAYER_SPACING_SLIDER.step}
+                value={[layerSpacingScale]}
+                onValueChange={(value) => {
+                  const next = value?.[0]
+                  if (typeof next !== "number") {
+                    return
+                  }
+                  setLayerSpacingScale(Math.min(Math.max(next, LAYER_SPACING_SLIDER.min), LAYER_SPACING_SLIDER.max))
+                }}
+              />
+            </div>
+          </div>
+        </>
       )}
     </div>
   )

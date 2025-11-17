@@ -29,25 +29,37 @@ export function useSpatialReferenceGrid(
   const axesRef = useRef<AxesHelper | null>(null)
   const boundingBoxesRef = useRef<BoxHelper[]>([])
 
-  const clearSpatialReference = useCallback(() => {
+  const disposeGrid = useCallback(() => {
     const scene = sceneRef.current
-    if (!scene) return
-
-    if (gridRef.current) {
-      scene.remove(gridRef.current)
-      gridRef.current.geometry.dispose()
-      if (Array.isArray(gridRef.current.material)) {
-        gridRef.current.material.forEach(m => m.dispose())
-      } else {
-        gridRef.current.material.dispose()
-      }
-      gridRef.current = null
+    if (!scene || !gridRef.current) {
+      return
     }
 
-    if (axesRef.current) {
-      scene.remove(axesRef.current)
-      axesRef.current.dispose()
-      axesRef.current = null
+    scene.remove(gridRef.current)
+    gridRef.current.geometry.dispose()
+    if (Array.isArray(gridRef.current.material)) {
+      gridRef.current.material.forEach((material) => material.dispose())
+    } else {
+      gridRef.current.material.dispose()
+    }
+    gridRef.current = null
+  }, [sceneRef])
+
+  const disposeAxes = useCallback(() => {
+    const scene = sceneRef.current
+    if (!scene || !axesRef.current) {
+      return
+    }
+
+    scene.remove(axesRef.current)
+    axesRef.current.dispose()
+    axesRef.current = null
+  }, [sceneRef])
+
+  const disposeBoundingBoxes = useCallback(() => {
+    const scene = sceneRef.current
+    if (!scene || boundingBoxesRef.current.length === 0) {
+      return
     }
 
     boundingBoxesRef.current.forEach((box) => {
@@ -56,6 +68,12 @@ export function useSpatialReferenceGrid(
     })
     boundingBoxesRef.current = []
   }, [sceneRef])
+
+  const clearSpatialReference = useCallback(() => {
+    disposeGrid()
+    disposeAxes()
+    disposeBoundingBoxes()
+  }, [disposeAxes, disposeBoundingBoxes, disposeGrid])
 
   const updateSpatialReference = useCallback(
     ({ showGrid, gridSize, showAxes, showBoundingBoxes, gridBottomYPosition }: SpatialReferenceOptions) => {
@@ -74,14 +92,7 @@ export function useSpatialReferenceGrid(
           gridRef.current.position.y = gridBottomYPosition
         }
       } else if (!showGrid && gridRef.current) {
-        scene.remove(gridRef.current)
-        gridRef.current.geometry.dispose()
-        if (Array.isArray(gridRef.current.material)) {
-          gridRef.current.material.forEach(m => m.dispose())
-        } else {
-          gridRef.current.material.dispose()
-        }
-        gridRef.current = null
+        disposeGrid()
       }
 
       // XYZ axes (dev only)
@@ -89,27 +100,22 @@ export function useSpatialReferenceGrid(
         axesRef.current = new AxesHelper(gridSize / 2)
         scene.add(axesRef.current)
       } else if (!showAxes && axesRef.current) {
-        scene.remove(axesRef.current)
-        axesRef.current.dispose()
-        axesRef.current = null
+        disposeAxes()
       }
 
       // Bounding boxes around each layer (dev only)
-      if (showBoundingBoxes && boundingBoxesRef.current.length === 0) {
+      if (showBoundingBoxes) {
+        disposeBoundingBoxes()
         layerIdToMeshMap.current.forEach((mesh) => {
           const box = new BoxHelper(mesh, 0xffff00)
           scene.add(box)
           boundingBoxesRef.current.push(box)
         })
-      } else if (!showBoundingBoxes && boundingBoxesRef.current.length > 0) {
-        boundingBoxesRef.current.forEach((box) => {
-          scene.remove(box)
-          box.dispose()
-        })
-        boundingBoxesRef.current = []
+      } else if (boundingBoxesRef.current.length > 0) {
+        disposeBoundingBoxes()
       }
     },
-    [layerIdToMeshMap, sceneRef]
+    [disposeAxes, disposeBoundingBoxes, disposeGrid, layerIdToMeshMap, sceneRef]
   )
 
   return {

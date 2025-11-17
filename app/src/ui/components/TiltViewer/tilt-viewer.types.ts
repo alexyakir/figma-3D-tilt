@@ -1,3 +1,4 @@
+import type { MeshStandardMaterial, Texture, Color, Matrix4, Vector3 } from "three"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 
 /**
@@ -8,6 +9,32 @@ import type { FigmaLayer } from "../../../shared/types/figma-layer"
 export interface TiltViewerProps {
   layers: FigmaLayer[]
   selectedRootIds: string[]
-  onFocusedLayerChange?: (layerId: string | null) => void
+  projectorImageUrl: string | null
+  layerSpacingScale?: number
 }
 
+export type LayerMeshUserData = {
+  layerId: string
+  baseColor: Color | null
+  baseOpacity: number
+}
+
+export type ProjectorUniforms = {
+  uProjectorTexture: { value: Texture }
+  uProjectorEnabled: { value: boolean }
+  uProjectorIntensity: { value: number }
+  uProjectorFlipY: { value: boolean }
+  uProjectorViewProjection: { value: Matrix4 }
+  uProjectorForwardView: { value: Vector3 }
+  uProjectorFacingMinDot: { value: number }
+  uProjectorFacingSmooth: { value: number }
+}
+
+export type PatchedMeshStandardMaterial = MeshStandardMaterial & {
+  userData: MeshStandardMaterial["userData"] & {
+    projectorPerMeshUniforms?: {
+      baseColor: { value: Color }
+      baseOpacity: { value: number }
+    }
+  }
+}
