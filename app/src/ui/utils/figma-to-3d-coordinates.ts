@@ -18,8 +18,10 @@ export interface SceneBounds {
  * Returns bounds ALREADY converted to Three.js coordinates (Y-flipped and centered)
  */
 export function calculateSceneBounds(
-  layers: FigmaLayer[]
+  layers: FigmaLayer[],
+  options?: { depthScale?: number }
 ): SceneBounds {
+  const depthScale = options?.depthScale ?? 1
   if (layers.length === 0) {
     return {
       min: new Vector3(0, 0, 0),
@@ -49,8 +51,9 @@ export function calculateSceneBounds(
     figmaMaxX = Math.max(figmaMaxX, right)
     figmaMinY = Math.min(figmaMinY, top)
     figmaMaxY = Math.max(figmaMaxY, bottom)
-    figmaMinZ = Math.min(figmaMinZ, layer.depth)
-    figmaMaxZ = Math.max(figmaMaxZ, layer.depth)
+    const scaledDepth = layer.depth * depthScale
+    figmaMinZ = Math.min(figmaMinZ, scaledDepth)
+    figmaMaxZ = Math.max(figmaMaxZ, scaledDepth)
   }
 
   // Calculate scene center in Figma space

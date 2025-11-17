@@ -75,7 +75,7 @@ export const defaultSettings: SceneSettings = {
   surfaceOpacity: 1,
   surfaceMetalness: .25,
   surfaceRoughness: .4,
-  surfaceThickness: HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
+  surfaceThickness: HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS * 1.5,
   focusedFigmaCanvasLayerColor: "#4A90E2",
   
   // Projector

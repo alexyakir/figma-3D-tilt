@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import type { MutableRefObject } from "react"
 import {
   Box3,
@@ -27,6 +27,7 @@ import type { TiltSceneHandles } from "./use-tilt-scene"
 interface UseLayerSlabsParams {
   layers: FigmaLayer[]
   settings: SceneSettings
+  layerSpacingScale: number
   layerIdToMeshMap: MutableRefObject<Map<string, Mesh>>
   controlsRef: TiltSceneHandles["controlsRef"]
   cameraRef: TiltSceneHandles["cameraRef"]
@@ -49,6 +50,7 @@ interface UseLayerSlabsParams {
 export function useLayerSlabs({
   layers,
   settings,
+  layerSpacingScale,
   layerIdToMeshMap,
   controlsRef,
   cameraRef,
@@ -61,6 +63,9 @@ export function useLayerSlabs({
   updateSpatialReference,
   setGridBottomYPosition,
 }: UseLayerSlabsParams) {
+  const previousLayersRef = useRef<FigmaLayer[] | null>(null)
+  const previousSpacingRef = useRef<number | null>(null)
+  const previousCameraSettingsKeyRef = useRef<string>("")
   const createMeshFromLayer = useCallback((
     layer: FigmaLayer,
     sceneCenter: Vector3
@@ -82,10 +87,11 @@ export function useLayerSlabs({
     mesh.receiveShadow = true
 
     const center = getLayerMeshCenter(layer)
+    const scaledDepth = center.z * layerSpacingScale
     const position = figmaToThreeJSCoordinates(
       center.x,
       center.y,
-      center.z,
+      scaledDepth,
       sceneCenter
     )
     mesh.position.copy(position)
@@ -127,9 +133,13 @@ export function useLayerSlabs({
     }
 
     return mesh
-  }, [settings.surfaceThickness, sharedMaterialRef])
+  }, [settings.surfaceThickness, sharedMaterialRef, layerSpacingScale])
 
   useEffect(() => {
+    const layersChanged = previousLayersRef.current !== layers
+    const cameraSettingsKey = `${settings.cameraFOV}|${settings.cameraInitialDistance}|${settings.minZoomDistance}|${settings.maxZoomDistance}`
+    const cameraSettingsChanged = previousCameraSettingsKeyRef.current !== cameraSettingsKey
+    const shouldResetCamera = layersChanged || cameraSettingsChanged || previousLayersRef.current === null
     const camera = cameraRef.current
     const controls = controlsRef.current
     const layersGroup = layersGroupRef.current
@@ -154,7 +164,7 @@ export function useLayerSlabs({
     removeFocusOverlay()
     clearSpatialReference()
 
-    const bounds = calculateSceneBounds(layers)
+    const bounds = calculateSceneBounds(layers, { depthScale: layerSpacingScale })
 
     for (const layer of layers) {
       const mesh = createMeshFromLayer(layer, bounds.center)
@@ -169,12 +179,16 @@ export function useLayerSlabs({
       fitProjectorToLayersGroup(projectorCameraRef.current, layersGroup)
     }
 
-    const distance = calculateCameraDistance(
-      bounds.diagonal,
-      settings.cameraFOV,
-      settings.cameraInitialDistance
-    )
-    positionCameraAtDefaultAngle(camera, distance, bounds.center)
+    if (shouldResetCamera) {
+      const distance = calculateCameraDistance(
+        bounds.diagonal,
+        settings.cameraFOV,
+        settings.cameraInitialDistance
+      )
+      positionCameraAtDefaultAngle(camera, distance, bounds.center)
+      controls.target.set(0, 0, 0)
+    }
+
     camera.near = bounds.diagonal * 0.01
     camera.far = bounds.diagonal * 10
     camera.updateProjectionMatrix()
@@ -191,7 +205,6 @@ export function useLayerSlabs({
       directional.shadow.camera.updateProjectionMatrix()
     }
 
-    controls.target.set(0, 0, 0)
     controls.minDistance = bounds.diagonal * settings.minZoomDistance
     controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
     controls.update()
@@ -205,8 +218,13 @@ export function useLayerSlabs({
       showBoundingBoxes: settings.showBoundingBoxes,
       gridBottomYPosition: newGridBottomYPosition,
     })
+
+    previousLayersRef.current = layers
+    previousSpacingRef.current = layerSpacingScale
+    previousCameraSettingsKeyRef.current = cameraSettingsKey
   }, [
     layers,
+    layerSpacingScale,
     cameraRef,
     controlsRef,
     layersGroupRef,

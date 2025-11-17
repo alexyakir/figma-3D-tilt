@@ -44,6 +44,7 @@ export function TiltViewer({
   layers,
   selectedRootIds,
   projectorImageUrl,
+  layerSpacingScale = 0,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -118,6 +119,7 @@ export function TiltViewer({
   useLayerSlabs({
     layers,
     settings,
+    layerSpacingScale,
     layerIdToMeshMap,
     controlsRef,
     cameraRef,

@@ -10,6 +10,7 @@ export interface TiltViewerProps {
   layers: FigmaLayer[]
   selectedRootIds: string[]
   projectorImageUrl: string | null
+  layerSpacingScale?: number
 }
 
 export type LayerMeshUserData = {

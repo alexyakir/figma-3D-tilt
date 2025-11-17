@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react"
 import { Spinner } from "./components/shadcn/spinner"
 import { TiltViewer } from "./components/TiltViewer"
 import { Button } from "./components/shadcn/button"
+import { Slider } from "./components/shadcn/slider"
 import {
   Empty,
   EmptyContent,
@@ -18,6 +19,7 @@ import type {
 } from "../shared/messages"
 import type { FigmaLayer } from "../shared/types/figma-layer"
 import "./app.scss"
+import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER } from "./constants/layer-spacing"
 
 function App({ className }: { className?: string }) {
   const [loading, setLoading] = useState(true)
@@ -25,6 +27,9 @@ function App({ className }: { className?: string }) {
   const [selectedRootIds, setSelectedRootIds] = useState<string[]>([])
   const [shouldRender3D, setShouldRender3D] = useState(false)
   const [projectorImageUrl, setProjectorImageUrl] = useState<string | null>(null)
+  const [layerSpacingScale, setLayerSpacingScale] = useState<number>(
+    DEFAULT_LAYER_SPACING_SCALE
+  )
   const projectorImageObjectUrlRef = useRef<string | null>(null)
 
   // Stop loading after initial mount
@@ -81,6 +86,7 @@ function App({ className }: { className?: string }) {
         setSelectedRootIds(notification.payload.selectedRootIds)
         // Reset 3D render state when new data arrives
         setShouldRender3D(false)
+        setLayerSpacingScale(DEFAULT_LAYER_SPACING_SCALE)
       }
     }
 
@@ -151,11 +157,40 @@ function App({ className }: { className?: string }) {
       )}
 
       {isRendering3D && (
-        <TiltViewer
-          layers={layers}
-          selectedRootIds={selectedRootIds}
-          projectorImageUrl={projectorImageUrl}
-        />
+        <>
+          <TiltViewer
+            layers={layers}
+            selectedRootIds={selectedRootIds}
+            projectorImageUrl={projectorImageUrl}
+            layerSpacingScale={layerSpacingScale}
+          />
+
+          <div className="fixed inset-x-0 bottom-6 z-10 flex justify-center px-6">
+            <div className="w-full max-w-xl rounded-2xl border border-border bg-background/90 p-4 shadow-lg backdrop-blur supports-[backdrop-filter]:backdrop-blur">
+              <div className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <span>{LAYER_SPACING_SLIDER.label}</span>
+                <span>
+                  {layerSpacingScale === LAYER_SPACING_SLIDER.min
+                    ? "Collapsed"
+                    : "Expanded"}
+                </span>
+              </div>
+              <Slider
+                min={LAYER_SPACING_SLIDER.min}
+                max={LAYER_SPACING_SLIDER.max}
+                step={LAYER_SPACING_SLIDER.step}
+                value={[layerSpacingScale]}
+                onValueChange={(value) => {
+                  const next = value?.[0]
+                  if (typeof next !== "number") {
+                    return
+                  }
+                  setLayerSpacingScale(Math.min(Math.max(next, LAYER_SPACING_SLIDER.min), LAYER_SPACING_SLIDER.max))
+                }}
+              />
+            </div>
+          </div>
+        </>
       )}
     </div>
   )
