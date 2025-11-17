@@ -272,11 +272,6 @@ export function buildLayerTree(
  * Siblings without overlap remain at the same elevation.
  */
 function applyPaintOrderElevation(layers: FigmaLayer[]): void {
-  const originalDepths = new Map<string, number>()
-  for (const layer of layers) {
-    originalDepths.set(layer.id, layer.depth)
-  }
-
   // Group layers by parent
   const layersByParent = new Map<string | null, FigmaLayer[]>()
   for (const layer of layers) {
@@ -347,11 +342,38 @@ function applyPaintOrderElevation(layers: FigmaLayer[]): void {
 
     siblingsSorted.forEach((layer) => {
       const slotIndex = slotAssignments.get(layer.id) ?? 0
-      const originDepth = originalDepths.get(layer.id) ?? layer.depth
       const elevationOffset = slotIndex * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
-      layer.depth = originDepth + elevationOffset
+
+      applyElevationOffsetToSubtree(layer, layersByParent, elevationOffset)
     })
 
+  }
+}
+
+/**
+ * Applies a depth offset to the specified layer and all of its descendants.
+ * Offsets are added to the current depth, preserving previously applied
+ * elevations when nested overlapping groups are processed.
+ */
+function applyElevationOffsetToSubtree(
+  rootLayer: FigmaLayer,
+  layersByParent: Map<string | null, FigmaLayer[]>,
+  elevationOffset: number
+): void {
+  if (elevationOffset === 0) {
+    return
+  }
+
+  const stack: FigmaLayer[] = [rootLayer]
+
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    current.depth = current.depth + elevationOffset
+
+    const children = layersByParent.get(current.id)
+    if (children) {
+      stack.push(...children)
+    }
   }
 }
 
