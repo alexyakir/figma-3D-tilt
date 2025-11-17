@@ -1,12 +1,14 @@
 import { useRef, useEffect, useState } from "react"
 import {
+  ACESFilmicToneMapping,
+  LinearSRGBColorSpace,
+  NoToneMapping,
   Scene,
   PerspectiveCamera,
   OrthographicCamera,
   WebGLRenderer,
   AmbientLight,
   DirectionalLight,
-  MeshStandardMaterial,
   Mesh,
   Color,
   Raycaster,
@@ -17,12 +19,14 @@ import {
   Fog,
   TextureLoader,
   Texture,
+  SRGBColorSpace,
 } from "three"
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type GUI from "lil-gui"
 import type {
   TiltViewerProps,
   ProjectorUniforms,
+  ProjectorMaterial,
 } from "./tilt-viewer.types"
 import {
   defaultSettings,
@@ -36,6 +40,11 @@ import { useTiltScene } from "./use-tilt-scene"
 import { useLayerSlabs } from "./use-layer-slabs"
 import { useFrontProjectionTexture, EMPTY_PROJECTOR_TEXTURE } from "./use-front-projection"
 import { useLayerFocus } from "./use-layer-focus"
+import {
+  createProjectorMaterial,
+  getEffectiveMaterialVariant,
+  syncProjectorMaterialWithSettings,
+} from "./projector-material"
 
 const PROJECTOR_FACING_MIN_DOT = defaultSettings.projectorFacingMinDot
 const PROJECTOR_FACING_SMOOTH = defaultSettings.projectorFacingSmooth
@@ -64,7 +73,7 @@ export function TiltViewer({
     directional: null as DirectionalLight | null,
   })
   const layersGroupRef = useRef<Group | null>(null)
-  const sharedMaterialRef = useRef<MeshStandardMaterial | null>(null)
+  const sharedMaterialRef = useRef<ProjectorMaterial | null>(null)
   const projectorCameraRef = useRef<OrthographicCamera | null>(null)
   const projectorUniformsRef = useRef<ProjectorUniforms>({
     uProjectorTexture: { value: EMPTY_PROJECTOR_TEXTURE },
@@ -73,7 +82,7 @@ export function TiltViewer({
     uProjectorIntensity: { value: 1 },
     uProjectorFlipY: { value: false },
     uProjectorViewProjection: { value: new Matrix4() },
-    uProjectorForwardView: { value: new Vector3(0, 0, -1) },
+    uProjectorForwardWorld: { value: new Vector3(0, 0, -1) },
     uProjectorFacingMinDot: { value: PROJECTOR_FACING_MIN_DOT },
     uProjectorFacingSmooth: { value: PROJECTOR_FACING_SMOOTH },
     uProjectorDepthBias: { value: PROJECTOR_DEPTH_BIAS },
@@ -184,14 +193,41 @@ export function TiltViewer({
     const scene = sceneRef.current
     const camera = cameraRef.current
     const controls = controlsRef.current
-
+    const renderer = rendererRef.current
     if (!scene || !camera || !controls) return
+
+    const desiredVariant = getEffectiveMaterialVariant(settings)
+    const activeMaterial = sharedMaterialRef.current
+    const materialNeedsSwap =
+      !activeMaterial || activeMaterial.userData.materialVariant !== desiredVariant
+
+    if (materialNeedsSwap) {
+      const newMaterial = createProjectorMaterial(settings, projectorUniformsRef.current)
+      sharedMaterialRef.current = newMaterial
+      layerIdToMeshMap.current.forEach((mesh) => {
+        mesh.material = newMaterial
+      })
+      activeMaterial?.dispose()
+    }
+
+    if (sharedMaterialRef.current) {
+      syncProjectorMaterialWithSettings(sharedMaterialRef.current, settings)
+    }
 
     // Update background
     if (scene.background instanceof Color) {
       scene.background.set(settings.backgroundColor)
     } else {
       scene.background = new Color(settings.backgroundColor)
+    }
+
+    if (renderer) {
+      renderer.toneMapping =
+        settings.toneMapping === "aces" ? ACESFilmicToneMapping : NoToneMapping
+      renderer.toneMappingExposure = settings.toneMappingExposure
+      renderer.outputColorSpace =
+        settings.outputColorSpace === "linear" ? LinearSRGBColorSpace : SRGBColorSpace
+      renderer.shadowMap.enabled = settings.shadowsEnabled && settings.directionalLightEnabled
     }
 
     // Update fog
@@ -213,13 +249,21 @@ export function TiltViewer({
 
     // Update lights
     if (lightsRef.current.ambient) {
+      lightsRef.current.ambient.visible = settings.ambientLightEnabled
       lightsRef.current.ambient.color.set(settings.ambientLightColor)
-      lightsRef.current.ambient.intensity = settings.ambientLightIntensity
+      lightsRef.current.ambient.intensity = settings.ambientLightEnabled
+        ? settings.ambientLightIntensity
+        : 0
     }
     if (lightsRef.current.directional) {
+      const directional = lightsRef.current.directional
+      directional.visible = settings.directionalLightEnabled
+      directional.castShadow = settings.directionalLightEnabled && settings.shadowsEnabled
       lightsRef.current.directional.color.set(settings.directionalLightColor)
-      lightsRef.current.directional.intensity = settings.directionalLightIntensity
-      lightsRef.current.directional.position.set(
+      lightsRef.current.directional.intensity = settings.directionalLightEnabled
+        ? settings.directionalLightIntensity
+        : 0
+      directional.position.set(
         settings.directionalLightPosition.x,
         settings.directionalLightPosition.y,
         settings.directionalLightPosition.z
@@ -239,15 +283,6 @@ export function TiltViewer({
     controls.autoRotate = settings.autoRotate
     controls.autoRotateSpeed = settings.autoRotateSpeed
     controls.zoomSpeed = settings.zoomSpeed
-
-    const sharedMaterial = sharedMaterialRef.current
-    if (sharedMaterial) {
-      sharedMaterial.color.set(settings.surfaceColor)
-      sharedMaterial.opacity = settings.surfaceOpacity
-      sharedMaterial.transparent = settings.surfaceOpacity < 1
-      sharedMaterial.metalness = settings.surfaceMetalness
-      sharedMaterial.roughness = settings.surfaceRoughness
-    }
 
     projectorUniformsRef.current.uProjectorIntensity.value = settings.projectorIntensity
     projectorUniformsRef.current.uProjectorFlipY.value = settings.projectorFlipY

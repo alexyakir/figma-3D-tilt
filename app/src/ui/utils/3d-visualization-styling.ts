@@ -12,8 +12,13 @@ import { HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS } from "../../shared/constant
  * - Background and fog
  * - Grid & helpers (debugging aids)
  */
+export type MaterialVariant = "basic" | "lambert" | "standard"
+export type ToneMappingMode = "none" | "aces"
+export type OutputColorSpaceMode = "srgb" | "linear"
+
 export interface SceneSettings {
   // Materials
+  materialVariant: MaterialVariant
   surfaceColor: string
   surfaceOpacity: number
   surfaceMetalness: number
@@ -29,13 +34,16 @@ export interface SceneSettings {
   projectorFacingSmooth: number
   
   // Lighting
+  ambientLightEnabled: boolean
   ambientLightIntensity: number
   ambientLightColor: string
+  directionalLightEnabled: boolean
   directionalLightIntensity: number
   directionalLightColor: string
   directionalLightPosition: { x: number; y: number; z: number }
   
   // Shadows
+  shadowsEnabled: boolean
   shadowSoftness: number
   
   // Camera
@@ -53,6 +61,9 @@ export interface SceneSettings {
   autoRotateSpeed: number
   
   // Background
+  toneMapping: ToneMappingMode
+  toneMappingExposure: number
+  outputColorSpace: OutputColorSpaceMode
   backgroundColor: string
   fogEnabled: boolean
   fogColor: string
@@ -70,8 +81,9 @@ export interface SceneSettings {
  * Default settings optimized for Figma layer visualization
  */
 export const defaultSettings: SceneSettings = {
-  // Materials - tuned for PBR shading with visible depth
-  surfaceColor: "#CCCCCC",
+  // Materials - Lambert shading for depth, projector-ready
+  materialVariant: "lambert",
+  surfaceColor: "#5F6B83",
   surfaceOpacity: 1,
   surfaceMetalness: .25,
   surfaceRoughness: .4,
@@ -85,14 +97,17 @@ export const defaultSettings: SceneSettings = {
   projectorFacingMinDot: 0.35,
   projectorFacingSmooth: 0.1,
   
-  // Lighting - softer setup with more ambient fill
-  ambientLightIntensity: 0.6,
+  // Lighting - single key light + subtle ambient fill
+  ambientLightEnabled: true,
+  ambientLightIntensity: 0.15,
   ambientLightColor: "#FFFFFF",
-  directionalLightIntensity: 0.8,
+  directionalLightEnabled: true,
+  directionalLightIntensity: 0.85,
   directionalLightColor: "#FFFFFF",
   directionalLightPosition: { x: 100, y: 200, z: 100 },
   
   // Shadows - soft penumbra
+  shadowsEnabled: true,
   shadowSoftness: 3.0,
   
   // Camera
@@ -110,14 +125,17 @@ export const defaultSettings: SceneSettings = {
   autoRotateSpeed: 1.8,
   
   // Background
-  backgroundColor: "#fff",
+  toneMapping: "none",
+  toneMappingExposure: 1,
+  outputColorSpace: "srgb",
+  backgroundColor: "#F3F4F7",
   fogEnabled: false,
   fogColor: "#0000FF",
   fogNear: 10,
   fogFar: 1000,
   
   // Grid & Helpers
-  showGrid: true,
+  showGrid: false,
   gridSize: 1000,
   showAxes: false,
   showBoundingBoxes: false,

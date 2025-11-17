@@ -1,4 +1,5 @@
-import { Color, Matrix4, MeshStandardMaterial, Texture, Vector3 } from "three"
+import { Matrix4, Texture, Vector3 } from "three"
+import type { ProjectorMaterial } from "../tilt-viewer.types"
 
 export type ProjectorUniformHandles = {
   uProjectorTexture: { value: Texture }
@@ -7,28 +8,17 @@ export type ProjectorUniformHandles = {
   uProjectorIntensity: { value: number }
   uProjectorFlipY: { value: boolean }
   uProjectorViewProjection: { value: Matrix4 }
-  uProjectorForwardView: { value: Vector3 }
+  uProjectorForwardWorld: { value: Vector3 }
   uProjectorFacingMinDot: { value: number }
   uProjectorFacingSmooth: { value: number }
   uProjectorDepthBias: { value: number }
 }
 
-type ProjectorPerMeshUniforms = {
-  baseColor: { value: Color }
-  baseOpacity: { value: number }
-}
-
-type PatchedMeshStandardMaterial = MeshStandardMaterial & {
-  userData: MeshStandardMaterial["userData"] & {
-    projectorPerMeshUniforms?: ProjectorPerMeshUniforms
-  }
-}
-
 export function applyProjectorShaderPatch(
-  material: MeshStandardMaterial,
+  material: ProjectorMaterial,
   uniforms: ProjectorUniformHandles
 ): void {
-  const patchedMaterial = material as PatchedMeshStandardMaterial
+  const patchedMaterial = material
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uProjectorTexture = uniforms.uProjectorTexture
     shader.uniforms.uProjectorDepthTexture = uniforms.uProjectorDepthTexture
@@ -36,7 +26,7 @@ export function applyProjectorShaderPatch(
     shader.uniforms.uProjectorIntensity = uniforms.uProjectorIntensity
     shader.uniforms.uProjectorFlipY = uniforms.uProjectorFlipY
     shader.uniforms.uProjectorViewProjection = uniforms.uProjectorViewProjection
-    shader.uniforms.uProjectorForwardView = uniforms.uProjectorForwardView
+    shader.uniforms.uProjectorForwardWorld = uniforms.uProjectorForwardWorld
     shader.uniforms.uProjectorFacingMinDot = uniforms.uProjectorFacingMinDot
     shader.uniforms.uProjectorFacingSmooth = uniforms.uProjectorFacingSmooth
     shader.uniforms.uProjectorDepthBias = uniforms.uProjectorDepthBias
@@ -55,14 +45,14 @@ export function applyProjectorShaderPatch(
         `
         #include <common>
         varying vec3 vWorldPosition;
-        varying vec3 vViewNormal;
+        varying vec3 vWorldNormal;
       `
       )
       .replace(
         "#include <normal_vertex>",
         `
         #include <normal_vertex>
-        vViewNormal = normalize(transformedNormal);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
       `
       )
       .replace(
@@ -86,12 +76,12 @@ export function applyProjectorShaderPatch(
         uniform float uProjectorFacingMinDot;
         uniform float uProjectorFacingSmooth;
         uniform mat4 uProjectorViewProjection;
-        uniform vec3 uProjectorForwardView;
+        uniform vec3 uProjectorForwardWorld;
         uniform float uProjectorDepthBias;
         uniform vec3 uBaseColor;
         uniform float uBaseOpacity;
         varying vec3 vWorldPosition;
-        varying vec3 vViewNormal;
+        varying vec3 vWorldNormal;
       `
       )
       .replace(
@@ -114,7 +104,7 @@ export function applyProjectorShaderPatch(
           float inDepth =
             step(-1.0, projectorNdc.z) * step(projectorNdc.z, 1.0);
 
-          float NdF = dot(normalize(vViewNormal), -normalize(uProjectorForwardView));
+          float NdF = dot(normalize(vWorldNormal), -normalize(uProjectorForwardWorld));
           float facing = smoothstep(
             uProjectorFacingMinDot - uProjectorFacingSmooth,
             uProjectorFacingMinDot + uProjectorFacingSmooth,

@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import type { MutableRefObject, RefObject } from "react"
+import type { RefObject } from "react"
 import type GUI from "lil-gui"
 import {
   ACESFilmicToneMapping,
@@ -9,8 +9,8 @@ import {
   DirectionalLight,
   Group,
   MeshDepthMaterial,
-  MeshStandardMaterial,
   NoBlending,
+  NoToneMapping,
   OrthographicCamera,
   PCFSoftShadowMap,
   PerspectiveCamera,
@@ -19,14 +19,15 @@ import {
   WebGLRenderTarget,
   WebGLRenderer,
   SRGBColorSpace,
+  LinearSRGBColorSpace,
   NearestFilter,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
-import type { ProjectorUniforms } from "./tilt-viewer.types"
+import type { ProjectorMaterial, ProjectorUniforms } from "./tilt-viewer.types"
 import { defaultSettings } from "../../utils/3d-visualization-styling"
-import { applyProjectorShaderPatch } from "./webgl/projector-shader"
 import { updateProjectorUniforms } from "./webgl/projector-uniforms"
 import { EMPTY_PROJECTOR_TEXTURE } from "./use-front-projection"
+import { createProjectorMaterial } from "./projector-material"
 
 const PROJECTOR_DEPTH_TEXTURE_SIZE = 2048
 
@@ -36,21 +37,21 @@ type LightHandles = {
 }
 
 export type TiltSceneHandles = {
-  sceneRef: MutableRefObject<Scene | null>
-  cameraRef: MutableRefObject<PerspectiveCamera | null>
-  rendererRef: MutableRefObject<WebGLRenderer | null>
-  controlsRef: MutableRefObject<OrbitControls | null>
-  layersGroupRef: MutableRefObject<Group | null>
-  lightsRef: MutableRefObject<LightHandles>
-  sharedMaterialRef: MutableRefObject<MeshStandardMaterial | null>
-  projectorCameraRef: MutableRefObject<OrthographicCamera | null>
+  sceneRef: RefObject<Scene | null>
+  cameraRef: RefObject<PerspectiveCamera | null>
+  rendererRef: RefObject<WebGLRenderer | null>
+  controlsRef: RefObject<OrbitControls | null>
+  layersGroupRef: RefObject<Group | null>
+  lightsRef: RefObject<LightHandles>
+  sharedMaterialRef: RefObject<ProjectorMaterial | null>
+  projectorCameraRef: RefObject<OrthographicCamera | null>
 }
 
 interface UseTiltSceneOptions extends TiltSceneHandles {
   canvasRef: RefObject<HTMLCanvasElement | null>
-  guiRef: MutableRefObject<GUI | null>
-  projectorUniformsRef: MutableRefObject<ProjectorUniforms>
-  projectorTextureRef: MutableRefObject<Texture | null>
+  guiRef: RefObject<GUI | null>
+  projectorUniformsRef: RefObject<ProjectorUniforms>
+  projectorTextureRef: RefObject<Texture | null>
   removeFocusOverlay: () => void
 }
 
@@ -113,11 +114,14 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
 
     renderer.setSize(canvas.clientWidth, canvas.clientHeight)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.shadowMap.enabled = true
+    renderer.shadowMap.enabled =
+      defaultSettings.shadowsEnabled && defaultSettings.directionalLightEnabled
     renderer.shadowMap.type = PCFSoftShadowMap
-    renderer.outputColorSpace = SRGBColorSpace
-    renderer.toneMapping = ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.0
+    renderer.outputColorSpace =
+      defaultSettings.outputColorSpace === "linear" ? LinearSRGBColorSpace : SRGBColorSpace
+    renderer.toneMapping =
+      defaultSettings.toneMapping === "aces" ? ACESFilmicToneMapping : NoToneMapping
+    renderer.toneMappingExposure = defaultSettings.toneMappingExposure
     scene.background = new Color(defaultSettings.backgroundColor)
 
     const layersGroup = new Group()
@@ -129,13 +133,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     scene.add(projectorCamera)
     projectorCameraRef.current = projectorCamera
 
-    const sharedMaterial = new MeshStandardMaterial({
-      color: defaultSettings.surfaceColor,
-      opacity: defaultSettings.surfaceOpacity,
-      metalness: defaultSettings.surfaceMetalness,
-      roughness: defaultSettings.surfaceRoughness,
-    })
-    applyProjectorShaderPatch(sharedMaterial, projectorUniforms)
+    const sharedMaterial = createProjectorMaterial(defaultSettings, projectorUniforms)
     sharedMaterialRef.current = sharedMaterial
 
     const ambientLight = new AmbientLight(

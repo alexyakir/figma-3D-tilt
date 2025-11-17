@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import {
   Box3,
   BoxGeometry,
@@ -20,7 +20,7 @@ import {
 } from "../../utils/figma-to-3d-coordinates"
 import type {
   LayerMeshUserData,
-  PatchedMeshStandardMaterial,
+  ProjectorMaterial,
 } from "./tilt-viewer.types"
 import type { TiltSceneHandles } from "./use-tilt-scene"
 
@@ -28,7 +28,7 @@ interface UseLayerSlabsParams {
   layers: FigmaLayer[]
   settings: SceneSettings
   layerSpacingScale: number
-  layerIdToMeshMap: MutableRefObject<Map<string, Mesh>>
+  layerIdToMeshMap: RefObject<Map<string, Mesh>>
   controlsRef: TiltSceneHandles["controlsRef"]
   cameraRef: TiltSceneHandles["cameraRef"]
   layersGroupRef: TiltSceneHandles["layersGroupRef"]
@@ -83,8 +83,9 @@ export function useLayerSlabs({
     )
 
     const mesh = new Mesh(geometry, sharedMaterial)
-    mesh.castShadow = true
-    mesh.receiveShadow = true
+    const castsShadows = settings.shadowsEnabled && settings.directionalLightEnabled
+    mesh.castShadow = castsShadows
+    mesh.receiveShadow = castsShadows
     mesh.layers.enable(1)
 
     const center = getLayerMeshCenter(layer)
@@ -115,9 +116,9 @@ export function useLayerSlabs({
       _scene,
       _camera,
       _geometry,
-      material,
+      material
     ) {
-      const standardMaterial = material as PatchedMeshStandardMaterial
+      const standardMaterial = material as ProjectorMaterial
       const perMeshUniforms = standardMaterial.userData.projectorPerMeshUniforms
       if (!perMeshUniforms) {
         return
@@ -134,7 +135,13 @@ export function useLayerSlabs({
     }
 
     return mesh
-  }, [settings.surfaceThickness, sharedMaterialRef, layerSpacingScale])
+  }, [
+    settings.surfaceThickness,
+    sharedMaterialRef,
+    layerSpacingScale,
+    settings.shadowsEnabled,
+    settings.directionalLightEnabled,
+  ])
 
   useEffect(() => {
     const layersChanged = previousLayersRef.current !== layers
@@ -241,6 +248,8 @@ export function useLayerSlabs({
     settings.minZoomDistance,
     settings.maxZoomDistance,
     settings.surfaceThickness,
+    settings.shadowsEnabled,
+    settings.directionalLightEnabled,
     settings.showGrid,
     settings.gridSize,
     settings.showAxes,

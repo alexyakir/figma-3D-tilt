@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import { AxesHelper, BoxHelper, GridHelper, Mesh, Scene } from "three"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
 
@@ -22,8 +22,8 @@ interface SpatialReferenceOptions {
 }
 
 export function useSpatialReferenceGrid(
-  sceneRef: MutableRefObject<Scene | null>,
-  layerIdToMeshMap: MutableRefObject<Map<string, Mesh>>
+  sceneRef: RefObject<Scene | null>,
+  layerIdToMeshMap: RefObject<Map<string, Mesh>>
 ) {
   const gridRef = useRef<GridHelper | null>(null)
   const axesRef = useRef<AxesHelper | null>(null)

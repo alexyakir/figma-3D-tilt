@@ -1,5 +1,14 @@
-import type { MeshStandardMaterial, Texture, Color, Matrix4, Vector3 } from "three"
+import type {
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  MeshStandardMaterial,
+  Texture,
+  Color,
+  Matrix4,
+  Vector3,
+} from "three"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
+import type { MaterialVariant } from "../../utils/3d-visualization-styling"
 
 /**
  * Pure visualization component - renders 3D scene from Figma layer data
@@ -26,14 +35,19 @@ export type ProjectorUniforms = {
   uProjectorIntensity: { value: number }
   uProjectorFlipY: { value: boolean }
   uProjectorViewProjection: { value: Matrix4 }
-  uProjectorForwardView: { value: Vector3 }
+  uProjectorForwardWorld: { value: Vector3 }
   uProjectorFacingMinDot: { value: number }
   uProjectorFacingSmooth: { value: number }
   uProjectorDepthBias: { value: number }
 }
 
-export type PatchedMeshStandardMaterial = MeshStandardMaterial & {
+export type ProjectorMaterial = (
+  | MeshBasicMaterial
+  | MeshLambertMaterial
+  | MeshStandardMaterial
+) & {
   userData: MeshStandardMaterial["userData"] & {
+    materialVariant?: MaterialVariant
     projectorPerMeshUniforms?: {
       baseColor: { value: Color }
       baseOpacity: { value: number }

@@ -8,7 +8,7 @@ import {
   TextureLoader,
   WebGLRenderer,
 } from "three"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
 import type { ProjectorUniforms } from "./tilt-viewer.types"
 
@@ -17,10 +17,10 @@ export const EMPTY_PROJECTOR_TEXTURE = new Texture()
 interface UseFrontProjectionOptions {
   projectorImageUrl: string | null
   settings: SceneSettings
-  rendererRef: MutableRefObject<WebGLRenderer | null>
-  projectorUniformsRef: MutableRefObject<ProjectorUniforms>
-  projectorTextureLoaderRef: MutableRefObject<TextureLoader>
-  projectorTextureRef: MutableRefObject<Texture | null>
+  rendererRef: RefObject<WebGLRenderer | null>
+  projectorUniformsRef: RefObject<ProjectorUniforms>
+  projectorTextureLoaderRef: RefObject<TextureLoader>
+  projectorTextureRef: RefObject<Texture | null>
 }
 
 export function useFrontProjectionTexture({

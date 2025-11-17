@@ -6,11 +6,11 @@ const projectorViewMatrix = new Matrix4()
 
 export function updateProjectorUniforms(
   projector: OrthographicCamera,
-  camera: PerspectiveCamera,
+  _camera: PerspectiveCamera,
   uniforms: ProjectorUniforms
 ): void {
   projector.updateMatrixWorld(true)
-  camera.updateMatrixWorld(true)
+  _camera.updateMatrixWorld(true)
 
   projectorViewMatrix.multiplyMatrices(
     projector.projectionMatrix,
@@ -19,7 +19,6 @@ export function updateProjectorUniforms(
   uniforms.uProjectorViewProjection.value.copy(projectorViewMatrix)
 
   projector.getWorldDirection(projectorForwardTempWorld)
-  projectorForwardTempWorld.applyMatrix4(camera.matrixWorldInverse).normalize()
-  uniforms.uProjectorForwardView.value.copy(projectorForwardTempWorld)
+  uniforms.uProjectorForwardWorld.value.copy(projectorForwardTempWorld.normalize())
 }
 
