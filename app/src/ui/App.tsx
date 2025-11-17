@@ -97,11 +97,6 @@ function App({ className }: { className?: string }) {
     }
   }, [])
 
-  const handleFocusedLayerChange = (_layerId: string | null) => {
-    // Focus state is managed by TiltViewer component
-    // Placeholder for future features (e.g., showing info panel for focused layer)
-  }
-
   const handleRequestRender3D = () => {
     setShouldRender3D(true)
   }
@@ -112,56 +107,54 @@ function App({ className }: { className?: string }) {
   const isReadyToVisualize = !hasNoSelection && !shouldRender3D
   const isRendering3D = !hasNoSelection && shouldRender3D
 
+  const shouldShowEmptyState = isInitializing || hasNoSelection || isReadyToVisualize
+
+  let headerMedia = null
+  let headerTitle = ""
+  let headerDescription = ""
+  let content = null
+
+  if (isInitializing) {
+    headerMedia = (
+      <EmptyMedia variant="icon">
+        <Spinner />
+      </EmptyMedia>
+    )
+    headerTitle = "Loading plugin..."
+  } else if (hasNoSelection) {
+    headerTitle = "No Selection"
+    headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
+  } else if (isReadyToVisualize) {
+    headerTitle = "Ready to Visualize"
+    headerDescription = `${layers.length} layers detected in selected frame`
+    content = (
+      <EmptyContent>
+        <Button onClick={handleRequestRender3D} size="lg">
+          <Box />
+          View in 3D
+        </Button>
+      </EmptyContent>
+    )
+  }
+
   return (
     <div className={className}>
-      {(isInitializing || hasNoSelection || isReadyToVisualize) && (() => {
-        // Determine content for the empty state
-        let headerMedia = null
-        let headerTitle = ""
-        let headerDescription = ""
-        let content = null
-
-        if (isInitializing) {
-          headerMedia = (
-            <EmptyMedia variant="icon">
-              <Spinner />
-            </EmptyMedia>
-          )
-          headerTitle = "Loading plugin..."
-        } else if (hasNoSelection) {
-          headerTitle = "No Selection"
-          headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
-        } else if (isReadyToVisualize) {
-          headerTitle = "Ready to Visualize"
-          headerDescription = `${layers.length} layers detected in selected frame`
-          content = (
-            <EmptyContent>
-              <Button onClick={handleRequestRender3D} size="lg">
-                <Box />
-                View in 3D
-              </Button>
-            </EmptyContent>
-          )
-        }
-
-        return (
-          <Empty>
-            <EmptyHeader>
-              {headerMedia}
-              <EmptyTitle>{headerTitle}</EmptyTitle>
-              {headerDescription && <EmptyDescription>{headerDescription}</EmptyDescription>}
-            </EmptyHeader>
-            {content}
-          </Empty>
-        )
-      })()}
+      {shouldShowEmptyState && (
+        <Empty>
+          <EmptyHeader>
+            {headerMedia}
+            <EmptyTitle>{headerTitle}</EmptyTitle>
+            {headerDescription && <EmptyDescription>{headerDescription}</EmptyDescription>}
+          </EmptyHeader>
+          {content}
+        </Empty>
+      )}
 
       {isRendering3D && (
         <TiltViewer
           layers={layers}
           selectedRootIds={selectedRootIds}
           projectorImageUrl={projectorImageUrl}
-          onFocusedLayerChange={handleFocusedLayerChange}
         />
       )}
     </div>

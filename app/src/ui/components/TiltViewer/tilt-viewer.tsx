@@ -28,6 +28,7 @@ import {
   LinearMipmapLinearFilter,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+import type GUI from "lil-gui"
 import type { TiltViewerProps } from "./tilt-viewer.types"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import {
@@ -42,7 +43,6 @@ import {
   type SceneSettings,
   cloneSceneSettings,
 } from "../../utils/3d-visualization-styling"
-import { createDevGUI } from "../../utils/3d-visualization-styling-gui"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
@@ -58,6 +58,23 @@ const projectorFitBox = new Box3()
 const projectorFitSize = new Vector3()
 const projectorFitCenter = new Vector3()
 const projectorForwardTempWorld = new Vector3()
+
+type ProjectorPerMeshUniformHandles = {
+  baseColor: { value: Color }
+  baseOpacity: { value: number }
+}
+
+type PatchedMeshStandardMaterial = MeshStandardMaterial & {
+  userData: MeshStandardMaterial["userData"] & {
+    projectorPerMeshUniforms?: ProjectorPerMeshUniformHandles
+  }
+}
+
+type LayerMeshUserData = {
+  layerId: string
+  baseColor: Color | null
+  baseOpacity: number
+}
 type ProjectorUniforms = {
   uProjectorTexture: { value: Texture }
   uProjectorEnabled: { value: boolean }
@@ -73,7 +90,6 @@ export function TiltViewer({
   layers,
   selectedRootIds,
   projectorImageUrl,
-  onFocusedLayerChange,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -84,7 +100,7 @@ export function TiltViewer({
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const animationFrameRef = useRef<number>(0)
-  const guiRef = useRef<ReturnType<typeof createDevGUI> | null>(null)
+  const guiRef = useRef<GUI | null>(null)
 
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
@@ -162,7 +178,43 @@ export function TiltViewer({
       sceneCenter
     )
     mesh.position.copy(position)
-    mesh.userData.layerId = layer.id
+    const meshUserData = mesh.userData as LayerMeshUserData
+    meshUserData.layerId = layer.id
+    if (layer.baseColor) {
+      meshUserData.baseColor = new Color(
+        layer.baseColor.r,
+        layer.baseColor.g,
+        layer.baseColor.b
+      )
+      meshUserData.baseOpacity = layer.baseColor.a
+    } else {
+      meshUserData.baseColor = null
+      meshUserData.baseOpacity = 1
+    }
+
+    mesh.onBeforeRender = function (
+      _renderer,
+      _scene,
+      _camera,
+      _geometry,
+      material,
+      _group
+    ) {
+      const standardMaterial = material as PatchedMeshStandardMaterial
+      const perMeshUniforms = standardMaterial.userData.projectorPerMeshUniforms
+      if (!perMeshUniforms) {
+        return
+      }
+
+      const userData = mesh.userData as LayerMeshUserData
+      if (userData.baseColor) {
+        perMeshUniforms.baseColor.value.copy(userData.baseColor)
+      } else {
+        perMeshUniforms.baseColor.value.copy(standardMaterial.color)
+      }
+
+      perMeshUniforms.baseOpacity.value = userData.baseOpacity
+    }
 
     return mesh
   }, [settings.surfaceThickness])
@@ -172,6 +224,7 @@ export function TiltViewer({
     if (!canvasRef.current) return
 
     const canvas = canvasRef.current
+    const projectorUniforms = projectorUniformsRef.current
     const scene = new Scene()
     const camera = new PerspectiveCamera(
       defaultSettings.cameraFOV,
@@ -208,7 +261,7 @@ export function TiltViewer({
       metalness: defaultSettings.surfaceMetalness,
       roughness: defaultSettings.surfaceRoughness,
     })
-    applyProjectorShaderPatch(sharedMaterial, projectorUniformsRef.current)
+    applyProjectorShaderPatch(sharedMaterial, projectorUniforms)
     sharedMaterialRef.current = sharedMaterial
 
     // Add lights
@@ -267,7 +320,7 @@ export function TiltViewer({
         updateProjectorUniforms(
           projectorCameraRef.current,
           camera,
-          projectorUniformsRef.current
+          projectorUniforms
         )
       }
       controls.update()
@@ -319,8 +372,8 @@ export function TiltViewer({
       sharedMaterialRef.current = null
       projectorTextureRef.current?.dispose()
       projectorTextureRef.current = null
-      projectorUniformsRef.current.uProjectorTexture.value = EMPTY_PROJECTOR_TEXTURE
-      projectorUniformsRef.current.uProjectorEnabled.value = false
+      projectorUniforms.uProjectorTexture.value = EMPTY_PROJECTOR_TEXTURE
+      projectorUniforms.uProjectorEnabled.value = false
       layersGroupRef.current = null
       projectorCameraRef.current = null
     }
@@ -328,14 +381,29 @@ export function TiltViewer({
   
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {
-    if (!guiRef.current) {
+    
+    let cancelled = false
+
+    async function loadDevGui() {
+      if (guiRef.current || cancelled) {
+        return
+      }
+
+      const { createDevGUI } = await import("../../utils/3d-visualization-styling-gui")
+      if (cancelled) {
+        return
+      }
+
       const guiSettings = cloneSceneSettings(defaultSettings)
       guiRef.current = createDevGUI(guiSettings, (newSettings) => {
         setSettings(cloneSceneSettings(newSettings))
       })
     }
-    
+
+    loadDevGui()
+
     return () => {
+      cancelled = true
       if (guiRef.current) {
         guiRef.current.destroy()
         guiRef.current = null
@@ -643,16 +711,14 @@ export function TiltViewer({
         const intersectedMesh = intersects[0].object as Mesh
         const layerId = intersectedMesh.userData.layerId as string
         setFocusedLayerId(layerId)
-        onFocusedLayerChange?.(layerId)
       } else {
         setFocusedLayerId(null)
-        onFocusedLayerChange?.(null)
       }
     }
 
     canvas.addEventListener("click", handleClick)
     return () => canvas.removeEventListener("click", handleClick)
-  }, [onFocusedLayerChange])
+  }, [])
 
   return (
     <div className={compKey}>
@@ -672,6 +738,7 @@ function applyProjectorShaderPatch(
   material: MeshStandardMaterial,
   uniforms: ProjectorUniforms
 ): void {
+  const patchedMaterial = material as PatchedMeshStandardMaterial
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uProjectorTexture = uniforms.uProjectorTexture
     shader.uniforms.uProjectorEnabled = uniforms.uProjectorEnabled
@@ -681,6 +748,14 @@ function applyProjectorShaderPatch(
     shader.uniforms.uProjectorForwardView = uniforms.uProjectorForwardView
     shader.uniforms.uProjectorFacingMinDot = uniforms.uProjectorFacingMinDot
     shader.uniforms.uProjectorFacingSmooth = uniforms.uProjectorFacingSmooth
+    const baseColorUniform = { value: material.color.clone() }
+    const baseOpacityUniform = { value: 1 }
+    shader.uniforms.uBaseColor = baseColorUniform
+    shader.uniforms.uBaseOpacity = baseOpacityUniform
+    patchedMaterial.userData.projectorPerMeshUniforms = {
+      baseColor: baseColorUniform,
+      baseOpacity: baseOpacityUniform,
+    }
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -719,6 +794,8 @@ function applyProjectorShaderPatch(
         uniform float uProjectorFacingSmooth;
         uniform mat4 uProjectorViewProjection;
         uniform vec3 uProjectorForwardView;
+        uniform vec3 uBaseColor;
+        uniform float uBaseOpacity;
         varying vec3 vWorldPosition;
         varying vec3 vViewNormal;
       `
@@ -727,6 +804,8 @@ function applyProjectorShaderPatch(
         "#include <map_fragment>",
         `
         #include <map_fragment>
+        diffuseColor.rgb = uBaseColor;
+        diffuseColor.a *= uBaseOpacity;
         if (uProjectorEnabled) {
           vec4 projectorClip = uProjectorViewProjection * vec4(vWorldPosition, 1.0);
           vec3 projectorNdc = projectorClip.xyz / projectorClip.w;

@@ -1,4 +1,4 @@
-import type { FigmaLayer } from "../../shared/types/figma-layer"
+import type { FigmaLayer, SerializedColor } from "../../shared/types/figma-layer"
 import {
   HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
   PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS,
@@ -90,6 +90,38 @@ function extractRenderBounds(figmaNode: SceneNode): Rect | null {
   return null
 }
 
+function nodeSupportsFills(figmaNode: SceneNode): figmaNode is SceneNode & GeometryMixin {
+  return "fills" in figmaNode
+}
+
+function extractBaseColor(figmaNode: SceneNode): SerializedColor | null {
+  if (!nodeSupportsFills(figmaNode)) {
+    return null
+  }
+
+  const fills = figmaNode.fills
+  if (!Array.isArray(fills)) {
+    return null
+  }
+
+  for (let index = fills.length - 1; index >= 0; index -= 1) {
+    const paint = fills[index]
+    if (paint.type !== "SOLID" || paint.visible === false || !paint.color) {
+      continue
+    }
+
+    const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
+    return {
+      r: paint.color.r,
+      g: paint.color.g,
+      b: paint.color.b,
+      a: opacity,
+    }
+  }
+
+  return null
+}
+
 /**
  * Checks if two rectangular bounds overlap.
  */
@@ -154,6 +186,7 @@ function serializeLayer(
     paintOrder: paintOrder,
     parentIsAutoLayout: parentIsAutoLayout,
     depth: depth,
+    baseColor: extractBaseColor(figmaNode),
   }
 }
 
@@ -284,7 +317,6 @@ function applyPaintOrderElevation(layers: FigmaLayer[]): void {
     const siblingsSorted = [...siblings].sort((a, b) => a.paintOrder - b.paintOrder)
     const slotAssignments = new Map<string, number>()
     let hasOverlap = false
-    const overlappingPairs: Array<{ layer1: string; layer2: string }> = []
 
     for (let i = 0; i < siblingsSorted.length; i++) {
       const current = siblingsSorted[i]
@@ -298,7 +330,6 @@ function applyPaintOrderElevation(layers: FigmaLayer[]): void {
 
         if (boundsOverlap(current.renderBounds, previous.renderBounds)) {
           hasOverlap = true
-          overlappingPairs.push({ layer1: previous.name, layer2: current.name })
           usedSlots.add(slotAssignments.get(previous.id) ?? 0)
         }
       }
@@ -311,9 +342,6 @@ function applyPaintOrderElevation(layers: FigmaLayer[]): void {
     }
 
     if (!hasOverlap) {
-      console.log(`Skipped elevation for ${siblings.length} siblings in parent ${parentId} (${parentLayer?.name ?? "unknown"}): no overlap`,
-        siblings.map(s => s.name)
-      )
       continue
     }
 
@@ -324,18 +352,6 @@ function applyPaintOrderElevation(layers: FigmaLayer[]): void {
       layer.depth = originDepth + elevationOffset
     })
 
-    console.log(
-      `Applied paint order elevation to ${siblings.length} siblings in parent ${parentId}:`,
-      siblingsSorted.map((layer) => ({
-        name: layer.name,
-        paintOrder: layer.paintOrder,
-        slotIndex: slotAssignments.get(layer.id) ?? 0,
-        depth: layer.depth,
-      })),
-      `Overlapping pairs: ${overlappingPairs
-        .map(p => `${p.layer1} <-> ${p.layer2}`)
-        .join(", ")}`
-    )
   }
 }
 

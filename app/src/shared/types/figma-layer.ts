@@ -18,6 +18,13 @@
  * 
  * Use dot notation for clarity: FigmaLayer.id, FigmaLayer.bounds, etc.
  */
+export interface SerializedColor {
+  r: number
+  g: number
+  b: number
+  a: number
+}
+
 export interface FigmaLayer {
   /** Unique identifier assigned by Figma to this layer */
   id: string
@@ -77,4 +84,9 @@ export interface FigmaLayer {
   /** Computed Z-depth in 3D space (in Three.js units) */
   depth: number
 
+  /**
+   * Dominant solid fill color extracted from Figma.
+   * Null if the layer has no solid fills or relies on images/gradients/effects.
+   */
+  baseColor: SerializedColor | null
 }

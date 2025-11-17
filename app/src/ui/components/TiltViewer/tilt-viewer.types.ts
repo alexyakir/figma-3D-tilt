@@ -9,5 +9,4 @@ export interface TiltViewerProps {
   layers: FigmaLayer[]
   selectedRootIds: string[]
   projectorImageUrl: string | null
-  onFocusedLayerChange?: (layerId: string | null) => void
 }
