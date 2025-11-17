@@ -2,19 +2,24 @@ import { useEffect } from "react"
 import type { MutableRefObject, RefObject } from "react"
 import type GUI from "lil-gui"
 import {
+  ACESFilmicToneMapping,
   AmbientLight,
   Color,
+  DepthTexture,
   DirectionalLight,
   Group,
+  MeshDepthMaterial,
   MeshStandardMaterial,
+  NoBlending,
   OrthographicCamera,
+  PCFSoftShadowMap,
   PerspectiveCamera,
   Scene,
-  WebGLRenderer,
-  PCFSoftShadowMap,
-  SRGBColorSpace,
-  ACESFilmicToneMapping,
   Texture,
+  WebGLRenderTarget,
+  WebGLRenderer,
+  SRGBColorSpace,
+  NearestFilter,
 } from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { ProjectorUniforms } from "./tilt-viewer.types"
@@ -22,6 +27,8 @@ import { defaultSettings } from "../../utils/3d-visualization-styling"
 import { applyProjectorShaderPatch } from "./webgl/projector-shader"
 import { updateProjectorUniforms } from "./webgl/projector-uniforms"
 import { EMPTY_PROJECTOR_TEXTURE } from "./use-front-projection"
+
+const PROJECTOR_DEPTH_TEXTURE_SIZE = 2048
 
 type LightHandles = {
   ambient: AmbientLight | null
@@ -83,6 +90,27 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
       alpha: true,
     })
 
+    const projectorDepthMaterial = new MeshDepthMaterial()
+    projectorDepthMaterial.colorWrite = false
+    projectorDepthMaterial.blending = NoBlending
+
+    const projectorDepthTarget = new WebGLRenderTarget(
+      PROJECTOR_DEPTH_TEXTURE_SIZE,
+      PROJECTOR_DEPTH_TEXTURE_SIZE,
+      {
+        minFilter: NearestFilter,
+        magFilter: NearestFilter,
+        depthBuffer: true,
+        stencilBuffer: false,
+      }
+    )
+    projectorDepthTarget.depthTexture = new DepthTexture(
+      PROJECTOR_DEPTH_TEXTURE_SIZE,
+      PROJECTOR_DEPTH_TEXTURE_SIZE
+    )
+    projectorUniforms.uProjectorDepthTexture.value =
+      projectorDepthTarget.depthTexture
+
     renderer.setSize(canvas.clientWidth, canvas.clientHeight)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.shadowMap.enabled = true
@@ -97,6 +125,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     layersGroupRef.current = layersGroup
 
     const projectorCamera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 1000)
+    projectorCamera.layers.set(1)
     scene.add(projectorCamera)
     projectorCameraRef.current = projectorCamera
 
@@ -157,12 +186,25 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
 
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate)
-      if (projectorCameraRef.current) {
+      const projectorCameraInstance = projectorCameraRef.current
+      if (projectorCameraInstance) {
         updateProjectorUniforms(
-          projectorCameraRef.current,
+          projectorCameraInstance,
           camera,
-          projectorUniformsRef.current
+          projectorUniforms
         )
+
+        if (projectorUniforms.uProjectorEnabled.value) {
+          const previousOverride = scene.overrideMaterial
+          const previousTarget = renderer.getRenderTarget()
+
+          scene.overrideMaterial = projectorDepthMaterial
+          renderer.setRenderTarget(projectorDepthTarget)
+          renderer.clear()
+          renderer.render(scene, projectorCameraInstance)
+          renderer.setRenderTarget(previousTarget)
+          scene.overrideMaterial = previousOverride
+        }
       }
       controls.update()
       renderer.render(scene, camera)
@@ -199,6 +241,8 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
       cancelAnimationFrame(animationFrameId)
       controls.dispose()
       renderer.dispose()
+      projectorDepthMaterial.dispose()
+      projectorDepthTarget.dispose()
       if (guiRef.current) {
         guiRef.current.destroy()
         guiRef.current = null
@@ -208,8 +252,9 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
       sharedMaterialRef.current = null
       projectorTextureRef.current?.dispose()
       projectorTextureRef.current = null
-      projectorUniformsRef.current.uProjectorTexture.value = EMPTY_PROJECTOR_TEXTURE
-      projectorUniformsRef.current.uProjectorEnabled.value = false
+      projectorUniforms.uProjectorTexture.value = EMPTY_PROJECTOR_TEXTURE
+      projectorUniforms.uProjectorDepthTexture.value = EMPTY_PROJECTOR_TEXTURE
+      projectorUniforms.uProjectorEnabled.value = false
       layersGroupRef.current = null
       projectorCameraRef.current = null
       sceneRef.current = null
@@ -218,7 +263,21 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
       controlsRef.current = null
       lightsRef.current = { ambient: null, directional: null }
     }
-  }, [canvasRef, guiRef, projectorUniformsRef, projectorTextureRef, removeFocusOverlay])
+  }, [
+    canvasRef,
+    guiRef,
+    projectorUniformsRef,
+    projectorTextureRef,
+    removeFocusOverlay,
+    sceneRef,
+    cameraRef,
+    rendererRef,
+    controlsRef,
+    layersGroupRef,
+    lightsRef,
+    sharedMaterialRef,
+    projectorCameraRef,
+  ])
 
   return options
 }

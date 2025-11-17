@@ -39,6 +39,7 @@ import { useLayerFocus } from "./use-layer-focus"
 
 const PROJECTOR_FACING_MIN_DOT = defaultSettings.projectorFacingMinDot
 const PROJECTOR_FACING_SMOOTH = defaultSettings.projectorFacingSmooth
+const PROJECTOR_DEPTH_BIAS = 0.002
 
 export function TiltViewer({
   layers,
@@ -67,6 +68,7 @@ export function TiltViewer({
   const projectorCameraRef = useRef<OrthographicCamera | null>(null)
   const projectorUniformsRef = useRef<ProjectorUniforms>({
     uProjectorTexture: { value: EMPTY_PROJECTOR_TEXTURE },
+    uProjectorDepthTexture: { value: EMPTY_PROJECTOR_TEXTURE },
     uProjectorEnabled: { value: false },
     uProjectorIntensity: { value: 1 },
     uProjectorFlipY: { value: false },
@@ -74,6 +76,7 @@ export function TiltViewer({
     uProjectorForwardView: { value: new Vector3(0, 0, -1) },
     uProjectorFacingMinDot: { value: PROJECTOR_FACING_MIN_DOT },
     uProjectorFacingSmooth: { value: PROJECTOR_FACING_SMOOTH },
+    uProjectorDepthBias: { value: PROJECTOR_DEPTH_BIAS },
   })
   const projectorTextureLoaderRef = useRef(new TextureLoader())
   const projectorTextureRef = useRef<Texture | null>(null)

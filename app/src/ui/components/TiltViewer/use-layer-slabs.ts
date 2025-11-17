@@ -85,6 +85,7 @@ export function useLayerSlabs({
     const mesh = new Mesh(geometry, sharedMaterial)
     mesh.castShadow = true
     mesh.receiveShadow = true
+    mesh.layers.enable(1)
 
     const center = getLayerMeshCenter(layer)
     const scaledDepth = center.z * layerSpacingScale

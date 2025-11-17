@@ -2,6 +2,7 @@ import { Color, Matrix4, MeshStandardMaterial, Texture, Vector3 } from "three"
 
 export type ProjectorUniformHandles = {
   uProjectorTexture: { value: Texture }
+  uProjectorDepthTexture: { value: Texture }
   uProjectorEnabled: { value: boolean }
   uProjectorIntensity: { value: number }
   uProjectorFlipY: { value: boolean }
@@ -9,6 +10,7 @@ export type ProjectorUniformHandles = {
   uProjectorForwardView: { value: Vector3 }
   uProjectorFacingMinDot: { value: number }
   uProjectorFacingSmooth: { value: number }
+  uProjectorDepthBias: { value: number }
 }
 
 type ProjectorPerMeshUniforms = {
@@ -29,6 +31,7 @@ export function applyProjectorShaderPatch(
   const patchedMaterial = material as PatchedMeshStandardMaterial
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uProjectorTexture = uniforms.uProjectorTexture
+    shader.uniforms.uProjectorDepthTexture = uniforms.uProjectorDepthTexture
     shader.uniforms.uProjectorEnabled = uniforms.uProjectorEnabled
     shader.uniforms.uProjectorIntensity = uniforms.uProjectorIntensity
     shader.uniforms.uProjectorFlipY = uniforms.uProjectorFlipY
@@ -36,6 +39,7 @@ export function applyProjectorShaderPatch(
     shader.uniforms.uProjectorForwardView = uniforms.uProjectorForwardView
     shader.uniforms.uProjectorFacingMinDot = uniforms.uProjectorFacingMinDot
     shader.uniforms.uProjectorFacingSmooth = uniforms.uProjectorFacingSmooth
+    shader.uniforms.uProjectorDepthBias = uniforms.uProjectorDepthBias
     const baseColorUniform = { value: material.color.clone() }
     const baseOpacityUniform = { value: 1 }
     shader.uniforms.uBaseColor = baseColorUniform
@@ -75,6 +79,7 @@ export function applyProjectorShaderPatch(
         `
         #include <common>
         uniform sampler2D uProjectorTexture;
+        uniform sampler2D uProjectorDepthTexture;
         uniform bool uProjectorEnabled;
         uniform float uProjectorIntensity;
         uniform bool uProjectorFlipY;
@@ -82,6 +87,7 @@ export function applyProjectorShaderPatch(
         uniform float uProjectorFacingSmooth;
         uniform mat4 uProjectorViewProjection;
         uniform vec3 uProjectorForwardView;
+        uniform float uProjectorDepthBias;
         uniform vec3 uBaseColor;
         uniform float uBaseOpacity;
         varying vec3 vWorldPosition;
@@ -115,8 +121,12 @@ export function applyProjectorShaderPatch(
             NdF
           );
 
+          float projectorDepth = projectorNdc.z * 0.5 + 0.5;
+          float sampledDepth = texture2D(uProjectorDepthTexture, projectorUV).x;
+          float depthVisible = step(projectorDepth - uProjectorDepthBias, sampledDepth);
+
           vec4 projectorSample = texture2D(uProjectorTexture, projectorUV);
-          float projectorMask = inBounds * inDepth * facing;
+          float projectorMask = inBounds * inDepth * facing * depthVisible;
 
           diffuseColor.rgb = mix(
             diffuseColor.rgb,

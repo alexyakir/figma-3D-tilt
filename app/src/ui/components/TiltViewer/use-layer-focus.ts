@@ -1,5 +1,5 @@
+import type { RefObject } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { MutableRefObject, RefObject } from "react"
 import {
   Mesh,
   MeshBasicMaterial,
@@ -12,11 +12,11 @@ import type { SceneSettings } from "../../utils/3d-visualization-styling"
 
 interface UseLayerFocusOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
-  sceneRef: MutableRefObject<Scene | null>
-  cameraRef: MutableRefObject<PerspectiveCamera | null>
-  layerIdToMeshMap: MutableRefObject<Map<string, Mesh>>
-  raycasterRef: MutableRefObject<Raycaster>
-  mouseRef: MutableRefObject<Vector2>
+  sceneRef: RefObject<Scene | null>
+  cameraRef: RefObject<PerspectiveCamera | null>
+  layerIdToMeshMap: RefObject<Map<string, Mesh>>
+  raycasterRef: RefObject<Raycaster>
+  mouseRef: RefObject<Vector2>
   settings: SceneSettings
 }
 

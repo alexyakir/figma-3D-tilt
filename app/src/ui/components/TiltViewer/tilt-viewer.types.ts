@@ -21,6 +21,7 @@ export type LayerMeshUserData = {
 
 export type ProjectorUniforms = {
   uProjectorTexture: { value: Texture }
+  uProjectorDepthTexture: { value: Texture }
   uProjectorEnabled: { value: boolean }
   uProjectorIntensity: { value: number }
   uProjectorFlipY: { value: boolean }
@@ -28,6 +29,7 @@ export type ProjectorUniforms = {
   uProjectorForwardView: { value: Vector3 }
   uProjectorFacingMinDot: { value: number }
   uProjectorFacingSmooth: { value: number }
+  uProjectorDepthBias: { value: number }
 }
 
 export type PatchedMeshStandardMaterial = MeshStandardMaterial & {
