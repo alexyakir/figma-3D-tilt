@@ -47,7 +47,7 @@ import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
 
-const PROJECTOR_MARGIN = 0.05
+const PROJECTOR_MARGIN = 0
 const PROJECTOR_DISTANCE_OFFSET = 2
 const PROJECTOR_FACING_MIN_DOT = defaultSettings.projectorFacingMinDot
 const PROJECTOR_FACING_SMOOTH = defaultSettings.projectorFacingSmooth

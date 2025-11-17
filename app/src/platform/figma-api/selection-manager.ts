@@ -55,7 +55,7 @@ async function sendProjectorImage(rootNode: SceneNode | undefined) {
     const bytes = await rootNode.exportAsync({
       format: "PNG",
       useAbsoluteBounds: true,
-      constraint: { type: "SCALE", value: 1 },
+      constraint: { type: "SCALE", value: 2 },
     })
 
     figma.ui.postMessage({
