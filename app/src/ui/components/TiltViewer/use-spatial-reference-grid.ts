@@ -104,13 +104,14 @@ export function useSpatialReferenceGrid(
       }
 
       // Bounding boxes around each layer (dev only)
-      if (showBoundingBoxes && boundingBoxesRef.current.length === 0) {
+      if (showBoundingBoxes) {
+        disposeBoundingBoxes()
         layerIdToMeshMap.current.forEach((mesh) => {
           const box = new BoxHelper(mesh, 0xffff00)
           scene.add(box)
           boundingBoxesRef.current.push(box)
         })
-      } else if (!showBoundingBoxes && boundingBoxesRef.current.length > 0) {
+      } else if (boundingBoxesRef.current.length > 0) {
         disposeBoundingBoxes()
       }
     },
