@@ -1,23 +1,26 @@
 import type { RefObject } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
+  BoxGeometry,
+  Group,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Raycaster,
   Scene,
+  SphereGeometry,
   Vector2,
 } from "three"
-import type { SceneSettings } from "../../utils/3d-visualization-styling"
+import type { LayerMeshPair } from "./tilt-viewer.types"
 
 interface UseLayerFocusOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
   sceneRef: RefObject<Scene | null>
   cameraRef: RefObject<PerspectiveCamera | null>
-  layerIdToMeshMap: RefObject<Map<string, Mesh>>
+  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
   raycasterRef: RefObject<Raycaster>
   mouseRef: RefObject<Vector2>
-  settings: SceneSettings
+  highlightColor: string
 }
 
 export function useLayerFocus({
@@ -27,18 +30,21 @@ export function useLayerFocus({
   layerIdToMeshMap,
   raycasterRef,
   mouseRef,
-  settings,
+  highlightColor,
 }: UseLayerFocusOptions) {
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
-  const focusOverlayRef = useRef<Mesh | null>(null)
+  const focusOverlayRef = useRef<Group | null>(null)
 
   const removeFocusOverlay = useCallback(() => {
-    const overlay = focusOverlayRef.current
     const scene = sceneRef.current
-    if (overlay && scene) {
-      scene.remove(overlay)
-      overlay.geometry.dispose()
-      ;(overlay.material as MeshBasicMaterial).dispose()
+    if (scene && focusOverlayRef.current) {
+      scene.remove(focusOverlayRef.current)
+      focusOverlayRef.current.traverse((child) => {
+        if (child instanceof Mesh) {
+          child.geometry.dispose()
+          ;(child.material as MeshBasicMaterial).dispose()
+        }
+      })
       focusOverlayRef.current = null
     }
   }, [sceneRef])
@@ -52,30 +58,50 @@ export function useLayerFocus({
       return
     }
 
-    const mesh = layerIdToMeshMap.current.get(focusedLayerId)
-    if (!mesh) {
+    const meshPair = layerIdToMeshMap.current.get(focusedLayerId)
+    if (!meshPair) {
       return
     }
+    const mesh = meshPair.box
+    const geometry = mesh.geometry as BoxGeometry
+    
+    // Create group for spheres
+    const group = new Group()
+    group.position.copy(mesh.position)
+    group.rotation.copy(mesh.rotation)
+    group.scale.copy(mesh.scale)
+    group.renderOrder = 999 // Ensure on top
 
-    const overlayGeometry = mesh.geometry.clone()
-    const overlayMaterial = new MeshBasicMaterial({
-      color: settings.focusedFigmaCanvasLayerColor,
-      opacity: 0.35,
-      transparent: true,
-      depthWrite: false,
+    // Sphere size relative to thickness, or fixed?
+    // Thickness is ~20. Sphere radius 3 looks good.
+    const sphereGeo = new SphereGeometry(3, 16, 16)
+    const sphereMat = new MeshBasicMaterial({ color: highlightColor, depthTest: false })
+
+    const { width, height, depth } = geometry.parameters
+    const hw = width / 2
+    const hh = height / 2
+    const hd = depth / 2
+
+    const corners = [
+      [hw, hh, hd], [hw, hh, -hd], [hw, -hh, hd], [hw, -hh, -hd],
+      [-hw, hh, hd], [-hw, hh, -hd], [-hw, -hh, hd], [-hw, -hh, -hd]
+    ]
+
+    corners.forEach(([x, y, z]) => {
+      const s = new Mesh(sphereGeo, sphereMat)
+      s.position.set(x, y, z)
+      group.add(s)
     })
-    const overlayMesh = new Mesh(overlayGeometry, overlayMaterial)
-    overlayMesh.position.copy(mesh.position)
-    overlayMesh.rotation.copy(mesh.rotation)
-    overlayMesh.scale.copy(mesh.scale.clone().multiplyScalar(1.02))
-    scene.add(overlayMesh)
-    focusOverlayRef.current = overlayMesh
+
+    scene.add(group)
+    focusOverlayRef.current = group
+
   }, [
     focusedLayerId,
     removeFocusOverlay,
     sceneRef,
     layerIdToMeshMap,
-    settings.focusedFigmaCanvasLayerColor,
+    highlightColor,
   ])
 
   useEffect(() => {
@@ -89,7 +115,9 @@ export function useLayerFocus({
 
       const camera = cameraRef.current
       const raycaster = raycasterRef.current
-      const meshes = Array.from(layerIdToMeshMap.current.values())
+      const meshes = Array.from(layerIdToMeshMap.current.values()).map(
+        (pair) => pair.box
+      )
 
       if (!camera) return
 
@@ -115,4 +143,3 @@ export function useLayerFocus({
     removeFocusOverlay,
   }
 }
-
