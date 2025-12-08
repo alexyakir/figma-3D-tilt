@@ -21,6 +21,8 @@ interface UseLayerFocusOptions {
   raycasterRef: RefObject<Raycaster>
   mouseRef: RefObject<Vector2>
   highlightColor: string
+  externalFocusedLayerId?: string | null
+  onFocusChange?: (layerId: string | null) => void
 }
 
 export function useLayerFocus({
@@ -31,9 +33,29 @@ export function useLayerFocus({
   raycasterRef,
   mouseRef,
   highlightColor,
+  externalFocusedLayerId,
+  onFocusChange,
 }: UseLayerFocusOptions) {
-  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
+  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(
+    typeof externalFocusedLayerId !== "undefined" ? externalFocusedLayerId : null
+  )
   const focusOverlayRef = useRef<Group | null>(null)
+
+  useEffect(() => {
+    if (typeof externalFocusedLayerId === "undefined") {
+      return
+    }
+
+    setFocusedLayerId(externalFocusedLayerId ?? null)
+  }, [externalFocusedLayerId])
+
+  const updateFocus = useCallback(
+    (nextLayerId: string | null) => {
+      setFocusedLayerId(nextLayerId)
+      onFocusChange?.(nextLayerId)
+    },
+    [onFocusChange]
+  )
 
   const removeFocusOverlay = useCallback(() => {
     const scene = sceneRef.current
@@ -127,15 +149,15 @@ export function useLayerFocus({
       if (intersects.length > 0) {
         const intersectedMesh = intersects[0].object as Mesh
         const layerId = intersectedMesh.userData.layerId as string
-        setFocusedLayerId(layerId)
+        updateFocus(layerId)
       } else {
-        setFocusedLayerId(null)
+        updateFocus(null)
       }
     }
 
     canvas.addEventListener("click", handleClick)
     return () => canvas.removeEventListener("click", handleClick)
-  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap])
+  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap, updateFocus])
 
   return {
     focusedLayerId,

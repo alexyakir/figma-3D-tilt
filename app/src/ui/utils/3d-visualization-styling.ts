@@ -1,5 +1,3 @@
-import { HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS } from "../../shared/constants"
-
 /**
  * 3D Visualization Styling Configuration
  * 

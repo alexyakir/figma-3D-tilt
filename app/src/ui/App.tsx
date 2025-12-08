@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { Spinner } from "./components/shadcn/spinner"
 import { TiltViewer } from "./components/TiltViewer"
 import { Button } from "./components/shadcn/button"
@@ -16,6 +16,8 @@ import type {
   LayersNotification,
   ProjectorImageNotification,
   SelectionChangedNotification,
+  SelectLayerRequest,
+  TiltViewerStateRequest,
 } from "../shared/messages"
 import type { FigmaLayer } from "../shared/types/figma-layer"
 import "./app.scss"
@@ -30,7 +32,22 @@ function App({ className }: { className?: string }) {
   const [layerSpacingScale, setLayerSpacingScale] = useState<number>(
     DEFAULT_LAYER_SPACING_SCALE
   )
+  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const projectorImageObjectUrlRef = useRef<string | null>(null)
+  const layersRef = useRef<FigmaLayer[]>([])
+  const isRendering3DRef = useRef(false)
+  const lastRenderStateSentRef = useRef<boolean | null>(null)
+
+  const postToPlugin = useCallback(
+    (pluginMessage: SelectLayerRequest | TiltViewerStateRequest) => {
+      if (typeof parent === "undefined" || parent === window) {
+        return
+      }
+
+      parent.postMessage({ pluginMessage }, "*")
+    },
+    []
+  )
 
   // Stop loading after initial mount
   useEffect(() => {
@@ -71,20 +88,29 @@ function App({ className }: { className?: string }) {
         const notification = msg as SelectionChangedNotification
 
         if (notification.payload.count === 0) {
+          layersRef.current = []
           setLayers([])
           setSelectedRootIds([])
+          setShouldRender3D(false)
+          setFocusedLayerId(null)
+          return
+        }
+
+        if (isRendering3DRef.current && layersRef.current.length > 0) {
+          const nextFocusedId = notification.payload.selectedNodeIds?.[0] ?? null
+          setFocusedLayerId(nextFocusedId ?? null)
         }
 
         return
       }
 
-      // Handle serialized layer data from selection
       if (msg?.type === "layers") {
         const notification = msg as LayersNotification
 
+        layersRef.current = notification.payload.layers
         setLayers(notification.payload.layers)
         setSelectedRootIds(notification.payload.selectedRootIds)
-        // Reset 3D render state when new data arrives
+        setFocusedLayerId(null)
         setShouldRender3D(false)
         setLayerSpacingScale(DEFAULT_LAYER_SPACING_SCALE)
       }
@@ -103,6 +129,10 @@ function App({ className }: { className?: string }) {
     }
   }, [])
 
+  useEffect(() => {
+    layersRef.current = layers
+  }, [layers])
+
   const handleRequestRender3D = () => {
     setShouldRender3D(true)
   }
@@ -113,7 +143,37 @@ function App({ className }: { className?: string }) {
   const isReadyToVisualize = !hasNoSelection && !shouldRender3D
   const isRendering3D = !hasNoSelection && shouldRender3D
 
+  useEffect(() => {
+    isRendering3DRef.current = isRendering3D
+  }, [isRendering3D])
+
+  useEffect(() => {
+    if (lastRenderStateSentRef.current === isRendering3D) {
+      return
+    }
+
+    lastRenderStateSentRef.current = isRendering3D
+    postToPlugin({
+      type: "tilt-viewer-state",
+      payload: { isRendering3D },
+    })
+  }, [isRendering3D, postToPlugin])
+
   const shouldShowEmptyState = isInitializing || hasNoSelection || isReadyToVisualize
+
+  const handleLayerSelect = useCallback(
+    (layerId: string | null) => {
+      if (!isRendering3D || !layerId || layerId === focusedLayerId) {
+        return
+      }
+
+      postToPlugin({
+        type: "select-layer",
+        payload: { layerId },
+      })
+    },
+    [focusedLayerId, isRendering3D, postToPlugin]
+  )
 
   let headerMedia = null
   let headerTitle = ""
@@ -163,6 +223,8 @@ function App({ className }: { className?: string }) {
             selectedRootIds={selectedRootIds}
             projectorImageUrl={projectorImageUrl}
             layerSpacingScale={layerSpacingScale}
+            focusedLayerId={focusedLayerId}
+            onLayerSelect={handleLayerSelect}
           />
 
           <div className="fixed inset-x-0 bottom-6 z-10 flex justify-center px-6">

@@ -23,7 +23,34 @@ import {
 /**
  * Maximum tree depth to prevent performance issues with deeply nested structures.
  */
-const MAX_TREE_DEPTH = 100
+const MAX_TREE_DEPTH = 1000
+
+type SerializableRect = FigmaLayer["bounds"]
+
+function toSerializableRect(rect: Rect): SerializableRect {
+  return {
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    height: rect.height,
+  }
+}
+
+function intersectRects(rectA: Rect, rectB: Rect): Rect | null {
+  const x1 = Math.max(rectA.x, rectB.x)
+  const y1 = Math.max(rectA.y, rectB.y)
+  const x2 = Math.min(rectA.x + rectA.width, rectB.x + rectB.width)
+  const y2 = Math.min(rectA.y + rectA.height, rectB.y + rectB.height)
+
+  const width = x2 - x1
+  const height = y2 - y1
+
+  if (width <= 0 || height <= 0) {
+    return null
+  }
+
+  return { x: x1, y: y1, width, height }
+}
 
 /**
  * Extracts bounds from a Figma node.
@@ -74,7 +101,7 @@ function isAutoLayoutContainer(figmaNode: SceneNode): boolean {
 
 /**
  * Extracts render bounds from a Figma node for accurate visual overlap detection.
- * Uses absoluteRenderBounds if available (actual visual bounds), falls back to absoluteBoundingBox.
+ * Uses absoluteRenderBounds if available (actual visual bounds, excludes strokes/effects), falls back to absoluteBoundingBox.
  */
 function extractRenderBounds(figmaNode: SceneNode): Rect | null {
   // Prefer absoluteRenderBounds for visual overlap detection (excludes strokes/effects)
@@ -92,6 +119,10 @@ function extractRenderBounds(figmaNode: SceneNode): Rect | null {
 
 function nodeSupportsFills(figmaNode: SceneNode): figmaNode is SceneNode & GeometryMixin {
   return "fills" in figmaNode
+}
+
+function nodeClipsContent(figmaNode: SceneNode): boolean {
+  return "clipsContent" in figmaNode && figmaNode.clipsContent === true
 }
 
 function extractBaseColor(figmaNode: SceneNode): SerializedColor | null {
@@ -151,22 +182,19 @@ function serializeLayer(
   rootId: string,
   paintOrder: number,
   depth: number,
-  parentIsAutoLayout: boolean
+  parentIsAutoLayout: boolean,
+  bounds: Rect,
+  visibleBoundsRect: Rect
 ): FigmaLayer | null {
   // Skip invisible layers
   if (!figmaNode.visible) {
     return null
   }
 
-  // Extract bounds for positioning
-  const bounds = extractBounds(figmaNode)
-  if (!bounds) {
-    console.warn(`Layer ${figmaNode.name} (${figmaNode.id}) has no bounds, skipping`)
-    return null
-  }
-
   // Extract render bounds for accurate visual overlap detection
   const renderBounds = extractRenderBounds(figmaNode) || bounds
+  const clippedRenderBounds =
+    intersectRects(renderBounds, visibleBoundsRect) ?? renderBounds
 
   // Collect child IDs if node has children
   const childIds = hasChildren(figmaNode)
@@ -178,8 +206,9 @@ function serializeLayer(
     name: figmaNode.name,
     rootId: rootId,
     type: figmaNode.type,
-    bounds: bounds,
-    renderBounds: renderBounds,
+    bounds: toSerializableRect(bounds),
+    visibleBounds: toSerializableRect(visibleBoundsRect),
+    renderBounds: toSerializableRect(clippedRenderBounds),
     isVisible: figmaNode.visible,
     parentId: parentId,
     childIds,
@@ -211,7 +240,8 @@ export function buildLayerTree(
     rootId: string,
     paintOrder: number,
     currentLevel: number,
-    parentIsAutoLayout: boolean
+    parentIsAutoLayout: boolean,
+    ancestorClipRect: Rect | null
   ): void {
     // Check depth limit
     if (currentLevel > MAX_TREE_DEPTH) {
@@ -231,13 +261,29 @@ export function buildLayerTree(
     const baseDepth = currentLevel * HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS
 
     // Serialize the current Figma node to transferable layer data
+    const bounds = extractBounds(figmaNode)
+    if (!bounds) {
+      console.warn(`Layer ${figmaNode.name} (${figmaNode.id}) has no bounds, skipping`)
+      return
+    }
+
+    const visibleBoundsRect = ancestorClipRect
+      ? intersectRects(bounds, ancestorClipRect)
+      : bounds
+
+    if (!visibleBoundsRect) {
+      return
+    }
+
     const layer = serializeLayer(
       figmaNode,
       parentId,
       rootId,
       paintOrder,
       baseDepth,
-      parentIsAutoLayout
+      parentIsAutoLayout,
+      bounds,
+      visibleBoundsRect
     )
     if (!layer) {
       return
@@ -250,130 +296,76 @@ export function buildLayerTree(
     const isAutoLayout = isAutoLayoutContainer(figmaNode)
 
     // Process children recursively
+    const childClipRect = nodeClipsContent(figmaNode) ? visibleBoundsRect : ancestorClipRect
+
     if (hasChildren(figmaNode)) {
-      figmaNode.children.forEach((child, index) => {
-        traverse(child, figmaNode.id, rootId, index, currentLevel + 1, isAutoLayout)
-      })
+      const children = figmaNode.children
+      // Iterate backwards (Back-to-Front paint order)
+      // So that when we pack, the "Back" layers get assigned slots first,
+      // and "Front" layers stack on top of them.
+      for (let i = children.length - 1; i >= 0; i--) {
+        const child = children[i]
+        // Figma index i: 0 is Front, Length-1 is Back.
+        // We want paintOrder: 0 is Back, Higher is Front.
+        // So paintOrder = (children.length - 1) - i.
+        const siblingPaintOrder = (children.length - 1) - i
+        traverse(
+          child,
+          figmaNode.id,
+          rootId,
+          siblingPaintOrder,
+          currentLevel + 1,
+          isAutoLayout,
+          childClipRect
+        )
+      }
     }
   }
 
   // Start traversal from root with depth 0 (root has no parent, so parentIsAutoLayout is false)
-  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0, false)
+  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0, false, null)
 
-  // Second pass: Apply paint order elevation for overlapping siblings in non-auto-layout containers
-  applyPaintOrderElevation(result)
+  // Second pass: Assign discrete elevation slots based on paint order + overlap
+  applySmartPaintOrderPacking(result)
 
   return result
 }
 
 /**
- * Applies paint order elevation to siblings that overlap.
- * Only applies to children of non-auto-layout Frames or Groups.
- * Siblings without overlap remain at the same elevation.
+ * Assigns discrete elevation slots using a global paint-order pass.
+ * The final depth for each layer = slot * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS.
  */
-function applyPaintOrderElevation(layers: FigmaLayer[]): void {
-  // Group layers by parent
-  const layersByParent = new Map<string | null, FigmaLayer[]>()
-  for (const layer of layers) {
-    const parentId = layer.parentId
-    if (!layersByParent.has(parentId)) {
-      layersByParent.set(parentId, [])
-    }
-    layersByParent.get(parentId)!.push(layer)
-  }
-
-  // Process each parent's children
-  for (const [parentId, siblings] of layersByParent) {
-    // Need at least 2 siblings to have overlap
-    if (siblings.length < 2) {
-      continue
-    }
-
-    // Skip if parent is auto-layout (paint order doesn't affect elevation)
-    if (siblings[0].parentIsAutoLayout) {
-      continue
-    }
-
-    // Find the parent layer to check if it's a Frame or Group
-    const parentLayer = parentId ? layers.find(l => l.id === parentId) : null
-    // If parent exists in layers, it must be a Frame or Group to apply elevation
-    // If parent doesn't exist (null parentId or not in selection), skip to be safe
-    if (parentId === null) {
-      continue
-    }
-    if (parentLayer && parentLayer.type !== "FRAME" && parentLayer.type !== "GROUP") {
-      continue
-    }
-    // If parentId exists but parentLayer is null, parent is outside selection - skip
-    if (parentId !== null && !parentLayer) {
-      continue
-    }
-
-    const siblingsSorted = [...siblings].sort((a, b) => a.paintOrder - b.paintOrder)
-    const slotAssignments = new Map<string, number>()
-    let hasOverlap = false
-
-    for (let i = 0; i < siblingsSorted.length; i++) {
-      const current = siblingsSorted[i]
-      const usedSlots = new Set<number>()
-
-      for (let j = 0; j < i; j++) {
-        const previous = siblingsSorted[j]
-        if (!slotAssignments.has(previous.id)) {
-          continue
-        }
-
-        if (boundsOverlap(current.renderBounds, previous.renderBounds)) {
-          hasOverlap = true
-          usedSlots.add(slotAssignments.get(previous.id) ?? 0)
-        }
-      }
-
-      let slotIndex = 0
-      while (usedSlots.has(slotIndex)) {
-        slotIndex++
-      }
-      slotAssignments.set(current.id, slotIndex)
-    }
-
-    if (!hasOverlap) {
-      continue
-    }
-
-    siblingsSorted.forEach((layer) => {
-      const slotIndex = slotAssignments.get(layer.id) ?? 0
-      const elevationOffset = slotIndex * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
-
-      applyElevationOffsetToSubtree(layer, layersByParent, elevationOffset)
-    })
-
-  }
-}
-
-/**
- * Applies a depth offset to the specified layer and all of its descendants.
- * Offsets are added to the current depth, preserving previously applied
- * elevations when nested overlapping groups are processed.
- */
-function applyElevationOffsetToSubtree(
-  rootLayer: FigmaLayer,
-  layersByParent: Map<string | null, FigmaLayer[]>,
-  elevationOffset: number
-): void {
-  if (elevationOffset === 0) {
+function applySmartPaintOrderPacking(layers: FigmaLayer[]): void {
+  if (layers.length === 0) {
     return
   }
 
-  const stack: FigmaLayer[] = [rootLayer]
+  const slotById = new Map<string, number>()
 
-  while (stack.length > 0) {
-    const current = stack.pop()!
-    current.depth = current.depth + elevationOffset
+  for (let index = 0; index < layers.length; index += 1) {
+    const current = layers[index]
 
-    const children = layersByParent.get(current.id)
-    if (children) {
-      stack.push(...children)
+    const parentSlot = current.parentId ? slotById.get(current.parentId) : undefined
+    let requiredSlot = typeof parentSlot === "number" ? parentSlot + 1 : 0
+
+    for (let previousIndex = 0; previousIndex < index; previousIndex += 1) {
+      const previous = layers[previousIndex]
+      const previousSlot = slotById.get(previous.id)
+      if (typeof previousSlot !== "number") {
+        continue
+      }
+
+      if (boundsOverlap(current.renderBounds, previous.renderBounds)) {
+        requiredSlot = Math.max(requiredSlot, previousSlot + 1)
+      }
     }
+
+    slotById.set(current.id, requiredSlot)
+  }
+
+  for (const layer of layers) {
+    const slot = slotById.get(layer.id) ?? 0
+    layer.depth = slot * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
   }
 }
 

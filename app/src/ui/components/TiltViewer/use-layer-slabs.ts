@@ -81,8 +81,9 @@ export function useLayerSlabs({
       visibleRects: Rect[]
     ): LayerMeshPair | null => {
       const slabThickness = Math.max(0.1, settings.surfaceThickness)
-      const width = layer.bounds.width
-      const height = layer.bounds.height
+      const geometryBounds = layer.visibleBounds
+      const width = geometryBounds.width
+      const height = geometryBounds.height
 
       // Determine box color and opacity
       // Use baseColor if available, otherwise fallback
@@ -128,7 +129,7 @@ export function useLayerSlabs({
       if (visibleRects.length > 0) {
         const planeGeometry = createFragmentedPlaneGeometry(
           visibleRects,
-          layer.bounds,
+          geometryBounds,
           figmaBounds
         )
         const planeMaterial = new MeshBasicMaterial({
@@ -215,7 +216,7 @@ export function useLayerSlabs({
     
     for (let i = 0; i < layers.length; i++) {
       const current = layers[i]
-      let visibleParts = [current.bounds]
+      let visibleParts = [current.visibleBounds]
       
       const blockers = layers.filter(other => {
         if (other.id === current.id) return false
@@ -227,7 +228,7 @@ export function useLayerSlabs({
       for (const blocker of blockers) {
         const nextParts: Rect[] = []
         for (const part of visibleParts) {
-          nextParts.push(...subtractRect(part, blocker.bounds))
+          nextParts.push(...subtractRect(part, blocker.visibleBounds))
         }
         visibleParts = nextParts
         if (visibleParts.length === 0) break
@@ -477,10 +478,11 @@ function calculateFigmaCanvasBounds(layers: FigmaLayer[]): FigmaCanvasBounds {
   let maxY = -Infinity
 
   for (const layer of layers) {
-    minX = Math.min(minX, layer.bounds.x)
-    minY = Math.min(minY, layer.bounds.y)
-    maxX = Math.max(maxX, layer.bounds.x + layer.bounds.width)
-    maxY = Math.max(maxY, layer.bounds.y + layer.bounds.height)
+    const bounds = layer.visibleBounds
+    minX = Math.min(minX, bounds.x)
+    minY = Math.min(minY, bounds.y)
+    maxX = Math.max(maxX, bounds.x + bounds.width)
+    maxY = Math.max(maxY, bounds.y + bounds.height)
   }
 
   return {

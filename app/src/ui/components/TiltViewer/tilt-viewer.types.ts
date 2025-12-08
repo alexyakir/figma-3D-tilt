@@ -11,6 +11,8 @@ export interface TiltViewerProps {
   selectedRootIds: string[]
   projectorImageUrl: string | null
   layerSpacingScale?: number
+  focusedLayerId?: string | null
+  onLayerSelect?: (layerId: string | null) => void
 }
 
 export type LayerMeshUserData = {

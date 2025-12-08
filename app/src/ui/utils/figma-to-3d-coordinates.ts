@@ -42,10 +42,11 @@ export function calculateSceneBounds(
   let figmaMaxZ = -Infinity
 
   for (const layer of layers) {
-    const left = layer.bounds.x
-    const right = layer.bounds.x + layer.bounds.width
-    const top = layer.bounds.y
-    const bottom = layer.bounds.y + layer.bounds.height
+    const bounds = layer.visibleBounds
+    const left = bounds.x
+    const right = bounds.x + bounds.width
+    const top = bounds.y
+    const bottom = bounds.y + bounds.height
 
     figmaMinX = Math.min(figmaMinX, left)
     figmaMaxX = Math.max(figmaMaxX, right)
@@ -124,9 +125,10 @@ export function figmaToThreeJSCoordinates(
 export function getLayerMeshCenter(
   layer: FigmaLayer
 ): { x: number; y: number; z: number } {
+  const bounds = layer.visibleBounds
   return {
-    x: layer.bounds.x + layer.bounds.width / 2,
-    y: layer.bounds.y + layer.bounds.height / 2,
+    x: bounds.x + bounds.width / 2,
+    y: bounds.y + bounds.height / 2,
     z: layer.depth,
   }
 }

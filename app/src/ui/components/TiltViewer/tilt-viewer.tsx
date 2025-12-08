@@ -35,6 +35,8 @@ export function TiltViewer({
   selectedRootIds,
   projectorImageUrl,
   layerSpacingScale = 0,
+  focusedLayerId = null,
+  onLayerSelect,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -66,7 +68,7 @@ export function TiltViewer({
     return `${count} root layers selected`
   }
 
-  const { focusedLayerId, removeFocusOverlay } = useLayerFocus({
+  const { focusedLayerId: viewerFocusedLayerId, removeFocusOverlay } = useLayerFocus({
     canvasRef,
     sceneRef,
     cameraRef,
@@ -74,6 +76,8 @@ export function TiltViewer({
     raycasterRef,
     mouseRef,
     highlightColor: settings.focusedFigmaCanvasLayerColor,
+    externalFocusedLayerId: focusedLayerId ?? null,
+    onFocusChange: onLayerSelect,
   })
 
   useTiltScene({
@@ -102,7 +106,7 @@ export function TiltViewer({
     updateSpatialReference,
     setGridBottomYPosition,
     primaryColor,
-    focusedLayerId,
+    focusedLayerId: viewerFocusedLayerId,
   })
 
   useFrontProjectionTexture({
