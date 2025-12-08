@@ -81,25 +81,6 @@ function hasChildren(figmaNode: SceneNode): figmaNode is SceneNode & ChildrenMix
 }
 
 /**
- * Checks if a Figma node is a Frame or Group with auto-layout enabled.
- * Note: Only FrameNode has layoutMode; GroupNode never has auto-layout.
- */
-function isAutoLayoutContainer(figmaNode: SceneNode): boolean {
-  // Only FrameNode can have auto-layout
-  if (figmaNode.type !== "FRAME") {
-    return false
-  }
-  
-  // Check if FrameNode has layoutMode property
-  if ("layoutMode" in figmaNode) {
-    const layoutMode = (figmaNode as FrameNode).layoutMode
-    return layoutMode !== "NONE"
-  }
-  
-  return false
-}
-
-/**
  * Extracts render bounds from a Figma node for accurate visual overlap detection.
  * Uses absoluteRenderBounds if available (actual visual bounds, excludes strokes/effects), falls back to absoluteBoundingBox.
  */
@@ -169,6 +150,25 @@ function boundsOverlap(
 }
 
 /**
+ * Determines if a Figma node should be treated as ABSOLUTE positioned.
+ * Checks both the native layoutPositioning property and naming conventions.
+ */
+function isAbsolutePositioned(figmaNode: SceneNode): boolean {
+  // Check native Figma property (layoutPositioning is from AutoLayoutChildrenMixin)
+  if ("layoutPositioning" in figmaNode) {
+    const node = figmaNode as SceneNode & { layoutPositioning: "AUTO" | "ABSOLUTE" }
+    if (node.layoutPositioning === "ABSOLUTE") {
+      return true
+    }
+  }
+  // Fallback to naming convention for state overlays which are typically absolute
+  if (figmaNode.name.includes(":State")) {
+    return true
+  }
+  return false
+}
+
+/**
  * Converts a Figma SceneNode to serializable FigmaLayer data.
  * 
  * INPUT: figmaNode (SceneNode) - Figma's native object with methods
@@ -182,9 +182,9 @@ function serializeLayer(
   rootId: string,
   paintOrder: number,
   depth: number,
-  parentIsAutoLayout: boolean,
   bounds: Rect,
-  visibleBoundsRect: Rect
+  visibleBoundsRect: Rect,
+  floatingAncestorId: string | null
 ): FigmaLayer | null {
   // Skip invisible layers
   if (!figmaNode.visible) {
@@ -201,6 +201,9 @@ function serializeLayer(
     ? figmaNode.children.map((child) => child.id)
     : []
 
+  // Extract layout positioning
+  const layoutPositioning: "AUTO" | "ABSOLUTE" = isAbsolutePositioned(figmaNode) ? "ABSOLUTE" : "AUTO"
+
   return {
     id: figmaNode.id,
     name: figmaNode.name,
@@ -213,7 +216,8 @@ function serializeLayer(
     parentId: parentId,
     childIds,
     paintOrder: paintOrder,
-    parentIsAutoLayout: parentIsAutoLayout,
+    layoutPositioning,
+    floatingAncestorId,
     depth: depth,
     baseColor: extractBaseColor(figmaNode),
   }
@@ -223,6 +227,7 @@ function serializeLayer(
  * Recursively builds a flat array of serialized layer data from a Figma node tree.
  * Preserves parent-child relationships and paint order.
  * Calculates depth based on hierarchy level to maintain clear separation between generations.
+ * Tracks "floating subtrees" - ABSOLUTE layers and their descendants.
  *
  * INPUT: rootFigmaNode (SceneNode) - Usually from figma.currentPage.selection
  * OUTPUT: Array of FigmaLayer objects (serialized, ready for UI)
@@ -240,8 +245,8 @@ export function buildLayerTree(
     rootId: string,
     paintOrder: number,
     currentLevel: number,
-    parentIsAutoLayout: boolean,
-    ancestorClipRect: Rect | null
+    ancestorClipRect: Rect | null,
+    inheritedFloatingAncestorId: string | null
   ): void {
     // Check depth limit
     if (currentLevel > MAX_TREE_DEPTH) {
@@ -275,15 +280,26 @@ export function buildLayerTree(
       return
     }
 
+    // Determine this node's floating ancestor:
+    // - If already inside a floating subtree, inherit that ancestor
+    // - If this node is ABSOLUTE and not inside a floating subtree, it becomes the root
+    // - Otherwise, null (normal flow)
+    const isThisNodeAbsolute = isAbsolutePositioned(figmaNode)
+    const floatingAncestorId = inheritedFloatingAncestorId !== null
+      ? inheritedFloatingAncestorId
+      : isThisNodeAbsolute
+        ? figmaNode.id
+        : null
+
     const layer = serializeLayer(
       figmaNode,
       parentId,
       rootId,
       paintOrder,
       baseDepth,
-      parentIsAutoLayout,
       bounds,
-      visibleBoundsRect
+      visibleBoundsRect,
+      floatingAncestorId
     )
     if (!layer) {
       return
@@ -292,43 +308,81 @@ export function buildLayerTree(
     // Add serialized layer to result
     result.push(layer)
 
-    // Check if this node is an auto-layout container for its children
-    const isAutoLayout = isAutoLayoutContainer(figmaNode)
-
     // Process children recursively
     const childClipRect = nodeClipsContent(figmaNode) ? visibleBoundsRect : ancestorClipRect
 
     if (hasChildren(figmaNode)) {
       const children = figmaNode.children
-      // Iterate backwards (Back-to-Front paint order)
-      // So that when we pack, the "Back" layers get assigned slots first,
-      // and "Front" layers stack on top of them.
-      for (let i = children.length - 1; i >= 0; i--) {
+      // Iterate forwards (Back-to-Front paint order)
+      // Figma's children[0] is the bottom-most layer (Back).
+      // We want to process Back layers first so they establish the "ground"
+      // that Front layers can stack on top of.
+      for (let i = 0; i < children.length; i++) {
         const child = children[i]
-        // Figma index i: 0 is Front, Length-1 is Back.
-        // We want paintOrder: 0 is Back, Higher is Front.
-        // So paintOrder = (children.length - 1) - i.
-        const siblingPaintOrder = (children.length - 1) - i
+        // Paint order 0 = Back.
         traverse(
           child,
           figmaNode.id,
           rootId,
-          siblingPaintOrder,
+          i, // paintOrder
           currentLevel + 1,
-          isAutoLayout,
-          childClipRect
+          childClipRect,
+          floatingAncestorId // Children inherit the floating ancestor
         )
       }
     }
   }
 
-  // Start traversal from root with depth 0 (root has no parent, so parentIsAutoLayout is false)
-  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0, false, null)
+  // Start traversal from root with depth 0, not inside any floating subtree
+  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0, null, null)
 
   // Second pass: Assign discrete elevation slots based on paint order + overlap
   applySmartPaintOrderPacking(result)
 
   return result
+}
+
+/**
+ * Pure predicate: Should 'upper' be forced to sit on top of 'lower'?
+ * 
+ * Implements "Semantic Stacking" with the Floating Subtree Model:
+ * 
+ * 1. Permeability: Flow layers (not in any floating subtree) ignore entire floating
+ *    subtrees. This allows content to "pass through" decorative overlays and state layers.
+ * 
+ * 2. Physical Overlap: If layers share 2D space and aren't permeable, they must stack.
+ * 
+ * 3. Absolute Barrier (scoped): ABSOLUTE layers stack above siblings only within
+ *    the same floating group, preventing aggressive tower-building.
+ */
+function shouldStack(upper: FigmaLayer, lower: FigmaLayer): boolean {
+  // Rule 1: PERMEABILITY - Flow layers ignore entire floating subtrees
+  // If 'upper' is in normal flow (not floating) and 'lower' belongs to a floating subtree,
+  // then 'upper' can pass through - it doesn't need to stack on top.
+  const upperIsFlow = upper.floatingAncestorId === null
+  const lowerIsFloating = lower.floatingAncestorId !== null
+
+  if (upperIsFlow && lowerIsFloating) {
+    return false // Flow content passes through floating decorations
+  }
+
+  // Rule 2: PHYSICAL OVERLAP - Layers occupying the same space must separate
+  // Only checked after permeability is ruled out
+  if (boundsOverlap(upper.renderBounds, lower.renderBounds)) {
+    return true
+  }
+
+  // Rule 3: ABSOLUTE BARRIER (scoped to same floating group)
+  // An ABSOLUTE layer wants to float above its siblings, but only within its own
+  // "float group". This prevents state overlays from building tall towers.
+  const areSiblings = upper.parentId === lower.parentId
+  const sameFloatGroup = upper.floatingAncestorId === lower.floatingAncestorId
+
+  if (areSiblings && sameFloatGroup && upper.layoutPositioning === "ABSOLUTE") {
+    return true
+  }
+
+  return false
 }
 
 /**
@@ -342,20 +396,27 @@ function applySmartPaintOrderPacking(layers: FigmaLayer[]): void {
 
   const slotById = new Map<string, number>()
 
+  // Iterate layers in Paint Order (Bottom to Top)
+  // Because traverse() adds them in that order (Back-to-Front traversal)
   for (let index = 0; index < layers.length; index += 1) {
     const current = layers[index]
 
+    // Determine Base Slot (Top of Parent)
     const parentSlot = current.parentId ? slotById.get(current.parentId) : undefined
-    let requiredSlot = typeof parentSlot === "number" ? parentSlot + 1 : 0
+    // If root (no parent slot), start at 0. If child, start at parent + 1.
+    const baseSlot = typeof parentSlot === "number" ? parentSlot + 1 : 0
+    let requiredSlot = baseSlot
 
+    // Check against all layers below it (previously processed)
     for (let previousIndex = 0; previousIndex < index; previousIndex += 1) {
       const previous = layers[previousIndex]
       const previousSlot = slotById.get(previous.id)
+      
       if (typeof previousSlot !== "number") {
         continue
       }
 
-      if (boundsOverlap(current.renderBounds, previous.renderBounds)) {
+      if (shouldStack(current, previous)) {
         requiredSlot = Math.max(requiredSlot, previousSlot + 1)
       }
     }

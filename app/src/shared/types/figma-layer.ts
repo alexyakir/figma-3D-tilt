@@ -84,8 +84,24 @@ export interface FigmaLayer {
   /** Stacking order within the parent (0 = back, higher = front) */
   paintOrder: number
 
-  /** Whether the parent container uses auto-layout (affects paint order elevation) */
-  parentIsAutoLayout: boolean
+  /**
+   * Layout positioning of the layer.
+   * "ABSOLUTE" means the layer ignores auto-layout and floats relative to the parent.
+   * "AUTO" means the layer participates in the flow or the parent is not an auto-layout frame.
+   */
+  layoutPositioning: "AUTO" | "ABSOLUTE"
+
+  /**
+   * ID of the nearest ABSOLUTE ancestor that establishes a "floating subtree".
+   * 
+   * Used for semantic depth assignment:
+   * - null: Layer is in normal document flow (not inside any floating subtree)
+   * - string: Layer belongs to a floating subtree rooted at this ABSOLUTE ancestor
+   * 
+   * Flow layers ignore entire floating subtrees for stacking purposes,
+   * allowing content to "pass through" floating decorations like state overlays.
+   */
+  floatingAncestorId: string | null
 
   /**
    * Computed Z-depth in 3D space (in Three.js units).
