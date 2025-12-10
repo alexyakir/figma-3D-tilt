@@ -11,6 +11,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "./components/shadcn/empty"
+import { IconMappingTest } from "./components/IconMappingTest"
 import { Box } from "lucide-react"
 import type {
   LayersNotification,
@@ -33,6 +34,7 @@ function App({ className }: { className?: string }) {
     DEFAULT_LAYER_SPACING_SCALE
   )
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
+  const [showIconMappingTest, setShowIconMappingTest] = useState(false)
   const projectorImageObjectUrlRef = useRef<string | null>(null)
   const layersRef = useRef<FigmaLayer[]>([])
   const isRendering3DRef = useRef(false)
@@ -53,6 +55,19 @@ function App({ className }: { className?: string }) {
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 500)
     return () => clearTimeout(timer)
+  }, [])
+
+  // Keyboard shortcut: Cmd+Shift+I to toggle icon mapping test view
+  // Remove this useEffect after icon mapping validation is complete
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey && e.shiftKey && e.key === 'i') {
+        e.preventDefault()
+        setShowIconMappingTest(prev => !prev)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
   useEffect(() => {
@@ -253,6 +268,14 @@ function App({ className }: { className?: string }) {
             </div>
           </div>
         </>
+      )}
+
+      {/* Temporary test view - toggle with Cmd+Shift+I, remove after validation */}
+      {showIconMappingTest && (
+        <IconMappingTest
+          figmaLayers={layers}
+          onClose={() => setShowIconMappingTest(false)}
+        />
       )}
     </div>
   )

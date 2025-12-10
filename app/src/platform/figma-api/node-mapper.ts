@@ -142,6 +142,45 @@ function extractBaseColor(figmaNode: SceneNode): SerializedColor | null {
   return null
 }
 
+// ─── Icon Mapping Property Extractors ────────────────────────────────────────
+
+function extractBooleanOperation(figmaNode: SceneNode): FigmaLayer['booleanOperation'] {
+  if (figmaNode.type !== 'BOOLEAN_OPERATION') return null
+  const boolNode = figmaNode as BooleanOperationNode
+  return boolNode.booleanOperation
+}
+
+function extractLayoutMode(figmaNode: SceneNode): FigmaLayer['layoutMode'] {
+  if (!('layoutMode' in figmaNode)) return null
+  const mode = (figmaNode as FrameNode).layoutMode
+  // Only HORIZONTAL and VERTICAL have icon mappings; NONE and GRID return null
+  if (mode === 'HORIZONTAL' || mode === 'VERTICAL') return mode
+  return null
+}
+
+function extractLayoutWrap(figmaNode: SceneNode): boolean {
+  if (!('layoutWrap' in figmaNode)) return false
+  return (figmaNode as FrameNode).layoutWrap === 'WRAP'
+}
+
+function extractCounterAxisAlign(figmaNode: SceneNode): FigmaLayer['counterAxisAlign'] {
+  if (!('counterAxisAlignItems' in figmaNode)) return null
+  const align = (figmaNode as FrameNode).counterAxisAlignItems
+  // BASELINE only applies to horizontal layouts, treat as MIN for icon purposes
+  return align === 'BASELINE' ? 'MIN' : align
+}
+
+function extractIsMask(figmaNode: SceneNode): boolean {
+  return 'isMask' in figmaNode && (figmaNode as SceneNode & { isMask: boolean }).isMask === true
+}
+
+function extractHasImageFill(figmaNode: SceneNode): boolean {
+  if (!nodeSupportsFills(figmaNode)) return false
+  const fills = figmaNode.fills
+  if (!Array.isArray(fills)) return false
+  return fills.some(paint => paint.type === 'IMAGE' && paint.visible !== false)
+}
+
 /**
  * Checks if two rectangular bounds overlap.
  */
@@ -183,6 +222,7 @@ function isAbsolutePositioned(figmaNode: SceneNode): boolean {
 function serializeLayer(
   figmaNode: SceneNode,
   parentId: string | null,
+  parentType: string | null,
   rootId: string,
   paintOrder: number,
   depth: number,
@@ -224,6 +264,14 @@ function serializeLayer(
     floatingAncestorId,
     depth: depth,
     baseColor: extractBaseColor(figmaNode),
+    // Icon mapping properties
+    booleanOperation: extractBooleanOperation(figmaNode),
+    layoutMode: extractLayoutMode(figmaNode),
+    layoutWrap: extractLayoutWrap(figmaNode),
+    counterAxisAlign: extractCounterAxisAlign(figmaNode),
+    isMask: extractIsMask(figmaNode),
+    hasImageFill: extractHasImageFill(figmaNode),
+    parentType,
   }
 }
 
@@ -246,6 +294,7 @@ export function buildLayerTree(
   function traverse(
     figmaNode: SceneNode,
     parentId: string | null,
+    parentType: string | null,
     rootId: string,
     paintOrder: number,
     currentLevel: number,
@@ -298,6 +347,7 @@ export function buildLayerTree(
     const layer = serializeLayer(
       figmaNode,
       parentId,
+      parentType,
       rootId,
       paintOrder,
       baseDepth,
@@ -341,6 +391,7 @@ export function buildLayerTree(
         traverse(
           child,
           figmaNode.id,
+          figmaNode.type, // Pass current node's type as parentType for children
           rootId,
           i, // paintOrder (now reflects actual paint order)
           currentLevel + 1,
@@ -352,7 +403,7 @@ export function buildLayerTree(
   }
 
   // Start traversal from root with depth 0, not inside any floating subtree
-  traverse(rootFigmaNode, null, rootFigmaNode.id, 0, 0, null, null)
+  traverse(rootFigmaNode, null, null, rootFigmaNode.id, 0, 0, null, null)
 
   // Second pass: Assign discrete elevation slots based on paint order + overlap
   applySmartPaintOrderPacking(result)

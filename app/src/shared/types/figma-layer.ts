@@ -121,4 +121,27 @@ export interface FigmaLayer {
    * Null if the layer has no solid fills or relies on images/gradients/effects.
    */
   baseColor: SerializedColor | null
+
+  // ─── Icon Mapping Properties ───────────────────────────────────────────────
+
+  /** Boolean operation type (only for BOOLEAN_OPERATION nodes) */
+  booleanOperation: 'UNION' | 'SUBTRACT' | 'INTERSECT' | 'EXCLUDE' | null
+
+  /** Auto-layout direction (only for frames with auto-layout enabled) */
+  layoutMode: 'HORIZONTAL' | 'VERTICAL' | null
+
+  /** True when auto-layout frame wraps content */
+  layoutWrap: boolean
+
+  /** Cross-axis alignment in auto-layout frames */
+  counterAxisAlign: 'MIN' | 'CENTER' | 'MAX' | null
+
+  /** FigmaLayer acts as a clipping mask */
+  isMask: boolean
+
+  /** FigmaLayer has an image fill */
+  hasImageFill: boolean
+
+  /** Parent figmaLayer's type (needed for variant detection) */
+  parentType: string | null
 }
