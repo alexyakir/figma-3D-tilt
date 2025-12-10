@@ -81,18 +81,26 @@ function hasChildren(figmaNode: SceneNode): figmaNode is SceneNode & ChildrenMix
 }
 
 /**
- * Extracts render bounds from a Figma node for accurate visual overlap detection.
- * Uses absoluteRenderBounds if available (actual visual bounds, excludes strokes/effects), falls back to absoluteBoundingBox.
+ * Extracts bounds for overlap detection.
+ * 
+ * Uses absoluteBoundingBox (the layer's frame) rather than absoluteRenderBounds
+ * (just the rendered content). This is important for TEXT nodes where
+ * absoluteRenderBounds only covers the visible glyphs, which can be much smaller
+ * than the text frame and cause overlap detection to fail.
+ * 
+ * For robust overlap detection, we want to know if the layer's FRAME overlaps,
+ * not just if the rendered pixels overlap.
  */
 function extractRenderBounds(figmaNode: SceneNode): Rect | null {
-  // Prefer absoluteRenderBounds for visual overlap detection (excludes strokes/effects)
-  if ("absoluteRenderBounds" in figmaNode && figmaNode.absoluteRenderBounds) {
-    return figmaNode.absoluteRenderBounds
-  }
-  
-  // Fallback to absoluteBoundingBox
+  // Use absoluteBoundingBox (the layer's frame) for overlap detection
+  // This catches overlaps even when rendered content (e.g., text glyphs) is smaller
   if (figmaNode.absoluteBoundingBox) {
     return figmaNode.absoluteBoundingBox
+  }
+  
+  // Fallback to absoluteRenderBounds if absoluteBoundingBox is not available
+  if ("absoluteRenderBounds" in figmaNode && figmaNode.absoluteRenderBounds) {
+    return figmaNode.absoluteRenderBounds
   }
   
   return null
@@ -150,20 +158,16 @@ function boundsOverlap(
 }
 
 /**
- * Determines if a Figma node should be treated as ABSOLUTE positioned.
- * Checks both the native layoutPositioning property and naming conventions.
+ * Determines if a Figma node is ABSOLUTE positioned.
+ * 
+ * Only trusts Figma's native layoutPositioning property - the single source of truth.
+ * No heuristics or naming conventions; users control positioning via Figma's UI.
  */
 function isAbsolutePositioned(figmaNode: SceneNode): boolean {
-  // Check native Figma property (layoutPositioning is from AutoLayoutChildrenMixin)
+  // layoutPositioning is from AutoLayoutChildrenMixin - available on children of auto-layout frames
   if ("layoutPositioning" in figmaNode) {
     const node = figmaNode as SceneNode & { layoutPositioning: "AUTO" | "ABSOLUTE" }
-    if (node.layoutPositioning === "ABSOLUTE") {
-      return true
-    }
-  }
-  // Fallback to naming convention for state overlays which are typically absolute
-  if (figmaNode.name.includes(":State")) {
-    return true
+    return node.layoutPositioning === "ABSOLUTE"
   }
   return false
 }
@@ -313,18 +317,32 @@ export function buildLayerTree(
 
     if (hasChildren(figmaNode)) {
       const children = figmaNode.children
-      // Iterate forwards (Back-to-Front paint order)
-      // Figma's children[0] is the bottom-most layer (Back).
-      // We want to process Back layers first so they establish the "ground"
-      // that Front layers can stack on top of.
-      for (let i = 0; i < children.length; i++) {
-        const child = children[i]
-        // Paint order 0 = Back.
+      
+      // Sort children by actual paint order:
+      // In auto-layout frames, ABSOLUTE elements are rendered ON TOP of flow elements,
+      // regardless of their position in the children array.
+      // So we process: flow children first (in array order), then absolute children (in array order).
+      const sortedChildren = [...children].sort((a, b) => {
+        const aIsAbsolute = isAbsolutePositioned(a)
+        const bIsAbsolute = isAbsolutePositioned(b)
+        
+        // Flow elements come before absolute elements
+        if (aIsAbsolute && !bIsAbsolute) return 1  // a (absolute) goes after b (flow)
+        if (!aIsAbsolute && bIsAbsolute) return -1 // a (flow) goes before b (absolute)
+        
+        // Within same category, preserve original array order
+        return children.indexOf(a) - children.indexOf(b)
+      })
+      
+      // Iterate in sorted order (Back-to-Front paint order)
+      // Flow children first, then absolute children on top
+      for (let i = 0; i < sortedChildren.length; i++) {
+        const child = sortedChildren[i]
         traverse(
           child,
           figmaNode.id,
           rootId,
-          i, // paintOrder
+          i, // paintOrder (now reflects actual paint order)
           currentLevel + 1,
           childClipRect,
           floatingAncestorId // Children inherit the floating ancestor
@@ -352,8 +370,8 @@ export function buildLayerTree(
  * 
  * 2. Physical Overlap: If layers share 2D space and aren't permeable, they must stack.
  * 
- * 3. Absolute Barrier (scoped): ABSOLUTE layers stack above siblings only within
- *    the same floating group, preventing aggressive tower-building.
+ * 3. Absolute Barrier: ABSOLUTE layers float above their Flow siblings (those not in
+ *    any floating subtree). This creates the expected "floating" visual effect.
  */
 function shouldStack(upper: FigmaLayer, lower: FigmaLayer): boolean {
   // Rule 1: PERMEABILITY - Flow layers ignore entire floating subtrees
@@ -372,13 +390,13 @@ function shouldStack(upper: FigmaLayer, lower: FigmaLayer): boolean {
     return true
   }
 
-  // Rule 3: ABSOLUTE BARRIER (scoped to same floating group)
-  // An ABSOLUTE layer wants to float above its siblings, but only within its own
-  // "float group". This prevents state overlays from building tall towers.
+  // Rule 3: ABSOLUTE BARRIER
+  // ABSOLUTE layers float above Flow siblings (those grounded, not in any floating subtree).
+  // This doesn't apply against other floating elements to avoid tower-building.
   const areSiblings = upper.parentId === lower.parentId
-  const sameFloatGroup = upper.floatingAncestorId === lower.floatingAncestorId
+  const lowerIsGrounded = lower.floatingAncestorId === null
 
-  if (areSiblings && sameFloatGroup && upper.layoutPositioning === "ABSOLUTE") {
+  if (areSiblings && upper.layoutPositioning === "ABSOLUTE" && lowerIsGrounded) {
     return true
   }
 

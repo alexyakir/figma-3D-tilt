@@ -82,6 +82,35 @@ This creates an efficient packing that respects both Figma hierarchy and Figma p
 
 ---
 
+## Depth Assignment Algorithm
+
+The depth algorithm in `node-mapper.ts` implements "Semantic Stacking" with three rules:
+
+### Rule 1: Permeability
+Flow layers (not ABSOLUTE) ignore floating subtrees when calculating depth.
+- Allows content to "pass through" decorative overlays
+- Prevents the "staircase effect" when mixing Flow and Absolute content
+
+### Rule 2: Physical Overlap
+If layers' frames overlap in 2D, they must separate in 3D.
+- Uses `absoluteBoundingBox` (frame bounds), NOT `absoluteRenderBounds` (rendered pixels)
+- This is critical for TEXT nodes where render bounds only cover visible glyphs
+
+### Rule 3: Absolute Barrier
+ABSOLUTE layers float above their grounded Flow siblings.
+- Creates the expected "floating" visual effect
+- Only applies to direct siblings
+
+### Critical Implementation Details
+
+**Single source of truth:** Only trust Figma's `layoutPositioning` property for absolute detection. Never use naming conventions or heuristics.
+
+**Auto-layout paint order quirk:** In auto-layout frames, ABSOLUTE elements are rendered ON TOP regardless of their position in the `children` array. The algorithm sorts children: flow elements first (back), then absolute elements (front).
+
+**Floating subtrees:** When a layer is ABSOLUTE, it and all its descendants form a "floating subtree" tracked via `floatingAncestorId`. This enables the permeability rule to work across nested structures.
+
+---
+
 ## Why Skin Geometry Is Fragmented
 
 When Figma renders a frame, Figma layers in front visually cover Figma layers behind. If we capture a screenshot and naively apply it to every slab, the front content would appear on back slabs too.

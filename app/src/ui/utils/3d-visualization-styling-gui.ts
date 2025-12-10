@@ -66,14 +66,17 @@ export function createDevGUI(
   helpers.add(settings, "gridSize", 100, 5000, 100).onChange(() => onChange(settings))
   helpers.add(settings, "showAxes").onChange(() => onChange(settings))
 
-  // Keep materials and projection open for immediate tweaking; collapse others by default
-  materials.open()
-  projection.open()
+  // Collapse all folders by default
+  materials.close()
+  projection.close()
   camera.close()
   controls.close()
   renderer.close()
   background.close()
   helpers.close()
+
+  // Collapse the entire GUI panel by default
+  gui.close()
 
   return gui
 }
