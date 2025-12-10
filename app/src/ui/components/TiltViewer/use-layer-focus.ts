@@ -2,7 +2,9 @@ import type { RefObject } from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   BoxGeometry,
+  Color,
   Group,
+  LineBasicMaterial,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
@@ -39,7 +41,15 @@ export function useLayerFocus({
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(
     typeof externalFocusedLayerId !== "undefined" ? externalFocusedLayerId : null
   )
+  const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
   const focusOverlayRef = useRef<Group | null>(null)
+
+  const primaryColor = getComputedStyle(document.documentElement)
+    .getPropertyValue("--primary")
+    .trim()
+  const defaultBorderColorRef = useRef(new Color(primaryColor).lerp(new Color(0xffffff), 0.4))
+  const hoverBorderColorRef = useRef(new Color(primaryColor))
 
   useEffect(() => {
     if (typeof externalFocusedLayerId === "undefined") {
@@ -126,11 +136,36 @@ export function useLayerFocus({
     highlightColor,
   ])
 
+  // Click detection with movement threshold to distinguish from drag/pan
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const handleClick = (event: MouseEvent) => {
+    const CLICK_THRESHOLD_PX = 5
+    let pointerDownPos: { x: number; y: number } | null = null
+
+    const handlePointerDown = (event: PointerEvent) => {
+      pointerDownPos = { x: event.clientX, y: event.clientY }
+      setIsDragging(true)
+    }
+
+    const handlePointerUp = (event: PointerEvent) => {
+      setIsDragging(false)
+
+      if (!pointerDownPos) return
+
+      // Check if mouse moved too much (was a drag, not a click)
+      const dx = event.clientX - pointerDownPos.x
+      const dy = event.clientY - pointerDownPos.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+      pointerDownPos = null
+
+      if (distance > CLICK_THRESHOLD_PX) {
+        // Was a drag/pan, not a click - ignore
+        return
+      }
+
+      // It's a click - do raycast
       const rect = canvas.getBoundingClientRect()
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -155,9 +190,93 @@ export function useLayerFocus({
       }
     }
 
-    canvas.addEventListener("click", handleClick)
-    return () => canvas.removeEventListener("click", handleClick)
+    canvas.addEventListener("pointerdown", handlePointerDown)
+    canvas.addEventListener("pointerup", handlePointerUp)
+    return () => {
+      canvas.removeEventListener("pointerdown", handlePointerDown)
+      canvas.removeEventListener("pointerup", handlePointerUp)
+    }
   }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap, updateFocus])
+
+  // Hover detection
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+
+      const camera = cameraRef.current
+      const raycaster = raycasterRef.current
+      if (!camera) return
+
+      const meshes = Array.from(layerIdToMeshMap.current.values()).map(
+        (pair) => pair.box
+      )
+
+      raycaster.setFromCamera(mouseRef.current, camera)
+      const intersects = raycaster.intersectObjects(meshes)
+
+      const newHoveredId =
+        intersects.length > 0
+          ? ((intersects[0].object as Mesh).userData.layerId as string)
+          : null
+
+      setHoveredLayerId(newHoveredId)
+
+      // Apply hover styling immediately to avoid waiting for state effect tick
+      layerIdToMeshMap.current.forEach((pair, layerId) => {
+        const borderMat = pair.border.material as LineBasicMaterial
+        if (layerId === newHoveredId) {
+          borderMat.color.copy(hoverBorderColorRef.current)
+          borderMat.linewidth = 4
+        } else {
+          borderMat.color.copy(defaultBorderColorRef.current)
+          borderMat.linewidth = 1
+        }
+        borderMat.needsUpdate = true
+      })
+    }
+
+    const handlePointerLeave = () => {
+      setHoveredLayerId(null)
+    }
+
+    canvas.addEventListener("pointermove", handlePointerMove)
+    canvas.addEventListener("pointerleave", handlePointerLeave)
+    return () => {
+      canvas.removeEventListener("pointermove", handlePointerMove)
+      canvas.removeEventListener("pointerleave", handlePointerLeave)
+    }
+  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap])
+
+  // Update border colors and cursor based on hover/drag state
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    // Update cursor: grabbing during drag, pointer on hover, grab otherwise
+    if (isDragging) {
+      canvas.style.cursor = "grabbing"
+    } else if (hoveredLayerId) {
+      canvas.style.cursor = "pointer"
+    } else {
+      canvas.style.cursor = "grab"
+    }
+
+    layerIdToMeshMap.current.forEach((pair, layerId) => {
+      const borderMat = pair.border.material as LineBasicMaterial
+      if (layerId === hoveredLayerId) {
+        borderMat.color.copy(hoverBorderColorRef.current)
+        borderMat.linewidth = 4
+      } else {
+        borderMat.color.copy(defaultBorderColorRef.current)
+        borderMat.linewidth = 1
+      }
+    })
+  }, [hoveredLayerId, isDragging, canvasRef, layerIdToMeshMap])
 
   return {
     focusedLayerId,

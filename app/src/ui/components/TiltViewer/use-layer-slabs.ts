@@ -51,11 +51,14 @@ interface UseLayerSlabsParams {
     gridBottomYPosition: number
   }) => void
   setGridBottomYPosition: (value: number) => void
-  primaryColor: string
   focusedLayerId: string | null
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
+
+// Read CSS variable directly - no prop drilling needed
+const getPrimaryColor = () =>
+  getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0d99ff"
 
 export function useLayerSlabs({
   layers,
@@ -70,9 +73,13 @@ export function useLayerSlabs({
   clearSpatialReference,
   updateSpatialReference,
   setGridBottomYPosition,
-  primaryColor,
   focusedLayerId,
 }: UseLayerSlabsParams) {
+  const primaryColor = getPrimaryColor()
+  // Calculate default border color (lighter version of primary) to match useLayerFocus
+  // This ensures borders look correct immediately upon creation/updates without waiting for hover effects
+  const defaultBorderColor = new Color(primaryColor).lerp(new Color(0xffffff), 0.4)
+
   const previousLayersRef = useRef<FigmaLayer[] | null>(null)
   const previousSpacingRef = useRef<number | null>(null)
   const previousCameraSettingsKeyRef = useRef<string>("")
@@ -107,10 +114,11 @@ export function useLayerSlabs({
       const boxMesh = new Mesh(boxGeometry, boxMaterial)
       boxMesh.layers.enable(1)
 
-      // Add Border (Bounding Box) using primary theme color
+      // Add Border (Bounding Box) using default border color (lighter primary)
       const borderGeometry = new EdgesGeometry(boxGeometry)
-      const borderMaterial = new LineBasicMaterial({ color: primaryColor })
+      const borderMaterial = new LineBasicMaterial({ color: defaultBorderColor })
       const borderMesh = new LineSegments(borderGeometry, borderMaterial)
+      borderMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
       boxMesh.add(borderMesh)
 
       // Create icons on multiple faces (top, left, right)
@@ -159,6 +167,7 @@ export function useLayerSlabs({
         iconMesh.position.set(face.pos[0], face.pos[1], face.pos[2])
         iconMesh.rotation.set(face.rot[0], face.rot[1], face.rot[2])
         iconMesh.userData.iconFace = face.name
+        iconMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
         boxMesh.add(iconMesh)
 
         // Add absolute position overlay if present
@@ -178,6 +187,7 @@ export function useLayerSlabs({
           overlayMesh.rotation.copy(iconMesh.rotation)
           overlayMesh.userData.iconFace = face.name
           overlayMesh.userData.isOverlay = true
+          overlayMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
           boxMesh.add(overlayMesh)
         }
       }

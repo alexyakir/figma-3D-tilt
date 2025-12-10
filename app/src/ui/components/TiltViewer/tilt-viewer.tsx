@@ -50,7 +50,6 @@ export function TiltViewer({
 
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
-  const [primaryColor, setPrimaryColor] = useState("#0d99ff") // Default primary
 
   const layersGroupRef = useRef<Group | null>(null)
   const projectorTextureLoaderRef = useRef(new TextureLoader())
@@ -105,7 +104,6 @@ export function TiltViewer({
     clearSpatialReference,
     updateSpatialReference,
     setGridBottomYPosition,
-    primaryColor,
     focusedLayerId: viewerFocusedLayerId,
   })
 
@@ -118,15 +116,6 @@ export function TiltViewer({
     projectorTextureRef,
   })
 
-  // Read primary color from CSS variable on mount
-  useEffect(() => {
-    const computedStyle = getComputedStyle(document.documentElement)
-    const color = computedStyle.getPropertyValue("--primary").trim()
-    if (color) {
-      setPrimaryColor(color)
-    }
-  }, [])
-  
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {
     
