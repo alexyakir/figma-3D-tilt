@@ -3,14 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import {
   BoxGeometry,
   Color,
+  EdgesGeometry,
   Group,
   LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Raycaster,
   Scene,
-  SphereGeometry,
   Vector2,
 } from "three"
 import type { LayerMeshPair } from "./tilt-viewer.types"
@@ -72,9 +73,9 @@ export function useLayerFocus({
     if (scene && focusOverlayRef.current) {
       scene.remove(focusOverlayRef.current)
       focusOverlayRef.current.traverse((child) => {
-        if (child instanceof Mesh) {
+        if (child instanceof Mesh || child instanceof LineSegments) {
           child.geometry.dispose()
-          ;(child.material as MeshBasicMaterial).dispose()
+          ;(child.material as MeshBasicMaterial | LineBasicMaterial).dispose()
         }
       })
       focusOverlayRef.current = null
@@ -97,17 +98,40 @@ export function useLayerFocus({
     const mesh = meshPair.box
     const geometry = mesh.geometry as BoxGeometry
     
-    // Create group for spheres
+    // Create group for handles (instead of spheres)
     const group = new Group()
     group.position.copy(mesh.position)
     group.rotation.copy(mesh.rotation)
     group.scale.copy(mesh.scale)
     group.renderOrder = 999 // Ensure on top
 
-    // Sphere size relative to thickness, or fixed?
-    // Thickness is ~20. Sphere radius 3 looks good.
-    const sphereGeo = new SphereGeometry(3, 16, 16)
-    const sphereMat = new MeshBasicMaterial({ color: highlightColor, depthTest: false })
+    // Handle size (cubes to mimic Figma squares in 3D)
+    const handleSize = 6
+    const handleGeo = new BoxGeometry(handleSize, handleSize, handleSize)
+    
+    // Fill Material:
+    // 1. depthTest: true - ensures self-occlusion (front faces hide back faces).
+    // 2. polygonOffset: true - pulls the mesh "forward" in depth buffer so it overlays scene objects.
+    const handleMat = new MeshBasicMaterial({ 
+      color: 0xffffff, 
+      transparent: true,
+      opacity: 0.8,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1000,
+      polygonOffsetUnits: -1000
+    })
+    
+    // Border Material:
+    // Similar to fill, but we offset it slightly more to prevent z-fighting with the fill.
+    const edgesGeo = new EdgesGeometry(handleGeo)
+    const edgesMat = new LineBasicMaterial({ 
+      color: highlightColor, 
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1002,
+      polygonOffsetUnits: -1002
+    })
 
     const { width, height, depth } = geometry.parameters
     const hw = width / 2
@@ -120,8 +144,12 @@ export function useLayerFocus({
     ]
 
     corners.forEach(([x, y, z]) => {
-      const s = new Mesh(sphereGeo, sphereMat)
+      const s = new Mesh(handleGeo, handleMat)
       s.position.set(x, y, z)
+      
+      const border = new LineSegments(edgesGeo, edgesMat)
+      s.add(border)
+      
       group.add(s)
     })
 
