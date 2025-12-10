@@ -11,10 +11,14 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  PlaneGeometry,
   Texture,
+  TextureLoader,
+  Vector3,
 } from "three"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
+import { getFigmaLayerIcons } from "../../utils/figma-layer-icon"
 import {
   calculateCameraDistance,
   calculateSceneBounds,
@@ -107,7 +111,76 @@ export function useLayerSlabs({
       const borderGeometry = new EdgesGeometry(boxGeometry)
       const borderMaterial = new LineBasicMaterial({ color: primaryColor })
       const borderMesh = new LineSegments(borderGeometry, borderMaterial)
-      boxMesh.add(borderMesh) 
+      boxMesh.add(borderMesh)
+
+      // Create icons on multiple faces (top, left, right)
+      // Only create if topography is expanded (spacing > threshold)
+      const icons = getFigmaLayerIcons(layer)
+      const iconTexture = new TextureLoader().load(icons.base)
+      
+      // Size icons proportionally to each face (with max cap)
+      const maxIconSize = 16
+      const iconPadding = 0.7  // 70% of face dimension
+      
+      // Top face: width × slabThickness (XZ plane)
+      const topIconSize = Math.min(width, slabThickness, maxIconSize) * iconPadding
+      // Side faces: height × slabThickness (YZ plane)  
+      const sideIconSize = Math.min(height, slabThickness, maxIconSize) * iconPadding
+
+      // Face configurations: centered on each face
+      const faces = [
+        { 
+          name: "top",
+          size: topIconSize,
+          pos: [0, height / 2 + 0.1, 0],  // Centered on top face
+          rot: [-Math.PI / 2, 0, 0],
+        },
+        {
+          name: "left",
+          size: sideIconSize,
+          pos: [-width / 2 - 0.1, 0, 0],  // Centered on left face
+          rot: [0, -Math.PI / 2, 0],
+        },
+        {
+          name: "right", 
+          size: sideIconSize,
+          pos: [width / 2 + 0.1, 0, 0],   // Centered on right face
+          rot: [0, Math.PI / 2, 0],
+        },
+      ] as const
+
+      for (const face of faces) {
+        const iconMaterial = new MeshBasicMaterial({
+          map: iconTexture,
+          transparent: true,
+          opacity: 0,  // Start hidden, visibility effect will set initial state
+        })
+        const iconMesh = new Mesh(new PlaneGeometry(face.size, face.size), iconMaterial)
+        iconMesh.position.set(face.pos[0], face.pos[1], face.pos[2])
+        iconMesh.rotation.set(face.rot[0], face.rot[1], face.rot[2])
+        iconMesh.userData.iconFace = face.name
+        boxMesh.add(iconMesh)
+
+        // Add absolute position overlay if present
+        if (icons.absoluteOverlay) {
+          const overlayTexture = new TextureLoader().load(icons.absoluteOverlay)
+          const overlayMaterial = new MeshBasicMaterial({
+            map: overlayTexture,
+            transparent: true,
+            opacity: 0,
+          })
+          const overlayMesh = new Mesh(new PlaneGeometry(face.size, face.size), overlayMaterial)
+          overlayMesh.position.copy(iconMesh.position)
+          // Offset slightly in face normal direction
+          if (face.name === "top") overlayMesh.position.y += 0.05
+          else if (face.name === "left") overlayMesh.position.x -= 0.05
+          else overlayMesh.position.x += 0.05
+          overlayMesh.rotation.copy(iconMesh.rotation)
+          overlayMesh.userData.iconFace = face.name
+          overlayMesh.userData.isOverlay = true
+          boxMesh.add(overlayMesh)
+        }
+      }
 
       const center = getLayerMeshCenter(layer)
       // Preserve stacking order even when collapsed by using minimum depth offset
@@ -341,6 +414,61 @@ export function useLayerSlabs({
     layers,
     layerIdToMeshMap
   ])
+
+  // Camera-based icon visibility - icons fade in/out based on which face is visible
+  useEffect(() => {
+    const controls = controlsRef.current
+    const camera = cameraRef.current
+    if (!controls || !camera) return
+
+    // Hide icons when topography is collapsed
+    const isCollapsed = layerSpacingScale < 0.1
+
+    const faceNormals = {
+      top: new Vector3(0, 1, 0),
+      left: new Vector3(-1, 0, 0),
+      right: new Vector3(1, 0, 0),
+    }
+
+    // Thresholds: sides show earlier (lower threshold), top requires steeper angle
+    const faceThresholds = {
+      top: { start: 0.5, end: 0.8 },      // Top needs steep angle (looking down)
+      left: { start: 0.15, end: 0.4 },    // Sides show earlier
+      right: { start: 0.15, end: 0.4 },
+    }
+
+    const updateIconVisibility = () => {
+      const cameraDir = camera.position.clone().normalize()
+
+      layerIdToMeshMap.current.forEach((pair) => {
+        pair.box.children.forEach((child) => {
+          const face = child.userData.iconFace as keyof typeof faceNormals | undefined
+          if (!face || !(child instanceof Mesh)) return
+
+          const mat = child.material as MeshBasicMaterial
+          
+          if (isCollapsed) {
+            mat.opacity = 0
+            mat.visible = false
+            return
+          }
+
+          const dot = cameraDir.dot(faceNormals[face])
+          const threshold = faceThresholds[face]
+          const t = Math.max(0, Math.min(1, (dot - threshold.start) / (threshold.end - threshold.start)))
+          mat.opacity = t * t * (3 - 2 * t)  // smoothstep
+          mat.visible = mat.opacity > 0.01
+        })
+      })
+    }
+
+    // Initial update
+    updateIconVisibility()
+
+    // Update on camera change
+    controls.addEventListener("change", updateIconVisibility)
+    return () => controls.removeEventListener("change", updateIconVisibility)
+  }, [controlsRef, cameraRef, layerIdToMeshMap, layerSpacingScale])
 }
 
 // Geometry generation for fragmented plane
