@@ -1,29 +1,22 @@
 import { useRef, useEffect, useState } from "react"
 import {
+  ACESFilmicToneMapping,
+  LinearSRGBColorSpace,
+  NoToneMapping,
   Scene,
   PerspectiveCamera,
-  OrthographicCamera,
   WebGLRenderer,
-  AmbientLight,
-  DirectionalLight,
-  MeshStandardMaterial,
-  Mesh,
   Color,
   Raycaster,
   Vector2,
-  Vector3,
-  Matrix4,
   Group,
-  Fog,
   TextureLoader,
   Texture,
+  SRGBColorSpace,
 } from "three"
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type GUI from "lil-gui"
-import type {
-  TiltViewerProps,
-  ProjectorUniforms,
-} from "./tilt-viewer.types"
+import type { TiltViewerProps, LayerMeshPair } from "./tilt-viewer.types"
 import {
   defaultSettings,
   type SceneSettings,
@@ -34,50 +27,31 @@ import "./tilt-viewer.scss"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
 import { useTiltScene } from "./use-tilt-scene"
 import { useLayerSlabs } from "./use-layer-slabs"
-import { useFrontProjectionTexture, EMPTY_PROJECTOR_TEXTURE } from "./use-front-projection"
+import { useFrontProjectionTexture } from "./use-front-projection"
 import { useLayerFocus } from "./use-layer-focus"
-
-const PROJECTOR_FACING_MIN_DOT = defaultSettings.projectorFacingMinDot
-const PROJECTOR_FACING_SMOOTH = defaultSettings.projectorFacingSmooth
-const PROJECTOR_DEPTH_BIAS = 0.002
 
 export function TiltViewer({
   layers,
   selectedRootIds,
   projectorImageUrl,
   layerSpacingScale = 0,
+  focusedLayerId = null,
+  onLayerSelect,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const rendererRef = useRef<WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
-  const layerIdToMeshMap = useRef<Map<string, Mesh>>(new Map())
+  const layerIdToMeshMap = useRef<Map<string, LayerMeshPair>>(new Map())
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const guiRef = useRef<GUI | null>(null)
 
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
-  const lightsRef = useRef({
-    ambient: null as AmbientLight | null,
-    directional: null as DirectionalLight | null,
-  })
+
   const layersGroupRef = useRef<Group | null>(null)
-  const sharedMaterialRef = useRef<MeshStandardMaterial | null>(null)
-  const projectorCameraRef = useRef<OrthographicCamera | null>(null)
-  const projectorUniformsRef = useRef<ProjectorUniforms>({
-    uProjectorTexture: { value: EMPTY_PROJECTOR_TEXTURE },
-    uProjectorDepthTexture: { value: EMPTY_PROJECTOR_TEXTURE },
-    uProjectorEnabled: { value: false },
-    uProjectorIntensity: { value: 1 },
-    uProjectorFlipY: { value: false },
-    uProjectorViewProjection: { value: new Matrix4() },
-    uProjectorForwardView: { value: new Vector3(0, 0, -1) },
-    uProjectorFacingMinDot: { value: PROJECTOR_FACING_MIN_DOT },
-    uProjectorFacingSmooth: { value: PROJECTOR_FACING_SMOOTH },
-    uProjectorDepthBias: { value: PROJECTOR_DEPTH_BIAS },
-  })
   const projectorTextureLoaderRef = useRef(new TextureLoader())
   const projectorTextureRef = useRef<Texture | null>(null)
 
@@ -93,20 +67,22 @@ export function TiltViewer({
     return `${count} root layers selected`
   }
 
-  const { removeFocusOverlay } = useLayerFocus({
+  const { focusedLayerId: viewerFocusedLayerId, removeFocusOverlay } = useLayerFocus({
     canvasRef,
     sceneRef,
     cameraRef,
     layerIdToMeshMap,
     raycasterRef,
     mouseRef,
+    externalFocusedLayerId: focusedLayerId ?? null,
+    onFocusChange: onLayerSelect,
+    layers,
     settings,
   })
 
   useTiltScene({
     canvasRef,
     guiRef,
-    projectorUniformsRef,
     projectorTextureRef,
     removeFocusOverlay,
     sceneRef,
@@ -114,9 +90,6 @@ export function TiltViewer({
     rendererRef,
     controlsRef,
     layersGroupRef,
-    lightsRef,
-    sharedMaterialRef,
-    projectorCameraRef,
   })
 
   useLayerSlabs({
@@ -124,12 +97,11 @@ export function TiltViewer({
     settings,
     layerSpacingScale,
     layerIdToMeshMap,
+    projectorTextureRef,
     controlsRef,
     cameraRef,
     layersGroupRef,
-    sharedMaterialRef,
-    lightsRef,
-    projectorCameraRef,
+    canvasRef,
     removeFocusOverlay,
     clearSpatialReference,
     updateSpatialReference,
@@ -140,13 +112,11 @@ export function TiltViewer({
     projectorImageUrl,
     settings,
     rendererRef,
-    projectorUniformsRef,
+    layerIdToMeshMap,
     projectorTextureLoaderRef,
     projectorTextureRef,
   })
 
-  // (scene lifecycle moved to useTiltScene)
-  
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {
     
@@ -184,7 +154,7 @@ export function TiltViewer({
     const scene = sceneRef.current
     const camera = cameraRef.current
     const controls = controlsRef.current
-
+    const renderer = rendererRef.current
     if (!scene || !camera || !controls) return
 
     // Update background
@@ -194,38 +164,12 @@ export function TiltViewer({
       scene.background = new Color(settings.backgroundColor)
     }
 
-    // Update fog
-    if (settings.fogEnabled) {
-      if (scene.fog instanceof Fog) {
-        scene.fog.color.set(settings.fogColor)
-        scene.fog.near = settings.fogNear
-        scene.fog.far = settings.fogFar
-      } else {
-        scene.fog = new Fog(
-          settings.fogColor,
-          settings.fogNear,
-          settings.fogFar
-        )
-      }
-    } else {
-      scene.fog = null
-    }
-
-    // Update lights
-    if (lightsRef.current.ambient) {
-      lightsRef.current.ambient.color.set(settings.ambientLightColor)
-      lightsRef.current.ambient.intensity = settings.ambientLightIntensity
-    }
-    if (lightsRef.current.directional) {
-      lightsRef.current.directional.color.set(settings.directionalLightColor)
-      lightsRef.current.directional.intensity = settings.directionalLightIntensity
-      lightsRef.current.directional.position.set(
-        settings.directionalLightPosition.x,
-        settings.directionalLightPosition.y,
-        settings.directionalLightPosition.z
-      )
-      // Update shadow softness
-      lightsRef.current.directional.shadow.radius = settings.shadowSoftness
+    if (renderer) {
+      renderer.toneMapping =
+        settings.toneMapping === "aces" ? ACESFilmicToneMapping : NoToneMapping
+      renderer.toneMappingExposure = settings.toneMappingExposure
+      renderer.outputColorSpace =
+        settings.outputColorSpace === "linear" ? LinearSRGBColorSpace : SRGBColorSpace
     }
 
     // Update camera
@@ -240,39 +184,14 @@ export function TiltViewer({
     controls.autoRotateSpeed = settings.autoRotateSpeed
     controls.zoomSpeed = settings.zoomSpeed
 
-    const sharedMaterial = sharedMaterialRef.current
-    if (sharedMaterial) {
-      sharedMaterial.color.set(settings.surfaceColor)
-      sharedMaterial.opacity = settings.surfaceOpacity
-      sharedMaterial.transparent = settings.surfaceOpacity < 1
-      sharedMaterial.metalness = settings.surfaceMetalness
-      sharedMaterial.roughness = settings.surfaceRoughness
-    }
-
-    projectorUniformsRef.current.uProjectorIntensity.value = settings.projectorIntensity
-    projectorUniformsRef.current.uProjectorFlipY.value = settings.projectorFlipY
-    projectorUniformsRef.current.uProjectorFacingMinDot.value = settings.projectorFacingMinDot
-    projectorUniformsRef.current.uProjectorFacingSmooth.value = settings.projectorFacingSmooth
-    const hasProjectorTexture = projectorTextureRef.current !== null
-    projectorUniformsRef.current.uProjectorEnabled.value =
-      settings.projectorEnabled && hasProjectorTexture
-
-    // Update spatial reference (grid, axes, bounding boxes)
+    // Update spatial reference (grid, axes)
     updateSpatialReference({
       showGrid: settings.showGrid,
       gridSize: settings.gridSize,
       showAxes: settings.showAxes,
-      showBoundingBoxes: settings.showBoundingBoxes,
       gridBottomYPosition,
     })
   }, [settings, updateSpatialReference, gridBottomYPosition])
-
-  // Layer slab construction handled by useLayerSlabs
-
-  // Front projection texture handled by useFrontProjectionTexture
-
-  // Handle click to focus a layer
-  // Layer focus handled by useLayerFocus
 
   return (
     <div className={compKey}>
@@ -287,4 +206,3 @@ export function TiltViewer({
     </div>
   )
 }
-

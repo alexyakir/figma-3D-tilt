@@ -3,7 +3,11 @@ import type { FigmaLayer } from "./types/figma-layer"
 // Notifications from Platform → UI
 export type SelectionChangedNotification = {
   type: "selection-changed"
-  payload: { count: number; types: string[] }
+  payload: {
+    count: number
+    types: string[]
+    selectedNodeIds: string[]
+  }
 }
 
 export type LayersNotification = {
@@ -29,5 +33,15 @@ export type PluginNotification =
   | LayersNotification
   | ProjectorImageNotification
 
-// Note: Request/Response types removed - UI currently only receives notifications
-// If UI needs to send requests in the future, add request types here
+// Requests from UI → Platform
+export type SelectLayerRequest = {
+  type: "select-layer"
+  payload: { layerId: string }
+}
+
+export type TiltViewerStateRequest = {
+  type: "tilt-viewer-state"
+  payload: { isRendering3D: boolean }
+}
+
+export type PluginRequest = SelectLayerRequest | TiltViewerStateRequest

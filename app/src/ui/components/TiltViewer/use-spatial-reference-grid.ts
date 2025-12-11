@@ -1,7 +1,8 @@
 import { useCallback, useRef } from "react"
-import type { MutableRefObject } from "react"
-import { AxesHelper, BoxHelper, GridHelper, Mesh, Scene } from "three"
+import type { RefObject } from "react"
+import { AxesHelper, GridHelper, Scene } from "three"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
+import type { LayerMeshPair } from "./tilt-viewer.types"
 
 /**
  * Spatial Reference Grid for 3D Figma Layer Visualization
@@ -9,7 +10,6 @@ import type { SceneSettings } from "../../utils/3d-visualization-styling"
  * Provides visual reference elements to help understand the 3D space:
  * - Grid at bottom: Shows the floor plane beneath all Figma layers
  * - XYZ axes (dev only): Red=X, Green=Y, Blue=Z coordinate indicators
- * - Bounding boxes (dev only): Yellow wireframes showing layer bounds
  * 
  * Toggle these via the dev GUI panel in development mode.
  */
@@ -17,17 +17,15 @@ interface SpatialReferenceOptions {
   showGrid: SceneSettings["showGrid"]
   gridSize: SceneSettings["gridSize"]
   showAxes: SceneSettings["showAxes"]
-  showBoundingBoxes: SceneSettings["showBoundingBoxes"]
   gridBottomYPosition?: number
 }
 
 export function useSpatialReferenceGrid(
-  sceneRef: MutableRefObject<Scene | null>,
-  layerIdToMeshMap: MutableRefObject<Map<string, Mesh>>
+  sceneRef: RefObject<Scene | null>,
+  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
 ) {
   const gridRef = useRef<GridHelper | null>(null)
   const axesRef = useRef<AxesHelper | null>(null)
-  const boundingBoxesRef = useRef<BoxHelper[]>([])
 
   const disposeGrid = useCallback(() => {
     const scene = sceneRef.current
@@ -56,27 +54,13 @@ export function useSpatialReferenceGrid(
     axesRef.current = null
   }, [sceneRef])
 
-  const disposeBoundingBoxes = useCallback(() => {
-    const scene = sceneRef.current
-    if (!scene || boundingBoxesRef.current.length === 0) {
-      return
-    }
-
-    boundingBoxesRef.current.forEach((box) => {
-      scene.remove(box)
-      box.dispose()
-    })
-    boundingBoxesRef.current = []
-  }, [sceneRef])
-
   const clearSpatialReference = useCallback(() => {
     disposeGrid()
     disposeAxes()
-    disposeBoundingBoxes()
-  }, [disposeAxes, disposeBoundingBoxes, disposeGrid])
+  }, [disposeAxes, disposeGrid])
 
   const updateSpatialReference = useCallback(
-    ({ showGrid, gridSize, showAxes, showBoundingBoxes, gridBottomYPosition }: SpatialReferenceOptions) => {
+    ({ showGrid, gridSize, showAxes, gridBottomYPosition }: SpatialReferenceOptions) => {
       const scene = sceneRef.current
       if (!scene) return
 
@@ -102,20 +86,8 @@ export function useSpatialReferenceGrid(
       } else if (!showAxes && axesRef.current) {
         disposeAxes()
       }
-
-      // Bounding boxes around each layer (dev only)
-      if (showBoundingBoxes) {
-        disposeBoundingBoxes()
-        layerIdToMeshMap.current.forEach((mesh) => {
-          const box = new BoxHelper(mesh, 0xffff00)
-          scene.add(box)
-          boundingBoxesRef.current.push(box)
-        })
-      } else if (boundingBoxesRef.current.length > 0) {
-        disposeBoundingBoxes()
-      }
     },
-    [disposeAxes, disposeBoundingBoxes, disposeGrid, layerIdToMeshMap, sceneRef]
+    [disposeAxes, disposeGrid, layerIdToMeshMap, sceneRef]
   )
 
   return {

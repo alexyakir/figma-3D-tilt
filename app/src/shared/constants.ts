@@ -7,20 +7,23 @@
 
 /**
  * Depth spacing between hierarchical generations when mapped into the Three.js scene.
- * Increase this value to spread layers further apart vertically (more dramatic depth effect).
- * Decrease to pack layers closer together (more compact view).
  * 
- * Current: 10 units per hierarchy level
+ * NOTE: In the "Smart Paint-Order Packing" model, this constant is primarily used
+ * to define the unit size of a single elevation slot. Hierarchy levels no longer
+ * directly multiply this value; instead, they enforce `slot > parentSlot` constraints.
+ * 
+ * Current: 10 units per discrete elevation slot.
  */
 export const HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS = 10
 
 /**
- * Additional spacing that separates siblings sharing the same hierarchy level.
- * This creates slight Z-offset between layers at the same nesting depth.
- * Only applied when siblings overlap and parent is not auto-layout.
+ * The fundamental Z-height unit for a single elevation slot.
  * 
- * We align the paint-order slots to the same spacing as hierarchy levels so that
- * each slot represents a discrete slab in the single elevation grid.
+ * In the smart packing algorithm:
+ * depth = slotIndex * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
+ * 
+ * Kept equal to HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS so that one "step"
+ * up in the stack (whether due to hierarchy or overlapping sibling) has a consistent physical size.
  */
 export const PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS =
   HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS

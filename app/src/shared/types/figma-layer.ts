@@ -38,14 +38,9 @@ export interface FigmaLayer {
   /** ID of the top-level selected layer that this layer belongs to */
   rootId: string
 
-  /** 
-   * Absolute position and dimensions in Figma's coordinate space
+  /**
+   * Absolute position and dimensions in Figma's coordinate space before clipping.
    * Uses absoluteBoundingBox (includes strokes/effects) for positioning.
-   * 
-   * NOTE: We define our own bounds structure instead of using Figma's Rect type because:
-   * - Rect is only available in platform context (@figma/plugin-typings)
-   * - This shared type must work in both platform AND UI contexts
-   * - The structure matches Figma's Rect but is context-agnostic
    */
   bounds: {
     x: number
@@ -55,9 +50,20 @@ export interface FigmaLayer {
   }
 
   /**
+   * Bounds after applying ancestor clip-content constraints.
+   * Matches bounds when no clipping occurs, otherwise reflects the visible portion.
+   */
+  visibleBounds: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+
+  /**
    * Visual render bounds for accurate overlap detection.
    * Uses absoluteRenderBounds if available (actual visual bounds, excludes strokes/effects),
-   * falls back to bounds (absoluteBoundingBox).
+   * falls back to bounds (absoluteBoundingBox). Clipped by visibleBounds for consistency.
    */
   renderBounds: {
     x: number
@@ -78,10 +84,36 @@ export interface FigmaLayer {
   /** Stacking order within the parent (0 = back, higher = front) */
   paintOrder: number
 
-  /** Whether the parent container uses auto-layout (affects paint order elevation) */
-  parentIsAutoLayout: boolean
+  /**
+   * Layout positioning of the layer.
+   * "ABSOLUTE" means the layer ignores auto-layout and floats relative to the parent.
+   * "AUTO" means the layer participates in the flow or the parent is not an auto-layout frame.
+   */
+  layoutPositioning: "AUTO" | "ABSOLUTE"
 
-  /** Computed Z-depth in 3D space (in Three.js units) */
+  /**
+   * ID of the nearest ABSOLUTE ancestor that establishes a "floating subtree".
+   * 
+   * Used for semantic depth assignment:
+   * - null: Layer is in normal document flow (not inside any floating subtree)
+   * - string: Layer belongs to a floating subtree rooted at this ABSOLUTE ancestor
+   * 
+   * Flow layers ignore entire floating subtrees for stacking purposes,
+   * allowing content to "pass through" floating decorations like state overlays.
+   */
+  floatingAncestorId: string | null
+
+  /**
+   * Computed Z-depth in 3D space (in Three.js units).
+   * 
+   * This value represents a discrete elevation slot in a "Smart Packing" topography:
+   * - Layers are processed in paint order (back-to-front).
+   * - Each layer is assigned the lowest possible slot that satisfies:
+   *   1. Being above its parent (slot > parentSlot).
+   *   2. Being above any previously processed layer it visually overlaps (slot > overlappingLayerSlot).
+   * 
+   * depth = slot * PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS
+   */
   depth: number
 
   /**
@@ -89,4 +121,27 @@ export interface FigmaLayer {
    * Null if the layer has no solid fills or relies on images/gradients/effects.
    */
   baseColor: SerializedColor | null
+
+  // ─── Icon Mapping Properties ───────────────────────────────────────────────
+
+  /** Boolean operation type (only for BOOLEAN_OPERATION nodes) */
+  booleanOperation: 'UNION' | 'SUBTRACT' | 'INTERSECT' | 'EXCLUDE' | null
+
+  /** Auto-layout direction (only for frames with auto-layout enabled) */
+  layoutMode: 'HORIZONTAL' | 'VERTICAL' | null
+
+  /** True when auto-layout frame wraps content */
+  layoutWrap: boolean
+
+  /** Cross-axis alignment in auto-layout frames */
+  counterAxisAlign: 'MIN' | 'CENTER' | 'MAX' | null
+
+  /** FigmaLayer acts as a clipping mask */
+  isMask: boolean
+
+  /** FigmaLayer has an image fill */
+  hasImageFill: boolean
+
+  /** Parent figmaLayer's type (needed for variant detection) */
+  parentType: string | null
 }

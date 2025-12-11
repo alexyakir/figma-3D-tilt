@@ -84,14 +84,25 @@ for (let item of items) {
 - Simple checks or single use
 - Extraction adds no clarity
 - Trivial operations
+- Values used in 1-2 places
 
 ```typescript
-// Good - inline is clearer
-const hasAlpha = 'a' in color
+// Bad - constant for single-use value
+const HOVER_LINE_WIDTH = 2
+const DEFAULT_LINE_WIDTH = 1
+borderMat.linewidth = isHovered ? HOVER_LINE_WIDTH : DEFAULT_LINE_WIDTH
 
-// Bad - over-abstraction for single use
-import { hasAlpha } from './utils'
-const result = hasAlpha(color)
+// Good - just use the value
+borderMat.linewidth = isHovered ? 2 : 1
+
+// Bad - function for one-liner used once
+function createLightenedColor(color: Color): Color {
+  return color.clone().lerp(new Color(0xffffff), 0.4)
+}
+const lightened = createLightenedColor(primary)
+
+// Good - inline the operation
+const lightened = new Color(primary).lerp(new Color(0xffffff), 0.4)
 ```
 
 **Principle**: Abstraction should reduce cognitive load, not increase it.
@@ -166,6 +177,26 @@ After completing features, verify:
 
 ---
 
+## CSS Variables
+
+**Read directly where needed** - don't prop-drill CSS variables through component hierarchies.
+
+```typescript
+// Bad - state + effect + prop drilling
+const [primaryColor, setPrimaryColor] = useState("#0d99ff")
+useEffect(() => {
+  setPrimaryColor(getComputedStyle(document.documentElement).getPropertyValue("--primary"))
+}, [])
+// ...then pass primaryColor as prop to child hooks/components
+
+// Good - read directly where needed
+const primaryColor = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0d99ff"
+```
+
+CSS variables are the source of truth. Read them at point of use. No state, no props, no indirection.
+
+---
+
 ## Anti-Patterns
 
 ❌ "I'll clean it up later" → Later rarely comes  
@@ -174,4 +205,8 @@ After completing features, verify:
 ❌ Extracting trivial operations to utilities → Over-engineering  
 ❌ Mutable bindings when immutable works → Signals change where none exists  
 ❌ Adding wrapper divs for styling → Put classes on existing elements  
-❌ Rigidly following rules over pragmatic decisions → Rules serve code, not vice versa
+❌ Rigidly following rules over pragmatic decisions → Rules serve code, not vice versa  
+❌ Constants for values used once or twice → Just write the value  
+❌ Functions for one-liners used once → Just write the line  
+❌ Creating new color values when deriving from source of truth → Derive at point of use  
+❌ Prop-drilling CSS variables → Read `getComputedStyle` directly where needed

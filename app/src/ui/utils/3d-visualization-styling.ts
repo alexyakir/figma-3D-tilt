@@ -1,42 +1,28 @@
-import { HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS } from "../../shared/constants"
-
 /**
  * 3D Visualization Styling Configuration
  * 
  * This file contains ALL styling parameters for the 3D visualization:
  * - Depth spacing between layers (hierarchy and paint order)
- * - Materials (color, opacity, metalness, roughness)
- * - Lighting (ambient, directional)
+ * - Materials (color, opacity, thickness)
  * - Camera (FOV, distance)
  * - Controls (orbit, zoom, pan)
  * - Background and fog
  * - Grid & helpers (debugging aids)
  */
+export type ToneMappingMode = "none" | "aces"
+export type OutputColorSpaceMode = "srgb" | "linear"
+
 export interface SceneSettings {
   // Materials
-  surfaceColor: string
+  noFillFigmaLayerColor: string
+  noFillFigmaLayerOpacity: number
   surfaceOpacity: number
-  surfaceMetalness: number
-  surfaceRoughness: number
+  unselectedOpacity: number
   surfaceThickness: number
   focusedFigmaCanvasLayerColor: string
   
   // Projector
   projectorEnabled: boolean
-  projectorFlipY: boolean
-  projectorIntensity: number
-  projectorFacingMinDot: number
-  projectorFacingSmooth: number
-  
-  // Lighting
-  ambientLightIntensity: number
-  ambientLightColor: string
-  directionalLightIntensity: number
-  directionalLightColor: string
-  directionalLightPosition: { x: number; y: number; z: number }
-  
-  // Shadows
-  shadowSoftness: number
   
   // Camera
   cameraFOV: number
@@ -53,6 +39,9 @@ export interface SceneSettings {
   autoRotateSpeed: number
   
   // Background
+  toneMapping: ToneMappingMode
+  toneMappingExposure: number
+  outputColorSpace: OutputColorSpaceMode
   backgroundColor: string
   fogEnabled: boolean
   fogColor: string
@@ -63,37 +52,22 @@ export interface SceneSettings {
   showGrid: boolean
   gridSize: number
   showAxes: boolean
-  showBoundingBoxes: boolean
 }
 
 /**
  * Default settings optimized for Figma layer visualization
  */
 export const defaultSettings: SceneSettings = {
-  // Materials - tuned for PBR shading with visible depth
-  surfaceColor: "#CCCCCC",
+  // Materials
+  noFillFigmaLayerColor: "#EDEDED",
+  noFillFigmaLayerOpacity: 0.8,
   surfaceOpacity: 1,
-  surfaceMetalness: .25,
-  surfaceRoughness: .4,
-  surfaceThickness: HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS * 1.5,
+  unselectedOpacity: 0.2,
+  surfaceThickness: 20,
   focusedFigmaCanvasLayerColor: "#4A90E2",
   
   // Projector
   projectorEnabled: true,
-  projectorFlipY: false,
-  projectorIntensity: 1,
-  projectorFacingMinDot: 0.35,
-  projectorFacingSmooth: 0.1,
-  
-  // Lighting - softer setup with more ambient fill
-  ambientLightIntensity: 0.6,
-  ambientLightColor: "#FFFFFF",
-  directionalLightIntensity: 0.8,
-  directionalLightColor: "#FFFFFF",
-  directionalLightPosition: { x: 100, y: 200, z: 100 },
-  
-  // Shadows - soft penumbra
-  shadowSoftness: 3.0,
   
   // Camera
   cameraFOV: 50,
@@ -110,17 +84,19 @@ export const defaultSettings: SceneSettings = {
   autoRotateSpeed: 1.8,
   
   // Background
-  backgroundColor: "#fff",
+  toneMapping: "none",
+  toneMappingExposure: 1,
+  outputColorSpace: "srgb",
+  backgroundColor: "#F3F4F7",
   fogEnabled: false,
   fogColor: "#0000FF",
   fogNear: 10,
   fogFar: 1000,
   
   // Grid & Helpers
-  showGrid: true,
+  showGrid: false,
   gridSize: 1000,
   showAxes: false,
-  showBoundingBoxes: false,
 }
 
 // Re-export depth spacing constants from shared for convenience
@@ -132,6 +108,5 @@ export {
 export function cloneSceneSettings(settings: SceneSettings): SceneSettings {
   return {
     ...settings,
-    directionalLightPosition: { ...settings.directionalLightPosition },
   }
 }

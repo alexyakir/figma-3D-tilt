@@ -18,10 +18,11 @@ Production-ready Figma plugin with dual-context architecture (Platform/UI separa
 
 ## Code Philosophy
 
-- **Simplicity first** - Remove redundancy, avoid over-engineering
+- **Simplicity first** - Remove redundancy, avoid over-engineering. Don't create constants/functions for values used once. Just write the value.
 - **Functional by default** - Pure transformations, immutable data, declarative expressions
 - **Explicit over implicit** - Clear intentions trump clever abstractions
 - **No premature optimization** - Build working code, then refine
+- **Derive, don't duplicate** - CSS variables are source of truth. Read them directly via `getComputedStyle` where needed - no state, no prop drilling.
 
 ---
 

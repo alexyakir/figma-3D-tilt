@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useRef } from "react"
-import type { MutableRefObject } from "react"
+import { useCallback, useEffect, useRef, useMemo } from "react"
+import type { RefObject } from "react"
 import {
-  Box3,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   Color,
-  Group,
+  EdgesGeometry,
+  FrontSide,
   Mesh,
-  OrthographicCamera,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  Texture,
+  TextureLoader,
   Vector3,
+  LineSegments,
+  LineBasicMaterial,
 } from "three"
+
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
+import { getFigmaLayerIcons } from "../../utils/figma-layer-icon"
 import {
   calculateCameraDistance,
   calculateSceneBounds,
@@ -18,9 +27,10 @@ import {
   getLayerMeshCenter,
   positionCameraAtDefaultAngle,
 } from "../../utils/figma-to-3d-coordinates"
+import type { SceneBounds } from "../../utils/figma-to-3d-coordinates"
 import type {
   LayerMeshUserData,
-  PatchedMeshStandardMaterial,
+  LayerMeshPair,
 } from "./tilt-viewer.types"
 import type { TiltSceneHandles } from "./use-tilt-scene"
 
@@ -28,114 +38,232 @@ interface UseLayerSlabsParams {
   layers: FigmaLayer[]
   settings: SceneSettings
   layerSpacingScale: number
-  layerIdToMeshMap: MutableRefObject<Map<string, Mesh>>
+  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
+  projectorTextureRef: RefObject<Texture | null>
   controlsRef: TiltSceneHandles["controlsRef"]
   cameraRef: TiltSceneHandles["cameraRef"]
   layersGroupRef: TiltSceneHandles["layersGroupRef"]
-  sharedMaterialRef: TiltSceneHandles["sharedMaterialRef"]
-  lightsRef: TiltSceneHandles["lightsRef"]
-  projectorCameraRef: TiltSceneHandles["projectorCameraRef"]
   removeFocusOverlay: () => void
   clearSpatialReference: () => void
   updateSpatialReference: (options: {
     showGrid: boolean
     gridSize: number
     showAxes: boolean
-    showBoundingBoxes: boolean
     gridBottomYPosition: number
   }) => void
   setGridBottomYPosition: (value: number) => void
 }
+
+type Rect = { x: number; y: number; width: number; height: number }
+
+// Read CSS variable directly - no prop drilling needed
+const getPrimaryColor = () =>
+  getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0d99ff"
 
 export function useLayerSlabs({
   layers,
   settings,
   layerSpacingScale,
   layerIdToMeshMap,
+  projectorTextureRef,
   controlsRef,
   cameraRef,
   layersGroupRef,
-  sharedMaterialRef,
-  lightsRef,
-  projectorCameraRef,
   removeFocusOverlay,
   clearSpatialReference,
   updateSpatialReference,
   setGridBottomYPosition,
 }: UseLayerSlabsParams) {
+  const primaryColor = getPrimaryColor()
+  // Calculate default border color (lighter version of primary) to match useLayerFocus
+  // This ensures borders look correct immediately upon creation/updates without waiting for hover effects
+  const defaultBorderColor = useMemo(() => new Color(primaryColor).lerp(new Color(0xffffff), 0.4), [primaryColor])
+
   const previousLayersRef = useRef<FigmaLayer[] | null>(null)
   const previousSpacingRef = useRef<number | null>(null)
   const previousCameraSettingsKeyRef = useRef<string>("")
-  const createMeshFromLayer = useCallback((
-    layer: FigmaLayer,
-    sceneCenter: Vector3
-  ): Mesh | null => {
-    const sharedMaterial = sharedMaterialRef.current
-    if (!sharedMaterial) {
-      return null
-    }
 
-    const slabThickness = Math.max(0.1, settings.surfaceThickness)
-    const geometry = new BoxGeometry(
-      layer.bounds.width,
-      layer.bounds.height,
-      slabThickness
-    )
+  const createMeshFromLayer = useCallback(
+    (
+      layer: FigmaLayer,
+      sceneBounds: SceneBounds,
+      figmaBounds: FigmaCanvasBounds,
+      visibleRects: Rect[]
+    ): LayerMeshPair | null => {
+      const slabThickness = Math.max(0.1, settings.surfaceThickness)
+      const geometryBounds = layer.visibleBounds
+      const width = geometryBounds.width
+      const height = geometryBounds.height
 
-    const mesh = new Mesh(geometry, sharedMaterial)
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    mesh.layers.enable(1)
+      // Determine box color and opacity
+      // Use baseColor if available, otherwise fallback
+      const hasFill = !!layer.baseColor
+      const boxColor = hasFill
+        ? new Color(layer.baseColor!.r, layer.baseColor!.g, layer.baseColor!.b)
+        : new Color(settings.noFillFigmaLayerColor)
+      
+      const baseOpacity = hasFill ? settings.surfaceOpacity : settings.noFillFigmaLayerOpacity
 
-    const center = getLayerMeshCenter(layer)
-    const scaledDepth = center.z * layerSpacingScale
-    const position = figmaToThreeJSCoordinates(
-      center.x,
-      center.y,
-      scaledDepth,
-      sceneCenter
-    )
-    mesh.position.copy(position)
-    const meshUserData = mesh.userData as LayerMeshUserData
-    meshUserData.layerId = layer.id
-    if (layer.baseColor) {
-      meshUserData.baseColor = new Color(
-        layer.baseColor.r,
-        layer.baseColor.g,
-        layer.baseColor.b
+      const boxGeometry = new BoxGeometry(width, height, slabThickness)
+      const boxMaterial = new MeshBasicMaterial({
+        color: boxColor,
+        transparent: baseOpacity < 1,
+        opacity: baseOpacity,
+      })
+      const boxMesh = new Mesh(boxGeometry, boxMaterial)
+      boxMesh.layers.enable(1)
+
+      // Add Border (Bounding Box) using standard LineSegments
+      const borderGeometry = new EdgesGeometry(boxGeometry)
+      const borderMaterial = new LineBasicMaterial({ 
+        color: defaultBorderColor
+      })
+      const borderMesh = new LineSegments(borderGeometry, borderMaterial)
+      borderMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
+      boxMesh.add(borderMesh)
+
+      // Create icons on multiple faces (top, left, right)
+      // Only create if topography is expanded (spacing > threshold)
+      const icons = getFigmaLayerIcons(layer)
+      const iconTexture = new TextureLoader().load(icons.base)
+      
+      // Size icons proportionally to each face (with max cap)
+      const maxIconSize = 16
+      const iconPadding = 0.7  // 70% of face dimension
+      
+      // Top face: width × slabThickness (XZ plane)
+      const topIconSize = Math.min(width, slabThickness, maxIconSize) * iconPadding
+      // Side faces: height × slabThickness (YZ plane)  
+      const sideIconSize = Math.min(height, slabThickness, maxIconSize) * iconPadding
+
+      // Face configurations: centered on each face
+      const faces = [
+        { 
+          name: "top",
+          size: topIconSize,
+          pos: [0, height / 2 + 0.1, 0],  // Centered on top face
+          rot: [-Math.PI / 2, 0, 0],
+        },
+        { 
+          name: "bottom",
+          size: topIconSize,
+          pos: [0, -height / 2 - 0.1, 0],  // Centered on bottom face
+          rot: [Math.PI / 2, 0, 0],
+        },
+        {
+          name: "left",
+          size: sideIconSize,
+          pos: [-width / 2 - 0.1, 0, 0],  // Centered on left face
+          rot: [0, -Math.PI / 2, 0],
+        },
+        {
+          name: "right", 
+          size: sideIconSize,
+          pos: [width / 2 + 0.1, 0, 0],   // Centered on right face
+          rot: [0, Math.PI / 2, 0],
+        },
+      ] as const
+
+      for (const face of faces) {
+        const iconMaterial = new MeshBasicMaterial({
+          map: iconTexture,
+          transparent: true,
+          opacity: 0,  // Start hidden, visibility effect will set initial state
+        })
+        const iconMesh = new Mesh(new PlaneGeometry(face.size, face.size), iconMaterial)
+        iconMesh.position.set(face.pos[0], face.pos[1], face.pos[2])
+        iconMesh.rotation.set(face.rot[0], face.rot[1], face.rot[2])
+        iconMesh.userData.iconFace = face.name
+        iconMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
+        boxMesh.add(iconMesh)
+
+        // Add absolute position overlay if present
+        if (icons.absoluteOverlay) {
+          const overlayTexture = new TextureLoader().load(icons.absoluteOverlay)
+          const overlayMaterial = new MeshBasicMaterial({
+            map: overlayTexture,
+            transparent: true,
+            opacity: 0,
+          })
+          const overlayMesh = new Mesh(new PlaneGeometry(face.size, face.size), overlayMaterial)
+          overlayMesh.position.copy(iconMesh.position)
+          // Offset slightly in face normal direction
+          if (face.name === "top") overlayMesh.position.y += 0.05
+          else if (face.name === "bottom") overlayMesh.position.y -= 0.05
+          else if (face.name === "left") overlayMesh.position.x -= 0.05
+          else overlayMesh.position.x += 0.05
+          overlayMesh.rotation.copy(iconMesh.rotation)
+          overlayMesh.userData.iconFace = face.name
+          overlayMesh.userData.isOverlay = true
+          overlayMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
+          boxMesh.add(overlayMesh)
+        }
+      }
+
+      const center = getLayerMeshCenter(layer)
+      // Preserve stacking order even when collapsed by using minimum depth offset
+      const minDepthOffset = 0.01
+      const scaledDepth = center.z * Math.max(layerSpacingScale, minDepthOffset)
+      const centerPosition = figmaToThreeJSCoordinates(
+        center.x,
+        center.y,
+        scaledDepth,
+        sceneBounds.center
       )
-      meshUserData.baseOpacity = layer.baseColor.a
-    } else {
-      meshUserData.baseColor = null
-      meshUserData.baseOpacity = 1
-    }
+      boxMesh.position.copy(centerPosition)
 
-    mesh.onBeforeRender = function (
-      _renderer,
-      _scene,
-      _camera,
-      _geometry,
-      material,
-    ) {
-      const standardMaterial = material as PatchedMeshStandardMaterial
-      const perMeshUniforms = standardMaterial.userData.projectorPerMeshUniforms
-      if (!perMeshUniforms) {
-        return
-      }
+      const meshUserData = boxMesh.userData as LayerMeshUserData
+      meshUserData.layerId = layer.id
 
-      const userData = mesh.userData as LayerMeshUserData
-      if (userData.baseColor) {
-        perMeshUniforms.baseColor.value.copy(userData.baseColor)
+      // Create Skin Geometry from visible rects
+      let planeMesh: Mesh
+      if (visibleRects.length > 0) {
+        const planeGeometry = createFragmentedPlaneGeometry(
+          visibleRects,
+          geometryBounds,
+          figmaBounds
+        )
+        const planeMaterial = new MeshBasicMaterial({
+          transparent: true,
+          depthTest: true,
+          depthWrite: false,
+          side: FrontSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        })
+        planeMesh = new Mesh(planeGeometry, planeMaterial)
+        planeMesh.layers.enable(1)
+        planeMesh.visible = false
+        
+        planeMesh.position.copy(centerPosition)
+        planeMesh.position.z += slabThickness / 2 + 0.05
+
+        // Set render order to ensure back-to-front rendering
+        planeMesh.renderOrder = layer.depth
+
+        const activeTexture = projectorTextureRef.current
+        if (activeTexture) {
+          planeMaterial.map = activeTexture
+          planeMaterial.needsUpdate = true
+          planeMesh.visible = settings.projectorEnabled
+        }
       } else {
-        perMeshUniforms.baseColor.value.copy(standardMaterial.color)
+        planeMesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial())
+        planeMesh.visible = false
       }
 
-      perMeshUniforms.baseOpacity.value = userData.baseOpacity
-    }
+      return { box: boxMesh, plane: planeMesh, border: borderMesh }
+    },
+    [
+      layerSpacingScale,
+      projectorTextureRef,
+      settings,
+      defaultBorderColor,
+    ]
+  )
 
-    return mesh
-  }, [settings.surfaceThickness, sharedMaterialRef, layerSpacingScale])
-
+  // Mesh Creation Effect
   useEffect(() => {
     const layersChanged = previousLayersRef.current !== layers
     const cameraSettingsKey = `${settings.cameraFOV}|${settings.cameraInitialDistance}|${settings.minZoomDistance}|${settings.maxZoomDistance}`
@@ -147,37 +275,68 @@ export function useLayerSlabs({
 
     if (!camera || !controls || !layersGroup) return
 
-    const disposeMesh = (mesh: Mesh) => {
-      layersGroup.remove(mesh)
-      mesh.geometry.dispose()
+    const disposeMeshPair = (pair: LayerMeshPair) => {
+      layersGroup.remove(pair.box)
+      layersGroup.remove(pair.plane)
+      pair.box.geometry.dispose()
+      disposeMaterial(pair.box.material)
+      pair.border.geometry.dispose()
+      disposeMaterial(pair.border.material)
+      pair.plane.geometry.dispose()
+      disposeMaterial(pair.plane.material)
     }
 
     if (layers.length === 0) {
-      layerIdToMeshMap.current.forEach(disposeMesh)
+      layerIdToMeshMap.current.forEach(disposeMeshPair)
       layerIdToMeshMap.current.clear()
       removeFocusOverlay()
       clearSpatialReference()
       return
     }
 
-    layerIdToMeshMap.current.forEach(disposeMesh)
+    layerIdToMeshMap.current.forEach(disposeMeshPair)
     layerIdToMeshMap.current.clear()
     removeFocusOverlay()
     clearSpatialReference()
 
+    const figmaBounds = calculateFigmaCanvasBounds(layers)
     const bounds = calculateSceneBounds(layers, { depthScale: layerSpacingScale })
 
-    for (const layer of layers) {
-      const mesh = createMeshFromLayer(layer, bounds.center)
-      if (!mesh) {
-        continue
+    // Pre-calculate visible rects
+    const layerVisibleRects = new Map<string, Rect[]>()
+    
+    for (let i = 0; i < layers.length; i++) {
+      const current = layers[i]
+      let visibleParts = [current.visibleBounds]
+      
+      const blockers = layers.filter(other => {
+        if (other.id === current.id) return false
+        if (other.depth > current.depth) return true
+        if (other.depth === current.depth && other.paintOrder > current.paintOrder) return true
+        return false
+      })
+
+      for (const blocker of blockers) {
+        const nextParts: Rect[] = []
+        for (const part of visibleParts) {
+          nextParts.push(...subtractRect(part, blocker.visibleBounds))
+        }
+        visibleParts = nextParts
+        if (visibleParts.length === 0) break
       }
-      layersGroup.add(mesh)
-      layerIdToMeshMap.current.set(layer.id, mesh)
+      
+      layerVisibleRects.set(current.id, visibleParts)
     }
 
-    if (projectorCameraRef.current) {
-      fitProjectorToLayersGroup(projectorCameraRef.current, layersGroup)
+    for (const layer of layers) {
+      const visibleRects = layerVisibleRects.get(layer.id) || []
+      const pair = createMeshFromLayer(layer, bounds, figmaBounds, visibleRects)
+      if (!pair) {
+        continue
+      }
+      layersGroup.add(pair.box)
+      layersGroup.add(pair.plane)
+      layerIdToMeshMap.current.set(layer.id, pair)
     }
 
     if (shouldResetCamera) {
@@ -194,18 +353,6 @@ export function useLayerSlabs({
     camera.far = bounds.diagonal * 10
     camera.updateProjectionMatrix()
 
-    if (lightsRef.current.directional) {
-      const shadowSize = bounds.diagonal * 0.75
-      const directional = lightsRef.current.directional
-      directional.shadow.camera.left = -shadowSize
-      directional.shadow.camera.right = shadowSize
-      directional.shadow.camera.top = shadowSize
-      directional.shadow.camera.bottom = -shadowSize
-      directional.shadow.camera.near = 0.5
-      directional.shadow.camera.far = bounds.diagonal * 3
-      directional.shadow.camera.updateProjectionMatrix()
-    }
-
     controls.minDistance = bounds.diagonal * settings.minZoomDistance
     controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
     controls.update()
@@ -216,7 +363,6 @@ export function useLayerSlabs({
       showGrid: settings.showGrid,
       gridSize: settings.gridSize,
       showAxes: settings.showAxes,
-      showBoundingBoxes: settings.showBoundingBoxes,
       gridBottomYPosition: newGridBottomYPosition,
     })
 
@@ -229,9 +375,7 @@ export function useLayerSlabs({
     cameraRef,
     controlsRef,
     layersGroupRef,
-    sharedMaterialRef,
-    lightsRef,
-    projectorCameraRef,
+    projectorTextureRef,
     layerIdToMeshMap,
     removeFocusOverlay,
     clearSpatialReference,
@@ -240,51 +384,227 @@ export function useLayerSlabs({
     settings.cameraInitialDistance,
     settings.minZoomDistance,
     settings.maxZoomDistance,
-    settings.surfaceThickness,
+    settings.surfaceThickness, // These trigger re-creation, needed for geometry changes
+    settings.noFillFigmaLayerColor, // Changes color
     settings.showGrid,
     settings.gridSize,
     settings.showAxes,
-    settings.showBoundingBoxes,
     updateSpatialReference,
     setGridBottomYPosition,
   ])
+
+  // Camera-based icon visibility - icons fade in/out based on which face is visible
+  useEffect(() => {
+    const controls = controlsRef.current
+    const camera = cameraRef.current
+    if (!controls || !camera) return
+
+    // Hide icons when topography is collapsed
+    const isCollapsed = layerSpacingScale < 0.1
+
+    const faceNormals = {
+      top: new Vector3(0, 1, 0),
+      bottom: new Vector3(0, -1, 0),
+      left: new Vector3(-1, 0, 0),
+      right: new Vector3(1, 0, 0),
+    }
+
+    // Thresholds: sides show earlier (lower threshold), top requires steeper angle
+    const faceThresholds = {
+      top: { start: 0.5, end: 0.8 },      // Top needs steep angle (looking down)
+      bottom: { start: 0.5, end: 0.8 },   // Bottom also needs steep angle (looking up)
+      left: { start: 0.15, end: 0.4 },    // Sides show earlier
+      right: { start: 0.15, end: 0.4 },
+    }
+
+    const updateIconVisibility = () => {
+      const cameraDir = camera.position.clone().normalize()
+
+      layerIdToMeshMap.current.forEach((pair) => {
+        pair.box.children.forEach((child) => {
+          const face = child.userData.iconFace as keyof typeof faceNormals | undefined
+          if (!face || !(child instanceof Mesh)) return
+
+          const mat = child.material as MeshBasicMaterial
+          
+          if (isCollapsed) {
+            mat.opacity = 0
+            mat.visible = false
+            return
+          }
+
+          const dot = cameraDir.dot(faceNormals[face])
+          const threshold = faceThresholds[face]
+          const t = Math.max(0, Math.min(1, (dot - threshold.start) / (threshold.end - threshold.start)))
+          mat.opacity = t * t * (3 - 2 * t)  // smoothstep
+          mat.visible = mat.opacity > 0.01
+        })
+      })
+    }
+
+    // Initial update
+    updateIconVisibility()
+
+    // Update on camera change
+    controls.addEventListener("change", updateIconVisibility)
+    return () => controls.removeEventListener("change", updateIconVisibility)
+  }, [controlsRef, cameraRef, layerIdToMeshMap, layerSpacingScale])
 }
 
-function fitProjectorToLayersGroup(
-  projector: OrthographicCamera | null,
-  group: Group | null
-) {
-  if (!projector || !group || group.children.length === 0) {
-    return
+// Geometry generation for fragmented plane
+function createFragmentedPlaneGeometry(
+  rects: Rect[],
+  layerBounds: Rect,
+  figmaBounds: FigmaCanvasBounds
+): BufferGeometry {
+  const geometry = new BufferGeometry()
+  
+  const vertices: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  let vertexOffset = 0
+
+  const { minX, minY, width, height } = figmaBounds
+  const safeWidth = width === 0 ? 1 : width
+  const safeHeight = height === 0 ? 1 : height
+
+  const layerCenterX = layerBounds.x + layerBounds.width / 2
+  const layerCenterY = layerBounds.y + layerBounds.height / 2
+
+  for (const rect of rects) {
+    const rLeft = rect.x
+    const rRight = rect.x + rect.width
+    const rTop = rect.y
+    const rBottom = rect.y + rect.height
+
+    const dxLeft = rLeft - layerCenterX
+    const dxRight = rRight - layerCenterX
+    const dyTop = rTop - layerCenterY
+    const dyBottom = rBottom - layerCenterY
+
+    const x0 = dxLeft
+    const x1 = dxRight
+    const y0 = -dyTop    
+    const y1 = -dyBottom
+
+    vertices.push(x0, y0, 0)
+    vertices.push(x1, y0, 0)
+    vertices.push(x0, y1, 0)
+    vertices.push(x1, y1, 0)
+
+    const u0 = (rLeft - minX) / safeWidth
+    const u1 = (rRight - minX) / safeWidth
+    const v0 = 1 - (rTop - minY) / safeHeight
+    const v1 = 1 - (rBottom - minY) / safeHeight
+    
+    uvs.push(u0, v0)
+    uvs.push(u1, v0)
+    uvs.push(u0, v1)
+    uvs.push(u1, v1)
+
+    indices.push(
+      vertexOffset + 0, vertexOffset + 2, vertexOffset + 3,
+      vertexOffset + 0, vertexOffset + 3, vertexOffset + 1
+    )
+
+    vertexOffset += 4
   }
 
-  const box = new Box3().setFromObject(group)
-  if (box.isEmpty()) {
-    return
-  }
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(vertices), 3))
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
 
-  const size = new Vector3()
-  const center = new Vector3()
-  box.getSize(size)
-  box.getCenter(center)
-
-  const marginMultiplier = 1
-  const offset = Math.max(2, size.z * 0.3)
-  projector.position.set(center.x, center.y, box.max.z + offset)
-  projector.up.set(0, 1, 0)
-  projector.lookAt(center)
-
-  const halfWidth = (size.x * marginMultiplier) / 2
-  const halfHeight = (size.y * marginMultiplier) / 2
-  projector.left = -halfWidth
-  projector.right = halfWidth
-  projector.top = halfHeight
-  projector.bottom = -halfHeight
-
-  const near = Math.max(0.01, projector.position.z - box.max.z - 0.1)
-  const far = Math.max(near + 1, projector.position.z - box.min.z + 0.1)
-  projector.near = near
-  projector.far = far
-  projector.updateProjectionMatrix()
+  return geometry
 }
 
+function subtractRect(r1: Rect, r2: Rect): Rect[] {
+  if (r1.x >= r2.x + r2.width || r1.x + r1.width <= r2.x ||
+      r1.y >= r2.y + r2.height || r1.y + r1.height <= r2.y) {
+    return [r1]
+  }
+
+  const res: Rect[] = []
+  
+  if (r1.y < r2.y) {
+    res.push({
+      x: r1.x,
+      y: r1.y,
+      width: r1.width,
+      height: r2.y - r1.y
+    })
+  }
+  
+  if (r1.y + r1.height > r2.y + r2.height) {
+    res.push({
+      x: r1.x,
+      y: r2.y + r2.height,
+      width: r1.width,
+      height: (r1.y + r1.height) - (r2.y + r2.height)
+    })
+  }
+  
+  const y1 = Math.max(r1.y, r2.y)
+  const y2 = Math.min(r1.y + r1.height, r2.y + r2.height)
+  
+  if (r1.x < r2.x) {
+    res.push({
+      x: r1.x,
+      y: y1,
+      width: r2.x - r1.x,
+      height: y2 - y1
+    })
+  }
+  
+  if (r1.x + r1.width > r2.x + r2.width) {
+    res.push({
+      x: r2.x + r2.width,
+      y: y1,
+      width: (r1.x + r1.width) - (r2.x + r2.width),
+      height: y2 - y1
+    })
+  }
+  
+  return res
+}
+
+type FigmaCanvasBounds = {
+  minX: number
+  minY: number
+  width: number
+  height: number
+}
+
+function calculateFigmaCanvasBounds(layers: FigmaLayer[]): FigmaCanvasBounds {
+  if (layers.length === 0) {
+    return { minX: 0, minY: 0, width: 1, height: 1 }
+  }
+
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+
+  for (const layer of layers) {
+    const bounds = layer.visibleBounds
+    minX = Math.min(minX, bounds.x)
+    minY = Math.min(minY, bounds.y)
+    maxX = Math.max(maxX, bounds.x + bounds.width)
+    maxY = Math.max(maxY, bounds.y + bounds.height)
+  }
+
+  return {
+    minX,
+    minY,
+    width: maxX - minX,
+    height: maxY - minY,
+  }
+}
+
+function disposeMaterial(material: Mesh["material"] | LineSegments["material"]): void {
+  if (Array.isArray(material)) {
+    material.forEach((mat) => mat.dispose())
+    return
+  }
+  material.dispose()
+}
