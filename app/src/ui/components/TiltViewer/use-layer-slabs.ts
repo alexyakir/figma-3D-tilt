@@ -144,12 +144,6 @@ export function useLayerSlabs({
           pos: [0, height / 2 + 0.1, 0],  // Centered on top face
           rot: [-Math.PI / 2, 0, 0],
         },
-        { 
-          name: "bottom",
-          size: topIconSize,
-          pos: [0, -height / 2 - 0.1, 0],  // Centered on bottom face
-          rot: [Math.PI / 2, 0, 0],
-        },
         {
           name: "left",
           size: sideIconSize,
@@ -189,7 +183,6 @@ export function useLayerSlabs({
           overlayMesh.position.copy(iconMesh.position)
           // Offset slightly in face normal direction
           if (face.name === "top") overlayMesh.position.y += 0.05
-          else if (face.name === "bottom") overlayMesh.position.y -= 0.05
           else if (face.name === "left") overlayMesh.position.x -= 0.05
           else overlayMesh.position.x += 0.05
           overlayMesh.rotation.copy(iconMesh.rotation)
@@ -404,7 +397,6 @@ export function useLayerSlabs({
 
     const faceNormals = {
       top: new Vector3(0, 1, 0),
-      bottom: new Vector3(0, -1, 0),
       left: new Vector3(-1, 0, 0),
       right: new Vector3(1, 0, 0),
     }
@@ -412,7 +404,6 @@ export function useLayerSlabs({
     // Thresholds: sides show earlier (lower threshold), top requires steeper angle
     const faceThresholds = {
       top: { start: 0.5, end: 0.8 },      // Top needs steep angle (looking down)
-      bottom: { start: 0.5, end: 0.8 },   // Bottom also needs steep angle (looking up)
       left: { start: 0.15, end: 0.4 },    // Sides show earlier
       right: { start: 0.15, end: 0.4 },
     }
