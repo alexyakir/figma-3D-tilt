@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useMemo } from "react"
 import type { RefObject } from "react"
 import {
   BoxGeometry,
@@ -7,15 +7,16 @@ import {
   Color,
   EdgesGeometry,
   FrontSide,
-  LineBasicMaterial,
-  LineSegments,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   Texture,
   TextureLoader,
   Vector3,
+  LineSegments,
+  LineBasicMaterial,
 } from "three"
+
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon"
@@ -51,7 +52,6 @@ interface UseLayerSlabsParams {
     gridBottomYPosition: number
   }) => void
   setGridBottomYPosition: (value: number) => void
-  focusedLayerId: string | null
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -73,12 +73,11 @@ export function useLayerSlabs({
   clearSpatialReference,
   updateSpatialReference,
   setGridBottomYPosition,
-  focusedLayerId,
 }: UseLayerSlabsParams) {
   const primaryColor = getPrimaryColor()
   // Calculate default border color (lighter version of primary) to match useLayerFocus
   // This ensures borders look correct immediately upon creation/updates without waiting for hover effects
-  const defaultBorderColor = new Color(primaryColor).lerp(new Color(0xffffff), 0.4)
+  const defaultBorderColor = useMemo(() => new Color(primaryColor).lerp(new Color(0xffffff), 0.4), [primaryColor])
 
   const previousLayersRef = useRef<FigmaLayer[] | null>(null)
   const previousSpacingRef = useRef<number | null>(null)
@@ -114,9 +113,11 @@ export function useLayerSlabs({
       const boxMesh = new Mesh(boxGeometry, boxMaterial)
       boxMesh.layers.enable(1)
 
-      // Add Border (Bounding Box) using default border color (lighter primary)
+      // Add Border (Bounding Box) using standard LineSegments
       const borderGeometry = new EdgesGeometry(boxGeometry)
-      const borderMaterial = new LineBasicMaterial({ color: defaultBorderColor })
+      const borderMaterial = new LineBasicMaterial({ 
+        color: defaultBorderColor
+      })
       const borderMesh = new LineSegments(borderGeometry, borderMaterial)
       borderMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
       boxMesh.add(borderMesh)
@@ -142,6 +143,12 @@ export function useLayerSlabs({
           size: topIconSize,
           pos: [0, height / 2 + 0.1, 0],  // Centered on top face
           rot: [-Math.PI / 2, 0, 0],
+        },
+        { 
+          name: "bottom",
+          size: topIconSize,
+          pos: [0, -height / 2 - 0.1, 0],  // Centered on bottom face
+          rot: [Math.PI / 2, 0, 0],
         },
         {
           name: "left",
@@ -182,6 +189,7 @@ export function useLayerSlabs({
           overlayMesh.position.copy(iconMesh.position)
           // Offset slightly in face normal direction
           if (face.name === "top") overlayMesh.position.y += 0.05
+          else if (face.name === "bottom") overlayMesh.position.y -= 0.05
           else if (face.name === "left") overlayMesh.position.x -= 0.05
           else overlayMesh.position.x += 0.05
           overlayMesh.rotation.copy(iconMesh.rotation)
@@ -251,7 +259,7 @@ export function useLayerSlabs({
       layerSpacingScale,
       projectorTextureRef,
       settings,
-      primaryColor,
+      defaultBorderColor,
     ]
   )
 
@@ -385,46 +393,6 @@ export function useLayerSlabs({
     setGridBottomYPosition,
   ])
 
-  // Selection / Dimming / Opacity Update Effect
-  // Separated to avoid full mesh recreation when just tweaking opacity or selecting
-  useEffect(() => {
-    layerIdToMeshMap.current.forEach((pair, layerId) => {
-      // Find layer data
-      const layer = layers.find(l => l.id === layerId)
-      if (!layer) return
-
-      const isSelected = focusedLayerId === null || layerId === focusedLayerId
-      const dimFactor = isSelected ? 1.0 : settings.unselectedOpacity
-      
-      const hasFill = !!layer.baseColor
-      const baseOpacity = hasFill ? settings.surfaceOpacity : settings.noFillFigmaLayerOpacity
-      const finalOpacity = baseOpacity * dimFactor
-
-      const boxMat = pair.box.material as MeshBasicMaterial
-      boxMat.opacity = finalOpacity
-      boxMat.transparent = finalOpacity < 1
-      boxMat.needsUpdate = true
-
-      const borderMat = pair.border.material as LineBasicMaterial
-      borderMat.opacity = dimFactor // Borders dim too
-      borderMat.transparent = dimFactor < 1
-      borderMat.needsUpdate = true
-
-      const planeMat = pair.plane.material as MeshBasicMaterial
-      // Plane is already transparent.
-      // Should plane dim? Yes, to focus on selected.
-      planeMat.opacity = dimFactor
-      planeMat.needsUpdate = true
-    })
-  }, [
-    focusedLayerId, 
-    settings.unselectedOpacity, 
-    settings.surfaceOpacity, 
-    settings.noFillFigmaLayerOpacity,
-    layers,
-    layerIdToMeshMap
-  ])
-
   // Camera-based icon visibility - icons fade in/out based on which face is visible
   useEffect(() => {
     const controls = controlsRef.current
@@ -436,6 +404,7 @@ export function useLayerSlabs({
 
     const faceNormals = {
       top: new Vector3(0, 1, 0),
+      bottom: new Vector3(0, -1, 0),
       left: new Vector3(-1, 0, 0),
       right: new Vector3(1, 0, 0),
     }
@@ -443,6 +412,7 @@ export function useLayerSlabs({
     // Thresholds: sides show earlier (lower threshold), top requires steeper angle
     const faceThresholds = {
       top: { start: 0.5, end: 0.8 },      // Top needs steep angle (looking down)
+      bottom: { start: 0.5, end: 0.8 },   // Bottom also needs steep angle (looking up)
       left: { start: 0.15, end: 0.4 },    // Sides show earlier
       right: { start: 0.15, end: 0.4 },
     }
