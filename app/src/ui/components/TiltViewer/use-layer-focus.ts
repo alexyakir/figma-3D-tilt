@@ -1,5 +1,5 @@
 import type { RefObject } from "react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useMemo } from "react"
 import {
   BoxGeometry,
   Color,
@@ -15,6 +15,8 @@ import {
   Vector2,
 } from "three"
 import type { LayerMeshPair } from "./tilt-viewer.types"
+import type { SceneSettings } from "../../utils/3d-visualization-styling"
+import type { FigmaLayer } from "../../../shared/types/figma-layer"
 
 interface UseLayerFocusOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
@@ -23,9 +25,10 @@ interface UseLayerFocusOptions {
   layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
   raycasterRef: RefObject<Raycaster>
   mouseRef: RefObject<Vector2>
-  highlightColor: string
   externalFocusedLayerId?: string | null
   onFocusChange?: (layerId: string | null) => void
+  layers: FigmaLayer[]
+  settings: SceneSettings
 }
 
 export function useLayerFocus({
@@ -35,9 +38,10 @@ export function useLayerFocus({
   layerIdToMeshMap,
   raycasterRef,
   mouseRef,
-  highlightColor,
   externalFocusedLayerId,
   onFocusChange,
+  layers,
+  settings,
 }: UseLayerFocusOptions) {
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(
     typeof externalFocusedLayerId !== "undefined" ? externalFocusedLayerId : null
@@ -49,8 +53,13 @@ export function useLayerFocus({
   const primaryColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--primary")
     .trim()
-  const defaultBorderColorRef = useRef(new Color(primaryColor).lerp(new Color(0xffffff), 0.4))
-  const hoverBorderColorRef = useRef(new Color(primaryColor))
+  
+  // Memoize colors to avoid recreation
+  const colors = useMemo(() => ({
+    primary: new Color(primaryColor),
+    defaultBorder: new Color(primaryColor).lerp(new Color(0xffffff), 0.4),
+    white: new Color(0xffffff)
+  }), [primaryColor])
 
   useEffect(() => {
     if (typeof externalFocusedLayerId === "undefined") {
@@ -68,6 +77,68 @@ export function useLayerFocus({
     [onFocusChange]
   )
 
+  // --- Visual Styling Effect (Consolidated) ---
+  // Updates opacity, colors, and borders based on selection/hover state
+  useEffect(() => {
+    layerIdToMeshMap.current.forEach((pair, layerId) => {
+      const layer = layers.find((l) => l.id === layerId)
+      if (!layer) return
+
+      const isSelected = layerId === focusedLayerId
+      const isHovered = layerId === hoveredLayerId
+
+      // 1. Calculate Opacity
+      const effectiveSelected = focusedLayerId === null || isSelected
+      const dimFactor = effectiveSelected ? 1.0 : settings.unselectedOpacity
+
+      const hasFill = !!layer.baseColor
+      const baseOpacity = hasFill
+        ? settings.surfaceOpacity
+        : settings.noFillFigmaLayerOpacity
+      const finalOpacity = baseOpacity * dimFactor
+
+      // Update Box Material
+      const boxMat = pair.box.material as MeshBasicMaterial
+      boxMat.opacity = finalOpacity
+      boxMat.transparent = finalOpacity < 1
+      boxMat.needsUpdate = true
+
+      // Update Plane Material (Skin)
+      const planeMat = pair.plane.material as MeshBasicMaterial
+      planeMat.opacity = dimFactor
+      planeMat.needsUpdate = true
+
+      // 2. Update Border Style
+      // pair.border.material is LineBasicMaterial
+      const borderMat = pair.border.material as LineBasicMaterial
+
+      // Opacity for border
+      borderMat.opacity = dimFactor
+      borderMat.transparent = dimFactor < 1
+
+      // Color & Width
+      if (isHovered || isSelected) {
+        borderMat.color.set(colors.primary)
+      } else {
+        borderMat.color.set(colors.defaultBorder)
+      }
+      // Reverted to simple lines
+      borderMat.linewidth = 1
+      
+      borderMat.needsUpdate = true
+    })
+  }, [
+    focusedLayerId,
+    hoveredLayerId,
+    layers,
+    settings,
+    layerIdToMeshMap,
+    colors
+  ])
+
+  // --- Interaction Handlers ---
+
+  // Handle Selection Overlay (Corner Handles)
   const removeFocusOverlay = useCallback(() => {
     const scene = sceneRef.current
     if (scene && focusOverlayRef.current) {
@@ -98,20 +169,17 @@ export function useLayerFocus({
     const mesh = meshPair.box
     const geometry = mesh.geometry as BoxGeometry
     
-    // Create group for handles (instead of spheres)
+    // Create group for handles
     const group = new Group()
     group.position.copy(mesh.position)
     group.rotation.copy(mesh.rotation)
     group.scale.copy(mesh.scale)
     group.renderOrder = 999 // Ensure on top
 
-    // Handle size (cubes to mimic Figma squares in 3D)
-    const handleSize = 6
+    // Handle size
+    const handleSize = 3
     const handleGeo = new BoxGeometry(handleSize, handleSize, handleSize)
     
-    // Fill Material:
-    // 1. depthTest: true - ensures self-occlusion (front faces hide back faces).
-    // 2. polygonOffset: true - pulls the mesh "forward" in depth buffer so it overlays scene objects.
     const handleMat = new MeshBasicMaterial({ 
       color: 0xffffff, 
       transparent: true,
@@ -122,11 +190,9 @@ export function useLayerFocus({
       polygonOffsetUnits: -1000
     })
     
-    // Border Material:
-    // Similar to fill, but we offset it slightly more to prevent z-fighting with the fill.
     const edgesGeo = new EdgesGeometry(handleGeo)
     const edgesMat = new LineBasicMaterial({ 
-      color: highlightColor, 
+      color: colors.primary, 
       depthTest: true,
       polygonOffset: true,
       polygonOffsetFactor: -1002,
@@ -161,10 +227,10 @@ export function useLayerFocus({
     removeFocusOverlay,
     sceneRef,
     layerIdToMeshMap,
-    highlightColor,
+    colors
   ])
 
-  // Click detection with movement threshold to distinguish from drag/pan
+  // Click / Drag Detection
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -182,18 +248,15 @@ export function useLayerFocus({
 
       if (!pointerDownPos) return
 
-      // Check if mouse moved too much (was a drag, not a click)
       const dx = event.clientX - pointerDownPos.x
       const dy = event.clientY - pointerDownPos.y
       const distance = Math.sqrt(dx * dx + dy * dy)
       pointerDownPos = null
 
       if (distance > CLICK_THRESHOLD_PX) {
-        // Was a drag/pan, not a click - ignore
         return
       }
 
-      // It's a click - do raycast
       const rect = canvas.getBoundingClientRect()
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -226,12 +289,15 @@ export function useLayerFocus({
     }
   }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap, updateFocus])
 
-  // Hover detection
+  // Hover Detection (State Only)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
     const handlePointerMove = (event: PointerEvent) => {
+      // Don't update hover state if dragging (optimisation + UX)
+      if (isDragging) return 
+
       const rect = canvas.getBoundingClientRect()
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
@@ -253,19 +319,6 @@ export function useLayerFocus({
           : null
 
       setHoveredLayerId(newHoveredId)
-
-      // Apply hover styling immediately to avoid waiting for state effect tick
-      layerIdToMeshMap.current.forEach((pair, layerId) => {
-        const borderMat = pair.border.material as LineBasicMaterial
-        if (layerId === newHoveredId) {
-          borderMat.color.copy(hoverBorderColorRef.current)
-          borderMat.linewidth = 4
-        } else {
-          borderMat.color.copy(defaultBorderColorRef.current)
-          borderMat.linewidth = 1
-        }
-        borderMat.needsUpdate = true
-      })
     }
 
     const handlePointerLeave = () => {
@@ -278,14 +331,13 @@ export function useLayerFocus({
       canvas.removeEventListener("pointermove", handlePointerMove)
       canvas.removeEventListener("pointerleave", handlePointerLeave)
     }
-  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap])
+  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap, isDragging])
 
-  // Update border colors and cursor based on hover/drag state
+  // Cursor Update
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    // Update cursor: grabbing during drag, pointer on hover, grab otherwise
     if (isDragging) {
       canvas.style.cursor = "grabbing"
     } else if (hoveredLayerId) {
@@ -293,18 +345,7 @@ export function useLayerFocus({
     } else {
       canvas.style.cursor = "grab"
     }
-
-    layerIdToMeshMap.current.forEach((pair, layerId) => {
-      const borderMat = pair.border.material as LineBasicMaterial
-      if (layerId === hoveredLayerId) {
-        borderMat.color.copy(hoverBorderColorRef.current)
-        borderMat.linewidth = 4
-      } else {
-        borderMat.color.copy(defaultBorderColorRef.current)
-        borderMat.linewidth = 1
-      }
-    })
-  }, [hoveredLayerId, isDragging, canvasRef, layerIdToMeshMap])
+  }, [hoveredLayerId, isDragging, canvasRef])
 
   return {
     focusedLayerId,

@@ -74,9 +74,10 @@ export function TiltViewer({
     layerIdToMeshMap,
     raycasterRef,
     mouseRef,
-    highlightColor: settings.focusedFigmaCanvasLayerColor,
     externalFocusedLayerId: focusedLayerId ?? null,
     onFocusChange: onLayerSelect,
+    layers,
+    settings,
   })
 
   useTiltScene({
@@ -100,11 +101,11 @@ export function TiltViewer({
     controlsRef,
     cameraRef,
     layersGroupRef,
+    canvasRef,
     removeFocusOverlay,
     clearSpatialReference,
     updateSpatialReference,
     setGridBottomYPosition,
-    focusedLayerId: viewerFocusedLayerId,
   })
 
   useFrontProjectionTexture({
