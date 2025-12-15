@@ -1,10 +1,10 @@
 import type {
-  LayersNotification,
+  FigmaLayerTreeNotification,
+  FigmaSelectionChangedNotification,
   ProjectorImageNotification,
-  SelectionChangedNotification,
 } from "../../shared/messages"
 import type { FigmaLayer } from "../../shared/types/figma-layer"
-import { serializeSelection } from "./node-mapper"
+import { extractLayerIconInfo, serializeSelection } from "./node-mapper"
 
 let cachedLayerIds = new Set<string>()
 let tiltViewerActive = false
@@ -21,76 +21,92 @@ function isSceneNode(node: BaseNode | SceneNode | null): node is SceneNode {
   return !!node && "visible" in node
 }
 
-function selectionWithinCachedStructure(selection: readonly SceneNode[]): boolean {
-  if (!tiltViewerActive) {
-    return false
-  }
-
-  if (selection.length === 0 || cachedLayerIds.size === 0) {
-    return false
-  }
-
-  return selection.every((node) => cachedLayerIds.has(node.id))
-}
-
-type NotifyOptions = {
-  includeLayerPayload?: boolean
-}
-
-export async function notifyUIOfSelectionChange(options?: NotifyOptions) {
-  const includeLayerPayload = options?.includeLayerPayload ?? true
+/**
+ * Sends lightweight selection notification to UI.
+ * Contains only count, rootId, and rootName - never computes layers.
+ */
+export function sendLightweightSelectionNotification() {
   const selection = figma.currentPage.selection
 
+  const rootId = selection.length > 0 ? selection[0].id : null
+  const rootName = selection.length > 0 ? selection[0].name : null
+  const rootIconInfo = selection.length > 0 ? extractLayerIconInfo(selection[0]) : null
+
   figma.ui.postMessage({
-    type: "selection-changed",
+    type: "figma-selection-changed",
     payload: {
       count: selection.length,
-      types: selection.map((figmaNode) => figmaNode.type),
-      selectedNodeIds: selection.map((figmaNode) => figmaNode.id),
+      rootId,
+      rootName,
+      rootIconInfo,
     },
-  } as SelectionChangedNotification)
-
-  if (selection.length === 0) {
-    clearLayerCache()
-    if (includeLayerPayload) {
-      await sendProjectorImage(undefined)
-    }
-    return
-  }
-
-  if (!includeLayerPayload) {
-    return
-  }
-
-  try {
-    const { layers, selectedRootIds } = serializeSelection(selection)
-    updateLayerCache(layers)
-
-    figma.ui.postMessage({
-      type: "layers",
-      payload: { layers, selectedRootIds },
-    } as LayersNotification)
-
-    await sendProjectorImage(selection[0])
-  } catch (error) {
-    console.error("Failed to serialize selected layers:", error)
-  }
+  } as FigmaSelectionChangedNotification)
 }
 
+/**
+ * Initializes the Figma selection change listener.
+ * On every selection change, sends ONLY lightweight notification.
+ */
 export function initializeSelectionListener() {
-  figma.on("selectionchange", async () => {
-    const selection = figma.currentPage.selection
-    const shouldSkipLayerPayload = selectionWithinCachedStructure(selection)
-    await notifyUIOfSelectionChange({
-      includeLayerPayload: !shouldSkipLayerPayload,
-    })
+  figma.on("selectionchange", () => {
+    sendLightweightSelectionNotification()
   })
+}
+
+/**
+ * Called when UI is ready - sends current selection state.
+ */
+export function handleUiReady() {
+  sendLightweightSelectionNotification()
+}
+
+/**
+ * Computes the full layer tree for the current selection.
+ * Only called when user explicitly clicks "Visualize".
+ */
+export async function computeLayerTreeForUI() {
+  const selection = figma.currentPage.selection
+
+  if (selection.length === 0) {
+    console.warn("Cannot compute layers: no selection")
+    return
+  }
+
+  const rootNode = selection[0]
+  const { layers } = serializeSelection(selection)
+
+  updateLayerCache(layers)
+  tiltViewerActive = true
+
+  figma.ui.postMessage({
+    type: "figma-layer-tree",
+    payload: {
+      figmaLayers: layers,
+      visualizedRootId: rootNode.id,
+      visualizedRootName: rootNode.name,
+    },
+  } as FigmaLayerTreeNotification)
+
+  await sendProjectorImage(rootNode)
+}
+
+/**
+ * Clears visualization state and caches.
+ * Called when user clicks Clear (X) to exit visualization.
+ */
+export function clearVisualization() {
+  tiltViewerActive = false
+  clearLayerCache()
+
+  figma.ui.postMessage({
+    type: "projector-image",
+    payload: {},
+  } as ProjectorImageNotification)
 }
 
 export function setTiltViewerRenderState(isRendering3D: boolean) {
   tiltViewerActive = isRendering3D
   if (!isRendering3D) {
-    // When exiting 3D mode we allow future selection changes to refresh data normally.
     return
   }
 

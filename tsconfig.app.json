@@ -28,8 +28,7 @@
     /* Paths */
     "baseUrl": "./app/src",
     "paths": {
-      "@/*": ["./*"],
-      "@/app/*": ["./*"]
+      "@/*": ["./*"]
     }
   },
   "include": ["app/src/ui", "app/src/shared"],

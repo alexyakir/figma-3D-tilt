@@ -2,7 +2,6 @@ import { useCallback, useRef } from "react"
 import type { RefObject } from "react"
 import { AxesHelper, GridHelper, Scene } from "three"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
-import type { LayerMeshPair } from "./tilt-viewer.types"
 
 /**
  * Spatial Reference Grid for 3D Figma Layer Visualization
@@ -21,8 +20,7 @@ interface SpatialReferenceOptions {
 }
 
 export function useSpatialReferenceGrid(
-  sceneRef: RefObject<Scene | null>,
-  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
+  sceneRef: RefObject<Scene | null>
 ) {
   const gridRef = useRef<GridHelper | null>(null)
   const axesRef = useRef<AxesHelper | null>(null)
@@ -87,7 +85,7 @@ export function useSpatialReferenceGrid(
         disposeAxes()
       }
     },
-    [disposeAxes, disposeGrid, layerIdToMeshMap, sceneRef]
+    [disposeAxes, disposeGrid, sceneRef]
   )
 
   return {

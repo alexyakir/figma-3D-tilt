@@ -1,86 +1,172 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { Spinner } from "./components/shadcn/spinner"
 import { TiltViewer } from "./components/TiltViewer"
-import { Button } from "./components/shadcn/button"
-import { Slider } from "./components/shadcn/slider"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "./components/shadcn/empty"
+import { ActionBar, type PluginViewState } from "./components/ActionBar"
 import { IconMappingTest } from "./components/IconMappingTest"
-import { Box } from "lucide-react"
+import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
 import type {
-  LayersNotification,
+  FigmaLayerTreeNotification,
+  FigmaSelectionChangedNotification,
   ProjectorImageNotification,
-  SelectionChangedNotification,
-  SelectLayerRequest,
-  TiltViewerStateRequest,
+  FigmaSelectLayerRequest,
+  PluginViewerStateRequest,
+  UiReadyRequest,
+  FigmaComputeLayersRequest,
+  FigmaClearSceneRequest,
 } from "../shared/messages"
 import type { FigmaLayer } from "../shared/types/figma-layer"
 import "./app.scss"
-import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER } from "./constants/layer-spacing"
+import { DEFAULT_LAYER_SPACING_SCALE } from "./constants/layer-spacing"
+
+type PluginRequest =
+  | UiReadyRequest
+  | FigmaComputeLayersRequest
+  | FigmaClearSceneRequest
+  | FigmaSelectLayerRequest
+  | PluginViewerStateRequest
 
 function App({ className }: { className?: string }) {
-  const [loading, setLoading] = useState(true)
-  const [layers, setLayers] = useState<FigmaLayer[]>([])
-  const [selectedRootIds, setSelectedRootIds] = useState<string[]>([])
-  const [shouldRender3D, setShouldRender3D] = useState(false)
+  // State machine
+  const [pluginViewState, setPluginViewState] = useState<PluginViewState>("idle")
+
+  // Figma selection info (lightweight, updates on every selection change)
+  const [figmaSelectionInfo, setFigmaSelectionInfo] = useState<{
+    count: number
+    rootId: string | null
+    rootName: string | null
+    rootIconInfo: FigmaSelectionChangedNotification["payload"]["rootIconInfo"]
+  }>({ count: 0, rootId: null, rootName: null, rootIconInfo: null })
+
+  // Visualized root (set when layer tree is received)
+  const [visualizedRoot, setVisualizedRoot] = useState<{
+    id: string
+    name: string
+  } | null>(null)
+
+  // Layer data for TiltViewer
+  const [figmaLayers, setFigmaLayers] = useState<FigmaLayer[]>([])
   const [projectorImageUrl, setProjectorImageUrl] = useState<string | null>(null)
   const [layerSpacingScale, setLayerSpacingScale] = useState<number>(
     DEFAULT_LAYER_SPACING_SCALE
   )
+  const [sceneBuildProgressPercent, setSceneBuildProgressPercent] = useState<number>(0)
+  const [isSceneBuildFinishing, setIsSceneBuildFinishing] = useState(false)
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
-  const [showIconMappingTest, setShowIconMappingTest] = useState(false)
-  const projectorImageObjectUrlRef = useRef<string | null>(null)
-  const layersRef = useRef<FigmaLayer[]>([])
-  const isRendering3DRef = useRef(false)
-  const lastRenderStateSentRef = useRef<boolean | null>(null)
 
-  const postToPlugin = useCallback(
-    (pluginMessage: SelectLayerRequest | TiltViewerStateRequest) => {
-      if (typeof parent === "undefined" || parent === window) {
+  // Dev tools
+  const [showIconMappingTest, setShowIconMappingTest] = useState(false)
+
+  // Refs
+  const projectorImageObjectUrlRef = useRef<string | null>(null)
+  const figmaLayersRef = useRef<FigmaLayer[]>([])
+  const lastRenderStateSentRef = useRef<boolean | null>(null)
+  const layerSpacingRafIdRef = useRef<number | null>(null)
+  const pendingLayerSpacingScaleRef = useRef<number>(DEFAULT_LAYER_SPACING_SCALE)
+  const progressTrickleRafIdRef = useRef<number | null>(null)
+  const hasStartedRealSceneBuildRef = useRef<boolean>(false)
+  const sceneBuildFlowTimeoutIdRef = useRef<number | null>(null)
+  const sceneBuildFlowStartedAtMsRef = useRef<number | null>(null)
+
+  const SCENE_BUILD_PROGRESS_START_CAP = 20
+  const SCENE_BUILD_MIN_VISIBLE_MS = 450
+  const SCENE_BUILD_FINISH_HOLD_MS = 200
+
+  const postToPlugin = useCallback((pluginMessage: PluginRequest) => {
+    if (typeof parent === "undefined" || parent === window) {
+      return
+    }
+    parent.postMessage({ pluginMessage }, "*")
+  }, [])
+
+  const setLayerSpacingScaleImmediate = useCallback((value: number) => {
+    if (layerSpacingRafIdRef.current !== null) {
+      cancelAnimationFrame(layerSpacingRafIdRef.current)
+      layerSpacingRafIdRef.current = null
+    }
+    pendingLayerSpacingScaleRef.current = value
+    setLayerSpacingScale(value)
+  }, [])
+
+  const handleLayerSpacingChange = useCallback((value: number) => {
+    pendingLayerSpacingScaleRef.current = value
+    if (layerSpacingRafIdRef.current !== null) return
+
+    layerSpacingRafIdRef.current = requestAnimationFrame(() => {
+      layerSpacingRafIdRef.current = null
+      setLayerSpacingScale(pendingLayerSpacingScaleRef.current)
+    })
+  }, [])
+
+  const stopProgressTrickle = useCallback(() => {
+    if (progressTrickleRafIdRef.current !== null) {
+      cancelAnimationFrame(progressTrickleRafIdRef.current)
+      progressTrickleRafIdRef.current = null
+    }
+  }, [])
+
+  const clearSceneBuildFlowTimeout = useCallback(() => {
+    if (sceneBuildFlowTimeoutIdRef.current !== null) {
+      window.clearTimeout(sceneBuildFlowTimeoutIdRef.current)
+      sceneBuildFlowTimeoutIdRef.current = null
+    }
+  }, [])
+
+  const startProgressTrickle = useCallback((options: { startPercent: number; capPercent: number }) => {
+    stopProgressTrickle()
+    hasStartedRealSceneBuildRef.current = false
+
+    setSceneBuildProgressPercent(options.startPercent)
+
+    const step = () => {
+      // Stop trickling once real scene build progress takes over
+      if (hasStartedRealSceneBuildRef.current) {
+        progressTrickleRafIdRef.current = null
         return
       }
 
-      parent.postMessage({ pluginMessage }, "*")
-    },
-    []
-  )
+      setSceneBuildProgressPercent((prev) => {
+        if (prev >= options.capPercent) {
+          return prev
+        }
+        // NProgress-style trickle: small, easing increments toward a cap
+        const remaining = options.capPercent - prev
+        const delta = Math.max(0.15, remaining * 0.03)
+        return Math.min(options.capPercent, prev + delta)
+      })
 
-  // Stop loading after initial mount
+      progressTrickleRafIdRef.current = requestAnimationFrame(step)
+    }
+
+    progressTrickleRafIdRef.current = requestAnimationFrame(step)
+  }, [stopProgressTrickle])
+
+  // Send ui-ready on mount
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 500)
-    return () => clearTimeout(timer)
-  }, [])
+    postToPlugin({ type: "ui-ready" })
+  }, [postToPlugin])
 
   // Keyboard shortcut: Cmd+Shift+I to toggle icon mapping test view
-  // Remove this useEffect after icon mapping validation is complete
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey && e.shiftKey && e.key === 'i') {
+      if (e.metaKey && e.shiftKey && e.key === "i") {
         e.preventDefault()
-        setShowIconMappingTest(prev => !prev)
+        setShowIconMappingTest((prev) => !prev)
       }
     }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
   }, [])
 
+  // Message handler
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const msg = event.data.pluginMessage
+      if (!msg) return
 
-      if (!msg) {
-        return
-      }
-
-      if (msg?.type === "projector-image") {
+      // Handle projector image
+      if (msg.type === "projector-image") {
         const notification = msg as ProjectorImageNotification
         const payload = notification.payload ?? {}
+
         if (projectorImageObjectUrlRef.current) {
           URL.revokeObjectURL(projectorImageObjectUrlRef.current)
           projectorImageObjectUrlRef.current = null
@@ -99,73 +185,81 @@ function App({ className }: { className?: string }) {
         return
       }
 
-      if (msg?.type === "selection-changed") {
-        const notification = msg as SelectionChangedNotification
+      // Handle lightweight selection notification
+      if (msg.type === "figma-selection-changed") {
+        const notification = msg as FigmaSelectionChangedNotification
+        const { count, rootId, rootName, rootIconInfo } = notification.payload
 
-        if (notification.payload.count === 0) {
-          layersRef.current = []
-          setLayers([])
-          setSelectedRootIds([])
-          setShouldRender3D(false)
+        setFigmaSelectionInfo({ count, rootId, rootName, rootIconInfo })
+
+        if (count === 0) {
+          // No selection -> idle
+          setPluginViewState("idle")
+          setVisualizedRoot(null)
+          setFigmaLayers([])
+          figmaLayersRef.current = []
           setFocusedLayerId(null)
           return
         }
 
-        if (isRendering3DRef.current && layersRef.current.length > 0) {
-          const nextFocusedId = notification.payload.selectedNodeIds?.[0] ?? null
-          setFocusedLayerId(nextFocusedId ?? null)
+        // If visualizing and selection is within current structure, update focus
+        if (pluginViewState === "visualizing" && visualizedRoot && rootId) {
+          const layerIds = new Set(figmaLayersRef.current.map((l) => l.id))
+          if (layerIds.has(rootId)) {
+            setFocusedLayerId(rootId)
+            return
+          }
         }
 
+        // If not visualizing, transition to ready
+        if (pluginViewState !== "visualizing") {
+          setPluginViewState("ready")
+        }
         return
       }
 
-      if (msg?.type === "layers") {
-        const notification = msg as LayersNotification
+      // Handle layer tree notification (heavy, after compute)
+      if (msg.type === "figma-layer-tree") {
+        const notification = msg as FigmaLayerTreeNotification
+        const { figmaLayers: layers, visualizedRootId, visualizedRootName } = notification.payload
 
-        layersRef.current = notification.payload.layers
-        setLayers(notification.payload.layers)
-        setSelectedRootIds(notification.payload.selectedRootIds)
+        figmaLayersRef.current = layers
+        setFigmaLayers(layers)
+        setVisualizedRoot({ id: visualizedRootId, name: visualizedRootName })
         setFocusedLayerId(null)
-        setShouldRender3D(false)
-        setLayerSpacingScale(DEFAULT_LAYER_SPACING_SCALE)
+        setLayerSpacingScaleImmediate(DEFAULT_LAYER_SPACING_SCALE)
+        setPluginViewState("loading")
+        return
       }
     }
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [])
+  }, [pluginViewState, setLayerSpacingScaleImmediate, visualizedRoot])
 
+  // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
       if (projectorImageObjectUrlRef.current) {
         URL.revokeObjectURL(projectorImageObjectUrlRef.current)
         projectorImageObjectUrlRef.current = null
       }
+      if (layerSpacingRafIdRef.current !== null) {
+        cancelAnimationFrame(layerSpacingRafIdRef.current)
+        layerSpacingRafIdRef.current = null
+      }
+      stopProgressTrickle()
+      clearSceneBuildFlowTimeout()
     }
-  }, [])
+  }, [clearSceneBuildFlowTimeout, stopProgressTrickle])
 
+  // Sync render state to platform
+  const shouldRender3D =
+    pluginViewState === "visualizing" ||
+    (pluginViewState === "loading" && figmaLayers.length > 0)
+  const isRendering3D = pluginViewState === "visualizing"
   useEffect(() => {
-    layersRef.current = layers
-  }, [layers])
-
-  const handleRequestRender3D = () => {
-    setShouldRender3D(true)
-  }
-
-  // Evaluate application state with descriptive variables
-  const isInitializing = loading
-  const hasNoSelection = layers.length === 0
-  const isReadyToVisualize = !hasNoSelection && !shouldRender3D
-  const isRendering3D = !hasNoSelection && shouldRender3D
-
-  useEffect(() => {
-    isRendering3DRef.current = isRendering3D
-  }, [isRendering3D])
-
-  useEffect(() => {
-    if (lastRenderStateSentRef.current === isRendering3D) {
-      return
-    }
+    if (lastRenderStateSentRef.current === isRendering3D) return
 
     lastRenderStateSentRef.current = isRendering3D
     postToPlugin({
@@ -174,13 +268,33 @@ function App({ className }: { className?: string }) {
     })
   }, [isRendering3D, postToPlugin])
 
-  const shouldShowEmptyState = isInitializing || hasNoSelection || isReadyToVisualize
+  // Handlers
+  const handleVisualize = useCallback(() => {
+    // Immediately show progress movement while waiting for platform compute + UI build.
+    clearSceneBuildFlowTimeout()
+    sceneBuildFlowStartedAtMsRef.current = performance.now()
+    setIsSceneBuildFinishing(false)
+    startProgressTrickle({ startPercent: 2, capPercent: SCENE_BUILD_PROGRESS_START_CAP })
+    setPluginViewState("loading")
+    postToPlugin({ type: "compute-layers" })
+  }, [clearSceneBuildFlowTimeout, postToPlugin, startProgressTrickle])
+
+  const handleClear = useCallback(() => {
+    postToPlugin({ type: "clear-scene" })
+    setVisualizedRoot(null)
+    setFigmaLayers([])
+    figmaLayersRef.current = []
+    setFocusedLayerId(null)
+    setSceneBuildProgressPercent(0)
+    setIsSceneBuildFinishing(false)
+    stopProgressTrickle()
+    clearSceneBuildFlowTimeout()
+    setPluginViewState(figmaSelectionInfo.count > 0 ? "ready" : "idle")
+  }, [clearSceneBuildFlowTimeout, figmaSelectionInfo.count, postToPlugin, stopProgressTrickle])
 
   const handleLayerSelect = useCallback(
     (layerId: string | null) => {
-      if (!isRendering3D || !layerId || layerId === focusedLayerId) {
-        return
-      }
+      if (!isRendering3D || !layerId || layerId === focusedLayerId) return
 
       postToPlugin({
         type: "select-layer",
@@ -190,90 +304,101 @@ function App({ className }: { className?: string }) {
     [focusedLayerId, isRendering3D, postToPlugin]
   )
 
-  let headerMedia = null
-  let headerTitle = ""
-  let headerDescription = ""
-  let content = null
+  const handleSceneReady = useCallback(() => {
+    // Ensure the bar reaches 100% and paints before revealing the scene.
+    stopProgressTrickle()
+    clearSceneBuildFlowTimeout()
+    setIsSceneBuildFinishing(true)
+    setSceneBuildProgressPercent(100)
 
-  if (isInitializing) {
-    headerMedia = (
-      <EmptyMedia variant="icon">
-        <Spinner />
-      </EmptyMedia>
-    )
-    headerTitle = "Loading plugin..."
-  } else if (hasNoSelection) {
-    headerTitle = "No Selection"
-    headerDescription = "Select a frame or group on the Figma canvas to visualize its layer hierarchy in 3D"
-  } else if (isReadyToVisualize) {
-    headerTitle = "Ready to Visualize"
-    headerDescription = `${layers.length} layers detected in selected frame`
-    content = (
-      <EmptyContent>
-        <Button onClick={handleRequestRender3D} size="lg">
-          <Box />
-          View in 3D
-        </Button>
-      </EmptyContent>
-    )
-  }
+    const now = performance.now()
+    const startedAt = sceneBuildFlowStartedAtMsRef.current ?? now
+    const remainingToMin = Math.max(0, SCENE_BUILD_MIN_VISIBLE_MS - (now - startedAt))
+    const totalDelayMs = remainingToMin + SCENE_BUILD_FINISH_HOLD_MS
+
+    sceneBuildFlowTimeoutIdRef.current = window.setTimeout(() => {
+      // One extra paint to make 100% feel \"landed\" before the scene appears.
+      requestAnimationFrame(() => {
+        setPluginViewState((prev) => (prev === "loading" ? "visualizing" : prev))
+        setSceneBuildProgressPercent(0)
+        setIsSceneBuildFinishing(false)
+      })
+      sceneBuildFlowTimeoutIdRef.current = null
+    }, totalDelayMs)
+  }, [clearSceneBuildFlowTimeout, stopProgressTrickle])
+
+  const handleSceneBuildProgressPercent = useCallback((percent: number) => {
+    hasStartedRealSceneBuildRef.current = true
+    stopProgressTrickle()
+
+    // Map real build progress into [SCENE_BUILD_PROGRESS_START_CAP..100]
+    const mapped =
+      SCENE_BUILD_PROGRESS_START_CAP +
+      Math.max(0, Math.min(100, percent)) * ((100 - SCENE_BUILD_PROGRESS_START_CAP) / 100)
+    setSceneBuildProgressPercent((prev) => Math.max(prev, Math.min(100, mapped)))
+  }, [stopProgressTrickle])
+
+  // Derive display values
+  const isNewRootSelected =
+    pluginViewState === "visualizing" &&
+    visualizedRoot !== null &&
+    figmaSelectionInfo.rootId !== null &&
+    figmaSelectionInfo.rootId !== visualizedRoot.id &&
+    !figmaLayersRef.current.some((l) => l.id === figmaSelectionInfo.rootId)
+
+  const selectionName = isNewRootSelected
+    ? figmaSelectionInfo.rootName
+    : visualizedRoot?.name ?? figmaSelectionInfo.rootName
+
+  const selectedRootLayer =
+    figmaSelectionInfo.rootId === null
+      ? null
+      : (figmaLayersRef.current.find((l) => l.id === figmaSelectionInfo.rootId) ?? null)
+
+  const selectionIcons = selectedRootLayer
+    ? getFigmaLayerIcons(selectedRootLayer)
+    : figmaSelectionInfo.rootIconInfo
+      ? getFigmaLayerIcons(figmaSelectionInfo.rootIconInfo)
+      : null
+
+  const selectionIconUrl = selectionIcons?.base ?? null
+  const selectionAbsoluteOverlayUrl = selectionIcons?.absoluteOverlay ?? null
 
   return (
     <div className={className}>
-      {shouldShowEmptyState && (
-        <Empty>
-          <EmptyHeader>
-            {headerMedia}
-            <EmptyTitle>{headerTitle}</EmptyTitle>
-            {headerDescription && <EmptyDescription>{headerDescription}</EmptyDescription>}
-          </EmptyHeader>
-          {content}
-        </Empty>
-      )}
+      <ActionBar
+        pluginViewState={pluginViewState}
+        selectionName={selectionName}
+        selectionIconUrl={selectionIconUrl}
+        selectionAbsoluteOverlayUrl={selectionAbsoluteOverlayUrl}
+        visualizedRootName={visualizedRoot?.name ?? null}
+        isNewRootSelected={isNewRootSelected}
+        layerSpacingScale={layerSpacingScale}
+        sceneBuildProgressPercent={sceneBuildProgressPercent}
+        isSceneBuildFinishing={isSceneBuildFinishing}
+        onVisualize={handleVisualize}
+        onClear={handleClear}
+        onLayerSpacingChange={handleLayerSpacingChange}
+      />
 
-      {isRendering3D && (
-        <>
+      {shouldRender3D && (
+        <div className={pluginViewState === "loading" ? "pointer-events-none opacity-0" : ""}>
           <TiltViewer
-            layers={layers}
-            selectedRootIds={selectedRootIds}
+            layers={figmaLayers}
+            selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
             projectorImageUrl={projectorImageUrl}
             layerSpacingScale={layerSpacingScale}
             focusedLayerId={focusedLayerId}
             onLayerSelect={handleLayerSelect}
+            onSceneReady={handleSceneReady}
+            onSceneBuildProgressPercent={handleSceneBuildProgressPercent}
           />
-
-          <div className="fixed inset-x-0 bottom-6 z-10 flex justify-center px-6">
-            <div className="w-full max-w-xl rounded-2xl border border-border bg-background/90 p-4 shadow-lg backdrop-blur supports-[backdrop-filter]:backdrop-blur">
-              <div className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <span>{LAYER_SPACING_SLIDER.label}</span>
-                <span>
-                  {layerSpacingScale === LAYER_SPACING_SLIDER.min
-                    ? "Collapsed"
-                    : "Expanded"}
-                </span>
-              </div>
-              <Slider
-                min={LAYER_SPACING_SLIDER.min}
-                max={LAYER_SPACING_SLIDER.max}
-                step={LAYER_SPACING_SLIDER.step}
-                value={[layerSpacingScale]}
-                onValueChange={(value) => {
-                  const next = value?.[0]
-                  if (typeof next !== "number") {
-                    return
-                  }
-                  setLayerSpacingScale(Math.min(Math.max(next, LAYER_SPACING_SLIDER.min), LAYER_SPACING_SLIDER.max))
-                }}
-              />
-            </div>
-          </div>
-        </>
+        </div>
       )}
 
-      {/* Temporary test view - toggle with Cmd+Shift+I, remove after validation */}
       {showIconMappingTest && (
         <IconMappingTest
-          figmaLayers={layers}
+          figmaLayers={figmaLayers}
           onClose={() => setShowIconMappingTest(false)}
         />
       )}

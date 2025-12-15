@@ -1,4 +1,4 @@
-import type { FigmaLayer, SerializedColor } from "../../shared/types/figma-layer"
+import type { FigmaLayer, FigmaLayerIconInfo, SerializedColor } from "../../shared/types/figma-layer"
 import {
   HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS,
   PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS,
@@ -179,6 +179,28 @@ function extractHasImageFill(figmaNode: SceneNode): boolean {
   const fills = figmaNode.fills
   if (!Array.isArray(fills)) return false
   return fills.some(paint => paint.type === 'IMAGE' && paint.visible !== false)
+}
+
+export function extractLayerIconInfo(figmaNode: SceneNode): FigmaLayerIconInfo {
+  const parentType =
+    "parent" in figmaNode && figmaNode.parent && "type" in figmaNode.parent
+      ? (figmaNode.parent as BaseNode & { type: string }).type
+      : null
+
+  return {
+    type: figmaNode.type,
+    booleanOperation: extractBooleanOperation(figmaNode),
+    layoutMode: extractLayoutMode(figmaNode),
+    layoutWrap: extractLayoutWrap(figmaNode),
+    counterAxisAlign: extractCounterAxisAlign(figmaNode),
+    isMask: extractIsMask(figmaNode),
+    hasImageFill: extractHasImageFill(figmaNode),
+    layoutPositioning:
+      "layoutPositioning" in figmaNode
+        ? (figmaNode as SceneNode & { layoutPositioning: "AUTO" | "ABSOLUTE" }).layoutPositioning
+        : "AUTO",
+    parentType,
+  }
 }
 
 /**

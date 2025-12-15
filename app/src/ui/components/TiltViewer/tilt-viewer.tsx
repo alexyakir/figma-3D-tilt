@@ -37,6 +37,8 @@ export function TiltViewer({
   layerSpacingScale = 0,
   focusedLayerId = null,
   onLayerSelect,
+  onSceneReady,
+  onSceneBuildProgressPercent,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -56,8 +58,7 @@ export function TiltViewer({
   const projectorTextureRef = useRef<Texture | null>(null)
 
   const { updateSpatialReference, clearSpatialReference } = useSpatialReferenceGrid(
-    sceneRef,
-    layerIdToMeshMap
+    sceneRef
   )
 
   const getRootSummary = () => {
@@ -67,7 +68,7 @@ export function TiltViewer({
     return `${count} root layers selected`
   }
 
-  const { focusedLayerId: viewerFocusedLayerId, removeFocusOverlay } = useLayerFocus({
+  const { removeFocusOverlay } = useLayerFocus({
     canvasRef,
     sceneRef,
     cameraRef,
@@ -101,11 +102,12 @@ export function TiltViewer({
     controlsRef,
     cameraRef,
     layersGroupRef,
-    canvasRef,
     removeFocusOverlay,
     clearSpatialReference,
     updateSpatialReference,
     setGridBottomYPosition,
+    onSceneReady,
+    onSceneBuildProgressPercent,
   })
 
   useFrontProjectionTexture({

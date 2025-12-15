@@ -13,10 +13,17 @@ export interface TiltViewerProps {
   layerSpacingScale?: number
   focusedLayerId?: string | null
   onLayerSelect?: (layerId: string | null) => void
+  onSceneReady?: () => void
+  onSceneBuildProgressPercent?: (percent: number) => void
 }
 
 export type LayerMeshUserData = {
   layerId: string
+  /**
+   * Unscaled depth in Figma layer units (layer.depth).
+   * Used so layerSpacingScale changes can update Z positions without rebuilding meshes.
+   */
+  baseDepth: number
 }
 
 export type LayerMeshPair = {

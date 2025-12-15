@@ -145,3 +145,19 @@ export interface FigmaLayer {
   /** Parent figmaLayer's type (needed for variant detection) */
   parentType: string | null
 }
+
+/**
+ * Minimal subset of properties needed to resolve a layer's icon in the UI.
+ * This is used in lightweight selection notifications (before full layer tree is computed).
+ */
+export interface FigmaLayerIconInfo {
+  type: FigmaLayer["type"]
+  booleanOperation: FigmaLayer["booleanOperation"]
+  layoutMode: FigmaLayer["layoutMode"]
+  layoutWrap: FigmaLayer["layoutWrap"]
+  counterAxisAlign: FigmaLayer["counterAxisAlign"]
+  isMask: FigmaLayer["isMask"]
+  hasImageFill: FigmaLayer["hasImageFill"]
+  layoutPositioning: FigmaLayer["layoutPositioning"]
+  parentType: FigmaLayer["parentType"]
+}

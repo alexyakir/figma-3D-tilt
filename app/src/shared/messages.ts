@@ -1,23 +1,37 @@
-import type { FigmaLayer } from "./types/figma-layer"
+import type { FigmaLayer, FigmaLayerIconInfo } from "./types/figma-layer"
 
-// Notifications from Platform → UI
-export type SelectionChangedNotification = {
-  type: "selection-changed"
+// ─── Platform → UI Notifications ─────────────────────────────────────────────
+
+/**
+ * Lightweight notification sent on every Figma selection change.
+ * Contains only metadata - never triggers heavy layer tree computation.
+ */
+export type FigmaSelectionChangedNotification = {
+  type: "figma-selection-changed"
   payload: {
     count: number
-    types: string[]
-    selectedNodeIds: string[]
+    rootId: string | null
+    rootName: string | null
+    rootIconInfo: FigmaLayerIconInfo | null
   }
 }
 
-export type LayersNotification = {
-  type: "layers"
+/**
+ * Heavy notification sent only after explicit user request (Visualize click).
+ * Contains the full serialized layer tree for 3D visualization.
+ */
+export type FigmaLayerTreeNotification = {
+  type: "figma-layer-tree"
   payload: {
-    layers: FigmaLayer[]
-    selectedRootIds: string[]
+    figmaLayers: FigmaLayer[]
+    visualizedRootId: string
+    visualizedRootName: string
   }
 }
 
+/**
+ * Projector image data for the front-face skin texture.
+ */
 export type ProjectorImageNotification = {
   type: "projector-image"
   payload: {
@@ -29,19 +43,56 @@ export type ProjectorImageNotification = {
 }
 
 export type PluginNotification =
-  | SelectionChangedNotification
-  | LayersNotification
+  | FigmaSelectionChangedNotification
+  | FigmaLayerTreeNotification
   | ProjectorImageNotification
 
-// Requests from UI → Platform
-export type SelectLayerRequest = {
+// ─── UI → Platform Requests ──────────────────────────────────────────────────
+
+/**
+ * Handshake signal sent when UI iframe mounts.
+ * Platform responds with current selection state.
+ */
+export type UiReadyRequest = {
+  type: "ui-ready"
+}
+
+/**
+ * Triggers heavy serializeSelection() computation.
+ * Only sent when user explicitly clicks "Visualize".
+ */
+export type FigmaComputeLayersRequest = {
+  type: "compute-layers"
+}
+
+/**
+ * Focus a specific layer in Figma canvas.
+ * Only valid when TiltViewer is active and layer is within cached structure.
+ */
+export type FigmaSelectLayerRequest = {
   type: "select-layer"
   payload: { layerId: string }
 }
 
-export type TiltViewerStateRequest = {
+/**
+ * Sync viewer state to platform (for optimization decisions).
+ */
+export type PluginViewerStateRequest = {
   type: "tilt-viewer-state"
   payload: { isRendering3D: boolean }
 }
 
-export type PluginRequest = SelectLayerRequest | TiltViewerStateRequest
+/**
+ * Reset visualization state and clear caches.
+ * Sent when user clicks Clear (X) to exit visualization.
+ */
+export type FigmaClearSceneRequest = {
+  type: "clear-scene"
+}
+
+export type PluginRequest =
+  | UiReadyRequest
+  | FigmaComputeLayersRequest
+  | FigmaSelectLayerRequest
+  | PluginViewerStateRequest
+  | FigmaClearSceneRequest

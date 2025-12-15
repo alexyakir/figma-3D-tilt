@@ -52,6 +52,8 @@ interface UseLayerSlabsParams {
     gridBottomYPosition: number
   }) => void
   setGridBottomYPosition: (value: number) => void
+  onSceneReady?: () => void
+  onSceneBuildProgressPercent?: (percent: number) => void
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -59,6 +61,12 @@ type Rect = { x: number; y: number; width: number; height: number }
 // Read CSS variable directly - no prop drilling needed
 const getPrimaryColor = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0d99ff"
+
+// Shared texture loader and cache to avoid redundant loads during large scene builds
+const sharedTextureLoader = new TextureLoader()
+const textureCache = new Map<string, Texture>()
+
+const minDepthOffset = 0.01
 
 export function useLayerSlabs({
   layers,
@@ -73,6 +81,8 @@ export function useLayerSlabs({
   clearSpatialReference,
   updateSpatialReference,
   setGridBottomYPosition,
+  onSceneReady,
+  onSceneBuildProgressPercent,
 }: UseLayerSlabsParams) {
   const primaryColor = getPrimaryColor()
   // Calculate default border color (lighter version of primary) to match useLayerFocus
@@ -80,15 +90,48 @@ export function useLayerSlabs({
   const defaultBorderColor = useMemo(() => new Color(primaryColor).lerp(new Color(0xffffff), 0.4), [primaryColor])
 
   const previousLayersRef = useRef<FigmaLayer[] | null>(null)
-  const previousSpacingRef = useRef<number | null>(null)
   const previousCameraSettingsKeyRef = useRef<string>("")
+  const meshCreationAbortRef = useRef<{ cancelled: boolean } | null>(null)
+  const latestLayerSpacingScaleRef = useRef<number>(layerSpacingScale)
+
+  useEffect(() => {
+    latestLayerSpacingScaleRef.current = layerSpacingScale
+  }, [layerSpacingScale])
+
+  const getScaledDepth = useCallback((baseDepth: number) => {
+    const scale = Math.max(latestLayerSpacingScaleRef.current, minDepthOffset)
+    return baseDepth * scale
+  }, [])
+
+  const computeVisibleRectsForLayer = useCallback((current: FigmaLayer, allLayers: FigmaLayer[]) => {
+    let visibleParts: Rect[] = [current.visibleBounds]
+
+    for (let i = 0; i < allLayers.length; i++) {
+      const other = allLayers[i]
+      if (other.id === current.id) continue
+
+      const isAbove = other.depth > current.depth
+      const isSameDepthAbove = other.depth === current.depth && other.paintOrder > current.paintOrder
+      if (!isAbove && !isSameDepthAbove) continue
+
+      const nextParts: Rect[] = []
+      for (const part of visibleParts) {
+        nextParts.push(...subtractRect(part, other.visibleBounds))
+      }
+      visibleParts = nextParts
+      if (visibleParts.length === 0) break
+    }
+
+    return visibleParts
+  }, [])
 
   const createMeshFromLayer = useCallback(
     (
       layer: FigmaLayer,
       sceneBounds: SceneBounds,
       figmaBounds: FigmaCanvasBounds,
-      visibleRects: Rect[]
+      visibleRects: Rect[],
+      scaledDepth: number
     ): LayerMeshPair | null => {
       const slabThickness = Math.max(0.1, settings.surfaceThickness)
       const geometryBounds = layer.visibleBounds
@@ -125,7 +168,11 @@ export function useLayerSlabs({
       // Create icons on multiple faces (top, left, right)
       // Only create if topography is expanded (spacing > threshold)
       const icons = getFigmaLayerIcons(layer)
-      const iconTexture = new TextureLoader().load(icons.base)
+      let iconTexture = textureCache.get(icons.base)
+      if (!iconTexture) {
+        iconTexture = sharedTextureLoader.load(icons.base)
+        textureCache.set(icons.base, iconTexture)
+      }
       
       // Size icons proportionally to each face (with max cap)
       const maxIconSize = 16
@@ -179,7 +226,11 @@ export function useLayerSlabs({
 
         // Add absolute position overlay if present
         if (icons.absoluteOverlay) {
-          const overlayTexture = new TextureLoader().load(icons.absoluteOverlay)
+          let overlayTexture = textureCache.get(icons.absoluteOverlay)
+          if (!overlayTexture) {
+            overlayTexture = sharedTextureLoader.load(icons.absoluteOverlay)
+            textureCache.set(icons.absoluteOverlay, overlayTexture)
+          }
           const overlayMaterial = new MeshBasicMaterial({
             map: overlayTexture,
             transparent: true,
@@ -201,19 +252,12 @@ export function useLayerSlabs({
       }
 
       const center = getLayerMeshCenter(layer)
-      // Preserve stacking order even when collapsed by using minimum depth offset
-      const minDepthOffset = 0.01
-      const scaledDepth = center.z * Math.max(layerSpacingScale, minDepthOffset)
-      const centerPosition = figmaToThreeJSCoordinates(
-        center.x,
-        center.y,
-        scaledDepth,
-        sceneBounds.center
-      )
-      boxMesh.position.copy(centerPosition)
+      const centerPositionXY = figmaToThreeJSCoordinates(center.x, center.y, 0, sceneBounds.center)
+      boxMesh.position.set(centerPositionXY.x, centerPositionXY.y, scaledDepth)
 
       const meshUserData = boxMesh.userData as LayerMeshUserData
       meshUserData.layerId = layer.id
+      meshUserData.baseDepth = center.z
 
       // Create Skin Geometry from visible rects
       let planeMesh: Mesh
@@ -236,8 +280,11 @@ export function useLayerSlabs({
         planeMesh.layers.enable(1)
         planeMesh.visible = false
         
-        planeMesh.position.copy(centerPosition)
-        planeMesh.position.z += slabThickness / 2 + 0.05
+        planeMesh.position.set(
+          centerPositionXY.x,
+          centerPositionXY.y,
+          scaledDepth + slabThickness / 2 + 0.05
+        )
 
         // Set render order to ensure back-to-front rendering
         planeMesh.renderOrder = layer.depth
@@ -256,12 +303,101 @@ export function useLayerSlabs({
       return { box: boxMesh, plane: planeMesh, border: borderMesh }
     },
     [
-      layerSpacingScale,
       projectorTextureRef,
       settings,
       defaultBorderColor,
     ]
   )
+
+  // Scene finalization - called after all meshes are created
+  const finalizeSceneSetup = useCallback(
+    (bounds: SceneBounds, shouldResetCamera: boolean, cameraSettingsKey: string) => {
+      const camera = cameraRef.current
+      const controls = controlsRef.current
+      if (!camera || !controls) return
+
+      if (shouldResetCamera) {
+        const distance = calculateCameraDistance(
+          bounds.diagonal,
+          settings.cameraFOV,
+          settings.cameraInitialDistance
+        )
+        positionCameraAtDefaultAngle(camera, distance, bounds.center)
+        controls.target.set(0, 0, 0)
+      }
+
+      camera.near = bounds.diagonal * 0.01
+      camera.far = bounds.diagonal * 10
+      camera.updateProjectionMatrix()
+
+      controls.minDistance = bounds.diagonal * settings.minZoomDistance
+      controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
+      controls.update()
+
+      const newGridBottomYPosition = bounds.min.y
+      setGridBottomYPosition(newGridBottomYPosition)
+      updateSpatialReference({
+        showGrid: settings.showGrid,
+        gridSize: settings.gridSize,
+        showAxes: settings.showAxes,
+        gridBottomYPosition: newGridBottomYPosition,
+      })
+
+      previousLayersRef.current = layers
+      previousCameraSettingsKeyRef.current = cameraSettingsKey
+    },
+    [
+      cameraRef,
+      controlsRef,
+      layers,
+      settings.cameraFOV,
+      settings.cameraInitialDistance,
+      settings.minZoomDistance,
+      settings.maxZoomDistance,
+      settings.showGrid,
+      settings.gridSize,
+      settings.showAxes,
+      setGridBottomYPosition,
+      updateSpatialReference,
+    ]
+  )
+
+  // Apply layerSpacingScale changes without rebuilding meshes (slider smoothness)
+  useEffect(() => {
+    const camera = cameraRef.current
+    const controls = controlsRef.current
+    if (!camera || !controls) return
+
+    const slabThickness = Math.max(0.1, settings.surfaceThickness)
+    const planeZOffset = slabThickness / 2 + 0.05
+    const scaledDepthFactor = Math.max(layerSpacingScale, minDepthOffset)
+
+    layerIdToMeshMap.current.forEach((pair) => {
+      const meshUserData = pair.box.userData as LayerMeshUserData
+      const scaledDepth = meshUserData.baseDepth * scaledDepthFactor
+      pair.box.position.z = scaledDepth
+      pair.plane.position.z = scaledDepth + planeZOffset
+    })
+
+    // Update camera/controls ranges to match new scene diagonal without resetting view
+    const bounds = calculateSceneBounds(layers, { depthScale: layerSpacingScale })
+    camera.near = bounds.diagonal * 0.01
+    camera.far = bounds.diagonal * 10
+    camera.updateProjectionMatrix()
+
+    controls.minDistance = bounds.diagonal * settings.minZoomDistance
+    controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
+    controls.update()
+  }, [
+    layerSpacingScale,
+    layers,
+    cameraRef,
+    controlsRef,
+    layerIdToMeshMap,
+    settings.surfaceThickness,
+    settings.minZoomDistance,
+    settings.maxZoomDistance,
+  ])
 
   // Mesh Creation Effect
   useEffect(() => {
@@ -274,6 +410,11 @@ export function useLayerSlabs({
     const layersGroup = layersGroupRef.current
 
     if (!camera || !controls || !layersGroup) return
+
+    // Abort any in-progress mesh creation
+    if (meshCreationAbortRef.current) {
+      meshCreationAbortRef.current.cancelled = true
+    }
 
     const disposeMeshPair = (pair: LayerMeshPair) => {
       layersGroup.remove(pair.box)
@@ -300,78 +441,54 @@ export function useLayerSlabs({
     clearSpatialReference()
 
     const figmaBounds = calculateFigmaCanvasBounds(layers)
-    const bounds = calculateSceneBounds(layers, { depthScale: layerSpacingScale })
+    const bounds = calculateSceneBounds(layers, { depthScale: latestLayerSpacingScaleRef.current })
 
-    // Pre-calculate visible rects
-    const layerVisibleRects = new Map<string, Rect[]>()
-    
-    for (let i = 0; i < layers.length; i++) {
-      const current = layers[i]
-      let visibleParts = [current.visibleBounds]
-      
-      const blockers = layers.filter(other => {
-        if (other.id === current.id) return false
-        if (other.depth > current.depth) return true
-        if (other.depth === current.depth && other.paintOrder > current.paintOrder) return true
-        return false
-      })
+    // Time-budgeted scene build - yields based on time budget to avoid long spikes
+    const BUILD_BUDGET_MS = 8
+    const abortSignal = { cancelled: false }
+    meshCreationAbortRef.current = abortSignal
 
-      for (const blocker of blockers) {
-        const nextParts: Rect[] = []
-        for (const part of visibleParts) {
-          nextParts.push(...subtractRect(part, blocker.visibleBounds))
+    let currentIndex = 0
+
+    const processNextChunk = () => {
+      if (abortSignal.cancelled) return
+
+      const chunkStart = performance.now()
+      while (currentIndex < layers.length && performance.now() - chunkStart < BUILD_BUDGET_MS) {
+        const layer = layers[currentIndex]
+        const visibleRects = computeVisibleRectsForLayer(layer, layers)
+        const scaledDepth = getScaledDepth(layer.depth)
+        const pair = createMeshFromLayer(layer, bounds, figmaBounds, visibleRects, scaledDepth)
+        if (pair) {
+          layersGroup.add(pair.box)
+          layersGroup.add(pair.plane)
+          layerIdToMeshMap.current.set(layer.id, pair)
         }
-        visibleParts = nextParts
-        if (visibleParts.length === 0) break
+        currentIndex++
       }
-      
-      layerVisibleRects.set(current.id, visibleParts)
-    }
 
-    for (const layer of layers) {
-      const visibleRects = layerVisibleRects.get(layer.id) || []
-      const pair = createMeshFromLayer(layer, bounds, figmaBounds, visibleRects)
-      if (!pair) {
-        continue
+      if (layers.length > 0) {
+        onSceneBuildProgressPercent?.(Math.min(100, (currentIndex / layers.length) * 100))
       }
-      layersGroup.add(pair.box)
-      layersGroup.add(pair.plane)
-      layerIdToMeshMap.current.set(layer.id, pair)
+
+      if (currentIndex < layers.length) {
+        requestAnimationFrame(processNextChunk)
+      } else {
+        finalizeSceneSetup(bounds, shouldResetCamera, cameraSettingsKey)
+        onSceneBuildProgressPercent?.(100)
+        onSceneReady?.()
+      }
     }
 
-    if (shouldResetCamera) {
-      const distance = calculateCameraDistance(
-        bounds.diagonal,
-        settings.cameraFOV,
-        settings.cameraInitialDistance
-      )
-      positionCameraAtDefaultAngle(camera, distance, bounds.center)
-      controls.target.set(0, 0, 0)
+    requestAnimationFrame(processNextChunk)
+
+    return () => {
+      if (meshCreationAbortRef.current) {
+        meshCreationAbortRef.current.cancelled = true
+      }
     }
-
-    camera.near = bounds.diagonal * 0.01
-    camera.far = bounds.diagonal * 10
-    camera.updateProjectionMatrix()
-
-    controls.minDistance = bounds.diagonal * settings.minZoomDistance
-    controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
-    controls.update()
-
-    const newGridBottomYPosition = bounds.min.y
-    setGridBottomYPosition(newGridBottomYPosition)
-    updateSpatialReference({
-      showGrid: settings.showGrid,
-      gridSize: settings.gridSize,
-      showAxes: settings.showAxes,
-      gridBottomYPosition: newGridBottomYPosition,
-    })
-
-    previousLayersRef.current = layers
-    previousSpacingRef.current = layerSpacingScale
-    previousCameraSettingsKeyRef.current = cameraSettingsKey
   }, [
     layers,
-    layerSpacingScale,
     cameraRef,
     controlsRef,
     layersGroupRef,
@@ -380,12 +497,17 @@ export function useLayerSlabs({
     removeFocusOverlay,
     clearSpatialReference,
     createMeshFromLayer,
+    finalizeSceneSetup,
+    getScaledDepth,
+    computeVisibleRectsForLayer,
+    onSceneReady,
+    onSceneBuildProgressPercent,
     settings.cameraFOV,
     settings.cameraInitialDistance,
     settings.minZoomDistance,
     settings.maxZoomDistance,
-    settings.surfaceThickness, // These trigger re-creation, needed for geometry changes
-    settings.noFillFigmaLayerColor, // Changes color
+    settings.surfaceThickness,
+    settings.noFillFigmaLayerColor,
     settings.showGrid,
     settings.gridSize,
     settings.showAxes,

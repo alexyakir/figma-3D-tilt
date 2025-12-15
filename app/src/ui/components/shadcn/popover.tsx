@@ -1,7 +1,7 @@
 import * as React from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 
-import { cn } from "@/app/ui/utils"
+import { cn } from "@/ui/utils"
 
 function Popover({
   ...props

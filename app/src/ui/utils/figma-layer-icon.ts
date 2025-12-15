@@ -1,4 +1,4 @@
-import type { FigmaLayer } from '@/shared/types/figma-layer'
+import type { FigmaLayer, FigmaLayerIconInfo } from '@/shared/types/figma-layer'
 
 // ─── Icon Imports ────────────────────────────────────────────────────────────
 // Vite inlines these as base64 data URIs via vite-plugin-singlefile
@@ -43,7 +43,7 @@ import iconAutolayoutAbsolutePosition from '@/ui/assets/icons/figma-layer-icon-a
 
 // ─── Icon Lookup Maps ────────────────────────────────────────────────────────
 
-const BOOLEAN_ICONS: Record<NonNullable<FigmaLayer['booleanOperation']>, string> = {
+const BOOLEAN_ICONS: Record<NonNullable<FigmaLayerIconInfo['booleanOperation']>, string> = {
   UNION: iconBooleanUnion,
   SUBTRACT: iconBooleanSubtract,
   INTERSECT: iconBooleanIntersect,
@@ -65,9 +65,9 @@ const SIMPLE_TYPE_ICONS: Record<string, string> = {
 // ─── Auto-layout Icon Resolution ─────────────────────────────────────────────
 
 function getAutolayoutIcon(
-  layoutMode: FigmaLayer['layoutMode'],
+  layoutMode: FigmaLayerIconInfo['layoutMode'],
   layoutWrap: boolean,
-  counterAxisAlign: FigmaLayer['counterAxisAlign']
+  counterAxisAlign: FigmaLayerIconInfo['counterAxisAlign']
 ): string {
   const align = counterAxisAlign ?? 'MIN'
 
@@ -97,7 +97,7 @@ function getAutolayoutIcon(
 
 // ─── Base Icon Resolution ────────────────────────────────────────────────────
 
-function getBaseIcon(figmaLayer: FigmaLayer): string {
+function getBaseIcon(figmaLayer: FigmaLayerIconInfo): string {
   // Priority 1: Mask (any layer can be a mask)
   if (figmaLayer.isMask) return iconMask
 
@@ -156,7 +156,7 @@ export interface FigmaLayerIcons {
  * Resolves icons for a FigmaLayer based on its type and properties.
  * Returns a base icon and optional overlay for absolutely positioned layers.
  */
-export function getFigmaLayerIcons(figmaLayer: FigmaLayer): FigmaLayerIcons {
+export function getFigmaLayerIcons(figmaLayer: FigmaLayerIconInfo): FigmaLayerIcons {
   return {
     base: getBaseIcon(figmaLayer),
     absoluteOverlay: figmaLayer.layoutPositioning === 'ABSOLUTE' 

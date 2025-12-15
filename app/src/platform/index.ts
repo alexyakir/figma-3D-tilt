@@ -1,23 +1,35 @@
 import ui from "../../../dist/ui.html"
 import type { PluginRequest } from "../shared/messages"
 import {
+  clearVisualization,
+  computeLayerTreeForUI,
+  handleUiReady,
   initializeSelectionListener,
-  notifyUIOfSelectionChange,
   selectLayerById,
   setTiltViewerRenderState,
 } from "./figma-api/selection-manager"
 
-// Initialize plugin UI
 figma.showUI(ui, { width: 800, height: 600 })
 
-// Initialize Figma selection listener
 initializeSelectionListener()
-
-// Send initial selection state to UI
-notifyUIOfSelectionChange()
 
 figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
   if (!pluginMessage || typeof pluginMessage !== "object") {
+    return
+  }
+
+  if (pluginMessage.type === "ui-ready") {
+    handleUiReady()
+    return
+  }
+
+  if (pluginMessage.type === "compute-layers") {
+    await computeLayerTreeForUI()
+    return
+  }
+
+  if (pluginMessage.type === "clear-scene") {
+    clearVisualization()
     return
   }
 
