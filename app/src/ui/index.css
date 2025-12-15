@@ -52,6 +52,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --background: #ffffff;
+  --background-subdued: #f1f5f8;
   --foreground: #02111e;
   --card: #ffffff;
   --card-foreground: #000000;

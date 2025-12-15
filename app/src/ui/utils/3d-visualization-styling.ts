@@ -87,7 +87,7 @@ export const defaultSettings: SceneSettings = {
   toneMapping: "none",
   toneMappingExposure: 1,
   outputColorSpace: "srgb",
-  backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--background'),
+  backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--background-subdued'),
   fogEnabled: false,
   fogColor: "#0000FF",
   fogNear: 10,

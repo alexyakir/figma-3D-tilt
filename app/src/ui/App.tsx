@@ -1,28 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { TiltViewer } from "./components/TiltViewer"
 import { ActionBar, type PluginViewState } from "./components/ActionBar"
-import { IconMappingTest } from "./components/IconMappingTest"
 import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
-import type {
-  FigmaLayerTreeNotification,
-  FigmaSelectionChangedNotification,
-  ProjectorImageNotification,
-  FigmaSelectLayerRequest,
-  PluginViewerStateRequest,
-  UiReadyRequest,
-  FigmaComputeLayersRequest,
-  FigmaClearSceneRequest,
-} from "../shared/messages"
-import type { FigmaLayer } from "../shared/types/figma-layer"
+import type { PluginNotification, PluginRequest } from "../shared/messages"
+import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
 import "./app.scss"
 import { DEFAULT_LAYER_SPACING_SCALE } from "./constants/layer-spacing"
-
-type PluginRequest =
-  | UiReadyRequest
-  | FigmaComputeLayersRequest
-  | FigmaClearSceneRequest
-  | FigmaSelectLayerRequest
-  | PluginViewerStateRequest
 
 function App({ className }: { className?: string }) {
   // State machine
@@ -33,7 +16,7 @@ function App({ className }: { className?: string }) {
     count: number
     rootId: string | null
     rootName: string | null
-    rootIconInfo: FigmaSelectionChangedNotification["payload"]["rootIconInfo"]
+    rootIconInfo: FigmaLayerIconInfo | null
   }>({ count: 0, rootId: null, rootName: null, rootIconInfo: null })
 
   // Visualized root (set when layer tree is received)
@@ -51,9 +34,6 @@ function App({ className }: { className?: string }) {
   const [sceneBuildProgressPercent, setSceneBuildProgressPercent] = useState<number>(0)
   const [isSceneBuildFinishing, setIsSceneBuildFinishing] = useState(false)
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
-
-  // Dev tools
-  const [showIconMappingTest, setShowIconMappingTest] = useState(false)
 
   // Refs
   const projectorImageObjectUrlRef = useRef<string | null>(null)
@@ -144,28 +124,15 @@ function App({ className }: { className?: string }) {
     postToPlugin({ type: "ui-ready" })
   }, [postToPlugin])
 
-  // Keyboard shortcut: Cmd+Shift+I to toggle icon mapping test view
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey && e.shiftKey && e.key === "i") {
-        e.preventDefault()
-        setShowIconMappingTest((prev) => !prev)
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [])
-
   // Message handler
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      const msg = event.data.pluginMessage
+      const msg = (event.data as { pluginMessage?: PluginNotification }).pluginMessage
       if (!msg) return
 
       // Handle projector image
       if (msg.type === "projector-image") {
-        const notification = msg as ProjectorImageNotification
-        const payload = notification.payload ?? {}
+        const payload = msg.payload ?? {}
 
         if (projectorImageObjectUrlRef.current) {
           URL.revokeObjectURL(projectorImageObjectUrlRef.current)
@@ -187,8 +154,7 @@ function App({ className }: { className?: string }) {
 
       // Handle lightweight selection notification
       if (msg.type === "figma-selection-changed") {
-        const notification = msg as FigmaSelectionChangedNotification
-        const { count, rootId, rootName, rootIconInfo } = notification.payload
+        const { count, rootId, rootName, rootIconInfo } = msg.payload
 
         setFigmaSelectionInfo({ count, rootId, rootName, rootIconInfo })
 
@@ -220,8 +186,7 @@ function App({ className }: { className?: string }) {
 
       // Handle layer tree notification (heavy, after compute)
       if (msg.type === "figma-layer-tree") {
-        const notification = msg as FigmaLayerTreeNotification
-        const { figmaLayers: layers, visualizedRootId, visualizedRootName } = notification.payload
+        const { figmaLayers: layers, visualizedRootId, visualizedRootName } = msg.payload
 
         figmaLayersRef.current = layers
         setFigmaLayers(layers)
@@ -394,13 +359,6 @@ function App({ className }: { className?: string }) {
             onSceneBuildProgressPercent={handleSceneBuildProgressPercent}
           />
         </div>
-      )}
-
-      {showIconMappingTest && (
-        <IconMappingTest
-          figmaLayers={figmaLayers}
-          onClose={() => setShowIconMappingTest(false)}
-        />
       )}
     </div>
   )

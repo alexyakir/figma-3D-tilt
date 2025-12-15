@@ -389,33 +389,29 @@ export function buildLayerTree(
 
     if (hasChildren(figmaNode)) {
       const children = figmaNode.children
-      
-      // Sort children by actual paint order:
-      // In auto-layout frames, ABSOLUTE elements are rendered ON TOP of flow elements,
-      // regardless of their position in the children array.
-      // So we process: flow children first (in array order), then absolute children (in array order).
-      const sortedChildren = [...children].sort((a, b) => {
-        const aIsAbsolute = isAbsolutePositioned(a)
-        const bIsAbsolute = isAbsolutePositioned(b)
-        
-        // Flow elements come before absolute elements
-        if (aIsAbsolute && !bIsAbsolute) return 1  // a (absolute) goes after b (flow)
-        if (!aIsAbsolute && bIsAbsolute) return -1 // a (flow) goes before b (absolute)
-        
-        // Within same category, preserve original array order
-        return children.indexOf(a) - children.indexOf(b)
-      })
-      
-      // Iterate in sorted order (Back-to-Front paint order)
-      // Flow children first, then absolute children on top
-      for (let i = 0; i < sortedChildren.length; i++) {
-        const child = sortedChildren[i]
+
+      // In auto-layout frames, ABSOLUTE children render on top of flow children.
+      // Keep original order within each group.
+      const flowChildren: SceneNode[] = []
+      const absoluteChildren: SceneNode[] = []
+      for (const child of children) {
+        if (isAbsolutePositioned(child)) {
+          absoluteChildren.push(child)
+        } else {
+          flowChildren.push(child)
+        }
+      }
+
+      const orderedChildren = [...flowChildren, ...absoluteChildren]
+
+      for (let i = 0; i < orderedChildren.length; i++) {
+        const child = orderedChildren[i]
         traverse(
           child,
           figmaNode.id,
           figmaNode.type, // Pass current node's type as parentType for children
           rootId,
-          i, // paintOrder (now reflects actual paint order)
+          i, // paintOrder (back-to-front)
           currentLevel + 1,
           childClipRect,
           floatingAncestorId // Children inherit the floating ancestor

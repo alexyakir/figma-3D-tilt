@@ -1,4 +1,4 @@
-import type { FigmaLayer, FigmaLayerIconInfo } from '@/shared/types/figma-layer'
+import type { FigmaLayerIconInfo } from '@/shared/types/figma-layer'
 
 // ─── Icon Imports ────────────────────────────────────────────────────────────
 // Vite inlines these as base64 data URIs via vite-plugin-singlefile
@@ -15,7 +15,6 @@ import iconText from '@/ui/assets/icons/figma-layer-icon-text.png'
 import iconRectangle from '@/ui/assets/icons/figma-layer-icon-rectangle.png'
 import iconEllipse from '@/ui/assets/icons/figma-layer-icon-ellipse.png'
 import iconLine from '@/ui/assets/icons/figma-layer-icon-line.png'
-import iconArrow from '@/ui/assets/icons/figma-layer-icon-arrow.png'
 import iconPolygon from '@/ui/assets/icons/figma-layer-icon-polygon.png'
 import iconStar from '@/ui/assets/icons/figma-layer-icon-star.png'
 import iconComplexvector from '@/ui/assets/icons/figma-layer-icon-complexvector.png'
@@ -101,15 +100,29 @@ function getBaseIcon(figmaLayer: FigmaLayerIconInfo): string {
   // Priority 1: Mask (any layer can be a mask)
   if (figmaLayer.isMask) return iconMask
 
-  // Priority 2: Image fill (takes precedence over shape type)
+  // Priority 2: Component set (variant container)
+  if (figmaLayer.type === 'COMPONENT_SET') return iconComponentSet
+
+  // Priority 3: Variant (component inside component set)
+  if (figmaLayer.type === 'COMPONENT' && figmaLayer.parentType === 'COMPONENT_SET') {
+    return iconVariant
+  }
+
+  // Priority 4: Regular component
+  if (figmaLayer.type === 'COMPONENT') return iconComponent
+
+  // Priority 5: Instance
+  if (figmaLayer.type === 'INSTANCE') return iconInstance
+
+  // Priority 6: Image fill (takes precedence over shape type)
   if (figmaLayer.hasImageFill) return iconImage
 
-  // Priority 3: Boolean operations
+  // Priority 7: Boolean operations
   if (figmaLayer.type === 'BOOLEAN_OPERATION' && figmaLayer.booleanOperation) {
     return BOOLEAN_ICONS[figmaLayer.booleanOperation]
   }
 
-  // Priority 4: Frames with auto-layout
+  // Priority 8: Frames with auto-layout
   if (figmaLayer.type === 'FRAME' && figmaLayer.layoutMode) {
     return getAutolayoutIcon(
       figmaLayer.layoutMode,
@@ -118,22 +131,8 @@ function getBaseIcon(figmaLayer: FigmaLayerIconInfo): string {
     )
   }
 
-  // Priority 5: Regular frame (no auto-layout)
+  // Priority 9: Regular frame (no auto-layout)
   if (figmaLayer.type === 'FRAME') return iconFrame
-
-  // Priority 6: Component set
-  if (figmaLayer.type === 'COMPONENT_SET') return iconComponentSet
-
-  // Priority 7: Variant (component inside component set)
-  if (figmaLayer.type === 'COMPONENT' && figmaLayer.parentType === 'COMPONENT_SET') {
-    return iconVariant
-  }
-
-  // Priority 8: Regular component
-  if (figmaLayer.type === 'COMPONENT') return iconComponent
-
-  // Priority 9: Instance
-  if (figmaLayer.type === 'INSTANCE') return iconInstance
 
   // Priority 10: Simple type lookup
   const simpleIcon = SIMPLE_TYPE_ICONS[figmaLayer.type]
@@ -163,10 +162,4 @@ export function getFigmaLayerIcons(figmaLayer: FigmaLayerIconInfo): FigmaLayerIc
       ? iconAutolayoutAbsolutePosition 
       : null,
   }
-}
-
-// Export individual icons for potential direct use
-export {
-  iconArrow,
-  iconAutolayoutAbsolutePosition,
 }
