@@ -2,15 +2,30 @@
   position: fixed;
   left: 24px;
   right: 24px;
-  padding: 0 24px 0 12px;
+  padding-left: 12px;
+  padding-right: 8px;
   border-radius: var(--radius-xl);
   height: 48px;
   z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--background);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  gap: 4px;
 }
 
 .action-bar-loading {
   padding-left: 16px;
   padding-right: 16px;
+}
+
+.action-bar-selected-layer-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .action-bar-figma-layer-icon-container {
@@ -62,5 +77,26 @@
   bottom: 24px;
   transform: translateY(0);
   transition: transform 300ms cubic-bezier(0.075, 0.82, 0.165, 1);
+}
+
+.action-bar-separator {
+  background: var(--border);
+  width: 1px;
+  height: 100%;
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+
+.action-bar > *:not(.action-bar-slider-container) {
+  flex-shrink: 0;
+}
+
+.action-bar-slider-container {
+  flex: 1;
+  min-width: 100px;
+  display: flex;
+  height: 100%;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
