@@ -147,6 +147,79 @@ export function calculateCameraDistance(
 }
 
 /**
+ * Calculates the camera distance required to fit the given scene bounds into the viewport,
+ * for a specific viewing direction. This accounts for viewport aspect ratio (unlike diagonal-only fit).
+ *
+ * Assumptions:
+ * - Target is at the origin (0,0,0)
+ * - Bounds are in the same world space (centered around origin)
+ * - cameraDirection is the vector from target -> camera (i.e. camera position when target is origin)
+ */
+export function calculateCameraDistanceToFitBounds(options: {
+  bounds: Pick<SceneBounds, "min" | "max">
+  fov: number
+  aspect: number
+  cameraDirection: Vector3
+  target?: Vector3
+  viewportCoverage?: number
+}): number {
+  const { bounds, fov, aspect, cameraDirection } = options
+  const viewportCoverage = options.viewportCoverage ?? 1
+  const target = options.target ?? new Vector3(0, 0, 0)
+
+  const size = bounds.max.clone().sub(bounds.min)
+  if (size.lengthSq() === 0) return 0
+
+  const dir = cameraDirection.clone().normalize()
+  if (dir.lengthSq() === 0) return 0
+
+  // Camera forward points from camera -> target. With target at origin, that is -dir.
+  const forward = dir.clone().negate().normalize()
+
+  // Build an orthonormal basis (right/up/forward) for the camera orientation.
+  let right = new Vector3(0, 1, 0).cross(forward)
+  if (right.lengthSq() < 1e-8) {
+    // If forward is near world-up, choose a different up axis.
+    right = new Vector3(0, 0, 1).cross(forward)
+  }
+  right.normalize()
+  const up = forward.clone().cross(right).normalize()
+
+  const corners = [
+    new Vector3(bounds.min.x, bounds.min.y, bounds.min.z).sub(target),
+    new Vector3(bounds.min.x, bounds.min.y, bounds.max.z).sub(target),
+    new Vector3(bounds.min.x, bounds.max.y, bounds.min.z).sub(target),
+    new Vector3(bounds.min.x, bounds.max.y, bounds.max.z).sub(target),
+    new Vector3(bounds.max.x, bounds.min.y, bounds.min.z).sub(target),
+    new Vector3(bounds.max.x, bounds.min.y, bounds.max.z).sub(target),
+    new Vector3(bounds.max.x, bounds.max.y, bounds.min.z).sub(target),
+    new Vector3(bounds.max.x, bounds.max.y, bounds.max.z).sub(target),
+  ]
+
+  const fovRadians = (fov * Math.PI) / 180
+  const tanHalfFov = Math.tan(fovRadians / 2)
+  const safeAspect = aspect > 0 ? aspect : 1
+
+  const safeCoverage = Math.max(1e-6, viewportCoverage)
+
+  // Depth-aware fit:
+  // For each corner, require that its projected x/y fit inside the frustum at depth (d - p·dir).
+  // Solve for d and take the maximum required distance across corners.
+  let requiredDistance = 0
+  for (const c of corners) {
+    const x = Math.abs(c.dot(right))
+    const y = Math.abs(c.dot(up))
+    const pDotDir = c.dot(dir)
+
+    const reqForY = pDotDir + y / (tanHalfFov * safeCoverage)
+    const reqForX = pDotDir + x / (tanHalfFov * safeAspect * safeCoverage)
+    requiredDistance = Math.max(requiredDistance, reqForX, reqForY)
+  }
+
+  return Math.max(0, requiredDistance)
+}
+
+/**
  * Positions camera at default angle (45 degrees) viewing scene center
  * Note: Meshes are already centered at origin (0,0,0) so camera positions relative to origin
  */

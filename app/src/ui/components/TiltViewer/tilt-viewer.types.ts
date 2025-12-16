@@ -15,6 +15,7 @@ export interface TiltViewerProps {
   onLayerSelect?: (layerId: string | null) => void
   onSceneReady?: () => void
   onSceneBuildProgressPercent?: (percent: number) => void
+  introNonce?: number
 }
 
 export type LayerMeshUserData = {

@@ -13,6 +13,7 @@ import {
   TextureLoader,
   Texture,
   SRGBColorSpace,
+  Vector3,
 } from "three"
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type GUI from "lil-gui"
@@ -22,6 +23,7 @@ import {
   type SceneSettings,
   cloneSceneSettings,
 } from "../../utils/3d-visualization-styling"
+import { calculateCameraDistanceToFitBounds, calculateSceneBounds } from "../../utils/figma-to-3d-coordinates"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
@@ -39,6 +41,7 @@ export function TiltViewer({
   onLayerSelect,
   onSceneReady,
   onSceneBuildProgressPercent,
+  introNonce,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -49,6 +52,9 @@ export function TiltViewer({
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const guiRef = useRef<GUI | null>(null)
+  const introRafIdRef = useRef<number | null>(null)
+  const latestLayersRef = useRef(layers)
+  const latestLayerSpacingScaleRef = useRef(layerSpacingScale)
 
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
@@ -118,6 +124,138 @@ export function TiltViewer({
     projectorTextureLoaderRef,
     projectorTextureRef,
   })
+
+  useEffect(() => {
+    latestLayersRef.current = layers
+  }, [layers])
+
+  useEffect(() => {
+    latestLayerSpacingScaleRef.current = layerSpacingScale
+  }, [layerSpacingScale])
+
+  useEffect(() => {
+    return () => {
+      if (introRafIdRef.current === null) return
+      cancelAnimationFrame(introRafIdRef.current)
+      introRafIdRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof introNonce !== "number") return
+
+    const camera = cameraRef.current
+    const controls = controlsRef.current
+    const canvas = canvasRef.current
+    if (!camera || !controls || !canvas) return
+
+    if (introRafIdRef.current !== null) {
+      cancelAnimationFrame(introRafIdRef.current)
+      introRafIdRef.current = null
+    }
+
+    const target = controls.target.clone()
+    const INTRO_HOLD_MS = 650
+    const INTRO_EXPAND_MS = 1400
+    const HALF_SPACING_SCALE = 2
+    const minDepthScale = 0.01
+    const VIEWPORT_COVERAGE = 0.9
+
+    const latestLayers = latestLayersRef.current
+    const currentSpacing = latestLayerSpacingScaleRef.current
+
+    const collapsedBounds = calculateSceneBounds(latestLayers, {
+      depthScale: Math.max(currentSpacing, minDepthScale),
+    })
+    const expandedBounds = calculateSceneBounds(latestLayers, { depthScale: HALF_SPACING_SCALE })
+
+    // Anchor framing: front-ish, slightly right, slightly above (keeps the scene readable).
+    const width = collapsedBounds.max.x - collapsedBounds.min.x
+    const height = collapsedBounds.max.y - collapsedBounds.min.y
+    const aspect = height > 0 ? width / height : 1
+    const wideT = Math.max(0, Math.min(1, (aspect - 1) / 1.2))
+
+    // Wide selections get less right-bias to keep composition centered.
+    const collapsedDir = new Vector3(0.75 - 0.28 * wideT, 0.22, 1).normalize()
+
+    // When expanded (more depth), perspective amplifies side-bias. Pull slightly toward center.
+    const centeredDir = new Vector3(0.45 - 0.25 * wideT, 0.22, 1).normalize()
+    const expandedBaseDir = collapsedDir.clone().lerp(centeredDir, 0.45 * wideT).normalize()
+
+    const yawRightRad = (Math.PI / 24) * (1 - 0.65 * wideT)
+    const expandedDir = expandedBaseDir.clone().applyAxisAngle(new Vector3(0, 1, 0), yawRightRad)
+
+    const startRadius = calculateCameraDistanceToFitBounds({
+      bounds: collapsedBounds,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: collapsedDir,
+      target,
+      viewportCoverage: VIEWPORT_COVERAGE,
+    })
+    const endRadius = calculateCameraDistanceToFitBounds({
+      bounds: expandedBounds,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: expandedDir,
+      target,
+      viewportCoverage: VIEWPORT_COVERAGE,
+    })
+
+    // Snap to the collapsed anchor pose immediately, then hold.
+    camera.position.copy(target).add(collapsedDir.clone().multiplyScalar(startRadius))
+    controls.update()
+
+    const startedAt = performance.now()
+    const easeInOut = (t: number) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+
+    const tmpOffset = new Vector3()
+    const tmpDir = new Vector3()
+
+    const stop = () => {
+      if (introRafIdRef.current !== null) {
+        cancelAnimationFrame(introRafIdRef.current)
+        introRafIdRef.current = null
+      }
+      controls.enabled = true
+    }
+
+    const onPointerDown = () => stop()
+    canvas.addEventListener("pointerdown", onPointerDown)
+
+    controls.enabled = false
+
+    const tick = (now: number) => {
+      const elapsedMs = now - startedAt
+      if (elapsedMs < INTRO_HOLD_MS) {
+        introRafIdRef.current = requestAnimationFrame(tick)
+        return
+      }
+
+      const t = Math.min(1, (elapsedMs - INTRO_HOLD_MS) / INTRO_EXPAND_MS)
+      const e = easeInOut(t)
+
+      tmpDir.lerpVectors(collapsedDir, expandedDir, e).normalize()
+      tmpOffset.copy(tmpDir).multiplyScalar(startRadius + (endRadius - startRadius) * e)
+      camera.position.copy(target).add(tmpOffset)
+      controls.update()
+
+      if (t < 1) {
+        introRafIdRef.current = requestAnimationFrame(tick)
+      } else {
+        introRafIdRef.current = null
+        controls.enabled = true
+      }
+    }
+
+    introRafIdRef.current = requestAnimationFrame(tick)
+
+    return () => {
+      canvas.removeEventListener("pointerdown", onPointerDown)
+      stop()
+    }
+  }, [introNonce])
 
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {

@@ -1,31 +1,94 @@
 .action-bar {
   position: fixed;
-  left: 24px;
-  right: 24px;
   padding-left: 12px;
   padding-right: 8px;
   border-radius: var(--radius-xl);
   height: 48px;
   z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   background: var(--background);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
+
+  transition-property: top, left, width, transform, box-shadow, background-color, border-color;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.075, 0.82, 0.165, 1);
+  // Delay bar transitions so items can fade out first
+  transition-delay: 200ms;
+  will-change: top, left, width, transform;
+}
+
+// No delay when bar is actively transitioning (expanding)
+.action-bar-in-transition {
+  transition-delay: 0ms;
+}
+
+.action-bar-content {
+  display: flex;
+  align-items: center;
+  height: 100%;
   gap: 4px;
+}
+
+.action-bar-bottom .action-bar-content {
+  width: 100%;
+}
+
+.action-bar-item {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  // Fade out is immediate (no delay)
+  transition: opacity 150ms ease-out;
+}
+
+// Items fade in with delay to wait for bar expansion to complete (centered mode)
+.action-bar-centered .action-bar-item-visible {
+  opacity: 1;
+  pointer-events: auto;
+  // Delay fade-in until bar transition (300ms) is mostly complete
+  transition: opacity 200ms ease-out 250ms;
+}
+
+// In bottom mode, items appear immediately (no bar width animation to wait for)
+.action-bar-bottom .action-bar-item-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 200ms ease-out;
+}
+
+// During bar transition, force items hidden (no delay on hiding)
+.action-bar-in-transition .action-bar-item {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease-out;
+}
+
+.action-bar-item-slider {
+  flex: 1;
+  min-width: 100px;
 }
 
 .action-bar-loading {
   padding-left: 16px;
   padding-right: 16px;
+  // Fixed width: 240px progress + 16px left + 16px right + 2px border = 274px
+  width: 274px;
+  // Disable width transition for instant snap to loading width
+  transition-property: top, left, transform, box-shadow, background-color, border-color;
+}
+
+.action-bar-loading .action-bar-progress {
+  width: 240px;
 }
 
 .action-bar-selected-layer-info {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex-shrink: 0;
+  padding-right: 8px;
 }
 
 .action-bar-figma-layer-icon-container {
@@ -53,8 +116,6 @@
 
 .action-bar-progress {
   width: 100%;
-//   height: 0.75rem;
-//   transition: all 200ms;
 }
 
 .action-bar-progress-finishing {
@@ -67,16 +128,15 @@
 
 .action-bar-centered {
   top: 50%;
-  bottom: auto;
-  transform: translateY(-50%);
-  transition: transform 300ms cubic-bezier(0.075, 0.82, 0.165, 1);
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .action-bar-bottom {
-  top: auto;
-  bottom: 24px;
-  transform: translateY(0);
-  transition: transform 300ms cubic-bezier(0.075, 0.82, 0.165, 1);
+  top: calc(100% - 24px - 48px);
+  left: 24px;
+  width: calc(100% - 48px);
+  transform: translate(0, 0);
 }
 
 .action-bar-separator {
@@ -87,12 +147,8 @@
   margin: 0 4px;
 }
 
-.action-bar > *:not(.action-bar-slider-container) {
-  flex-shrink: 0;
-}
-
 .action-bar-slider-container {
-  flex: 1;
+  width: 100%;
   min-width: 100px;
   display: flex;
   height: 100%;

@@ -5,7 +5,7 @@ import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
 import type { PluginNotification, PluginRequest } from "../shared/messages"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
 import "./app.scss"
-import { DEFAULT_LAYER_SPACING_SCALE } from "./constants/layer-spacing"
+import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER } from "./constants/layer-spacing"
 
 function App({ className }: { className?: string }) {
   // State machine
@@ -34,6 +34,7 @@ function App({ className }: { className?: string }) {
   const [sceneBuildProgressPercent, setSceneBuildProgressPercent] = useState<number>(0)
   const [isSceneBuildFinishing, setIsSceneBuildFinishing] = useState(false)
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
+  const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
 
   // Refs
   const projectorImageObjectUrlRef = useRef<string | null>(null)
@@ -41,6 +42,8 @@ function App({ className }: { className?: string }) {
   const lastRenderStateSentRef = useRef<boolean | null>(null)
   const layerSpacingRafIdRef = useRef<number | null>(null)
   const pendingLayerSpacingScaleRef = useRef<number>(DEFAULT_LAYER_SPACING_SCALE)
+  const layerSpacingIntroRafIdRef = useRef<number | null>(null)
+  const introStartTimeoutIdRef = useRef<number | null>(null)
   const progressTrickleRafIdRef = useRef<number | null>(null)
   const hasStartedRealSceneBuildRef = useRef<boolean>(false)
   const sceneBuildFlowTimeoutIdRef = useRef<number | null>(null)
@@ -66,7 +69,49 @@ function App({ className }: { className?: string }) {
     setLayerSpacingScale(value)
   }, [])
 
+  const cancelLayerSpacingIntro = useCallback(() => {
+    if (layerSpacingIntroRafIdRef.current === null) return
+    cancelAnimationFrame(layerSpacingIntroRafIdRef.current)
+    layerSpacingIntroRafIdRef.current = null
+  }, [])
+
+  const clearIntroStartTimeout = useCallback(() => {
+    if (introStartTimeoutIdRef.current === null) return
+    window.clearTimeout(introStartTimeoutIdRef.current)
+    introStartTimeoutIdRef.current = null
+  }, [])
+
+  const animateLayerSpacingTo = useCallback(
+    (to: number, durationMs: number) => {
+      cancelLayerSpacingIntro()
+
+      const from = pendingLayerSpacingScaleRef.current
+      const startedAt = performance.now()
+      const easeInOut = (t: number) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - startedAt) / durationMs)
+        const e = easeInOut(t)
+        setLayerSpacingScaleImmediate(from + (to - from) * e)
+
+        if (t < 1) {
+          layerSpacingIntroRafIdRef.current = requestAnimationFrame(tick)
+        } else {
+          layerSpacingIntroRafIdRef.current = null
+        }
+      }
+
+      layerSpacingIntroRafIdRef.current = requestAnimationFrame(tick)
+    },
+    [cancelLayerSpacingIntro, setLayerSpacingScaleImmediate]
+  )
+
   const handleLayerSpacingChange = useCallback((value: number) => {
+    // User took control; stop any scripted intro animation.
+    clearIntroStartTimeout()
+    cancelLayerSpacingIntro()
+
     pendingLayerSpacingScaleRef.current = value
     if (layerSpacingRafIdRef.current !== null) return
 
@@ -74,7 +119,7 @@ function App({ className }: { className?: string }) {
       layerSpacingRafIdRef.current = null
       setLayerSpacingScale(pendingLayerSpacingScaleRef.current)
     })
-  }, [])
+  }, [cancelLayerSpacingIntro, clearIntroStartTimeout])
 
   const stopProgressTrickle = useCallback(() => {
     if (progressTrickleRafIdRef.current !== null) {
@@ -235,6 +280,8 @@ function App({ className }: { className?: string }) {
 
   // Handlers
   const handleVisualize = useCallback(() => {
+    clearIntroStartTimeout()
+    cancelLayerSpacingIntro()
     // Immediately show progress movement while waiting for platform compute + UI build.
     clearSceneBuildFlowTimeout()
     sceneBuildFlowStartedAtMsRef.current = performance.now()
@@ -242,9 +289,17 @@ function App({ className }: { className?: string }) {
     startProgressTrickle({ startPercent: 2, capPercent: SCENE_BUILD_PROGRESS_START_CAP })
     setPluginViewState("loading")
     postToPlugin({ type: "compute-layers" })
-  }, [clearSceneBuildFlowTimeout, postToPlugin, startProgressTrickle])
+  }, [
+    cancelLayerSpacingIntro,
+    clearIntroStartTimeout,
+    clearSceneBuildFlowTimeout,
+    postToPlugin,
+    startProgressTrickle,
+  ])
 
   const handleClear = useCallback(() => {
+    clearIntroStartTimeout()
+    cancelLayerSpacingIntro()
     postToPlugin({ type: "clear-scene" })
     setVisualizedRoot(null)
     setFigmaLayers([])
@@ -255,7 +310,14 @@ function App({ className }: { className?: string }) {
     stopProgressTrickle()
     clearSceneBuildFlowTimeout()
     setPluginViewState(figmaSelectionInfo.count > 0 ? "ready" : "idle")
-  }, [clearSceneBuildFlowTimeout, figmaSelectionInfo.count, postToPlugin, stopProgressTrickle])
+  }, [
+    cancelLayerSpacingIntro,
+    clearIntroStartTimeout,
+    clearSceneBuildFlowTimeout,
+    figmaSelectionInfo.count,
+    postToPlugin,
+    stopProgressTrickle,
+  ])
 
   const handleLayerSelect = useCallback(
     (layerId: string | null) => {
@@ -287,10 +349,23 @@ function App({ className }: { className?: string }) {
         setPluginViewState((prev) => (prev === "loading" ? "visualizing" : prev))
         setSceneBuildProgressPercent(0)
         setIsSceneBuildFinishing(false)
+
+        // Cinematic intro: anchor points (hold collapsed framing, then expand to 50%).
+        const INTRO_HOLD_MS = 650
+        const INTRO_EXPAND_MS = 1400
+
+        const halfSpacing = (LAYER_SPACING_SLIDER.min + LAYER_SPACING_SLIDER.max) / 2
+        setTiltIntroNonce((n) => n + 1)
+
+        clearIntroStartTimeout()
+        introStartTimeoutIdRef.current = window.setTimeout(() => {
+          animateLayerSpacingTo(halfSpacing, INTRO_EXPAND_MS)
+          introStartTimeoutIdRef.current = null
+        }, INTRO_HOLD_MS)
       })
       sceneBuildFlowTimeoutIdRef.current = null
     }, totalDelayMs)
-  }, [clearSceneBuildFlowTimeout, stopProgressTrickle])
+  }, [animateLayerSpacingTo, clearIntroStartTimeout, clearSceneBuildFlowTimeout, stopProgressTrickle])
 
   const handleSceneBuildProgressPercent = useCallback((percent: number) => {
     hasStartedRealSceneBuildRef.current = true
@@ -357,6 +432,7 @@ function App({ className }: { className?: string }) {
             onLayerSelect={handleLayerSelect}
             onSceneReady={handleSceneReady}
             onSceneBuildProgressPercent={handleSceneBuildProgressPercent}
+            introNonce={tiltIntroNonce}
           />
         </div>
       )}

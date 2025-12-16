@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/ui/components/shadcn/button";
 import { Progress } from "@/ui/components/shadcn/progress";
 import { Slider } from "@/ui/components/shadcn/slider";
@@ -12,6 +13,21 @@ import { Box, X } from "lucide-react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
+
+/** 
+ * Tracks display:none timing for items that need to collapse from layout after fading.
+ * Items are removed from layout immediately when hidden to prevent width measurement issues.
+ * The CSS transition delay handles the visual fade timing.
+ */
+function useLayoutPresence(visible: boolean) {
+  const [inLayout, setInLayout] = useState(visible);
+
+  useLayoutEffect(() => {
+    setInLayout(visible);
+  }, [visible]);
+
+  return { inLayout };
+}
 
 export function ActionBar({
   pluginViewState,
@@ -33,92 +49,107 @@ export function ActionBar({
   const isReady = pluginViewState === "ready";
   const isIdle = pluginViewState === "idle";
 
-  const showVisualizeButton = isReady || (isVisualizing && isNewRootSelected);
-  const showClearButton = isVisualizing;
-  const showSlider = isVisualizing;
+  const sliderVisible = isVisualizing;
+  const clearVisible = isVisualizing;
+  const visualizeVisible = isReady || (isVisualizing && isNewRootSelected);
 
-  const selectedFigmaLayerName = isIdle
-    ? "No Selection"
-    : selectionName ?? "Selection";
+  const displayName = isIdle ? "No Selection" : selectionName ?? "Selection";
 
-  const selectedLayerInfo = (
-    <div className={`${compKey}-selected-layer-info`}>
-      {selectionIconUrl && (
-        <div className={`${compKey}-figma-layer-icon-container`}>
-          <img
-            src={selectionIconUrl}
-            alt=""
-            aria-hidden="true"
-            className={`${compKey}-figma-layer-icon`}
-          />
-          {selectionAbsoluteOverlayUrl && (
-            <img
-              src={selectionAbsoluteOverlayUrl}
-              alt=""
-              aria-hidden="true"
-              className={`${compKey}-figma-layer-icon-overlay`}
-            />
-          )}
-        </div>
-      )}
-      {selectedFigmaLayerName}
-    </div>
-  );
+  // Track bar transition state for CSS-driven item timing
+  const [inTransition, setInTransition] = useState(false);
+  const prevVisualizingRef = useRef(isVisualizing);
 
-  const separator = <div className={`${compKey}-separator`} />;
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [barWidth, setBarWidth] = useState<number | null>(null);
+  const prevBarWidthRef = useRef<number | null>(null);
 
-  const visualizeButton = (
-    <Button size="sm" onClick={onVisualize}>
-      <Box className={`${compKey}-icon`} />
-      Visualize
-    </Button>
-  );
+  // Track loading state changes to reset barWidth
+  const prevLoadingRef = useRef(isLoading);
+  
+  useLayoutEffect(() => {
+    const wasVisualizing = prevVisualizingRef.current;
+    const wasLoading = prevLoadingRef.current;
+    
+    // Reset barWidth when entering loading state (ready → loading)
+    if (isLoading && !wasLoading) {
+      setBarWidth(null);
+      prevBarWidthRef.current = null;
+    }
+    prevLoadingRef.current = isLoading;
+    
+    if (isVisualizing !== wasVisualizing) {
+      prevVisualizingRef.current = isVisualizing;
+      setInTransition(true);
+      
+      // When transitioning FROM bottom TO centered, reset barWidth
+      // This prevents measuring stale items (slider/clear) that are leaving layout
+      if (wasVisualizing && !isVisualizing) {
+        setBarWidth(null);
+        prevBarWidthRef.current = null;
+      }
+    }
+  }, [isVisualizing, isLoading]);
 
-  const clearButton = (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button size="sm" variant="ghost" onClick={onClear}>
-          <X className={`${compKey}-icon`} />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Clear {visualizedRootName}</TooltipContent>
-    </Tooltip>
-  );
+  // Set inTransition when barWidth changes in centered mode (not during initial render)
+  useLayoutEffect(() => {
+    if (isVisualizing) return; // Only track in centered mode
+    if (barWidth === null) return; // Skip initial render
+    if (prevBarWidthRef.current !== null && barWidth !== prevBarWidthRef.current) {
+      setInTransition(true);
+    }
+    prevBarWidthRef.current = barWidth;
+  }, [barWidth, isVisualizing]);
 
-  const layerSpacingSlider = (
-    <>
-      {separator}
-      <Slider
-        className={cn(`${compKey}-slider-container`)}
-        min={LAYER_SPACING_SLIDER.min}
-        max={LAYER_SPACING_SLIDER.max}
-        step={LAYER_SPACING_SLIDER.step}
-        value={[layerSpacingScale]}
-        onValueChange={(v) => {
-          if (typeof v?.[0] === "number") onLayerSpacingChange(v[0]);
-        }}
-      />
-      {separator}
-    </>
-  );
+  const onBarTransitionEnd = (e: React.TransitionEvent) => {
+    if (e.target !== e.currentTarget) return;
+    // Any bar property finishing means the bar transition is done
+    if (["width", "top", "left", "transform"].includes(e.propertyName)) {
+      setInTransition(false);
+    }
+  };
+
+  // Layout presence for collapsing items from flex flow
+  // Items leave layout immediately when hidden to prevent stale width measurements
+  const slider = useLayoutPresence(sliderVisible);
+  const clear = useLayoutPresence(clearVisible);
+  const visualize = useLayoutPresence(visualizeVisible);
+
+  // Measure content width for centered state only (not loading or visualizing)
+  useLayoutEffect(() => {
+    if (isVisualizing) return;
+    if (isLoading) return; // Skip measurement during loading - CSS handles fixed progress width
+    if (!contentRef.current) return;
+
+    const el = contentRef.current;
+    const measure = () => {
+      const children = Array.from(el.children).filter(
+        (c): c is HTMLElement => c instanceof HTMLElement && getComputedStyle(c).display !== "none"
+      );
+      const gap = Number.parseFloat(getComputedStyle(el).columnGap || "0");
+      const contentWidth = children.reduce((sum, c) => sum + c.scrollWidth, 0);
+      const gapsWidth = children.length > 1 ? gap * (children.length - 1) : 0;
+      setBarWidth(Math.ceil(contentWidth + gapsWidth + 22)); // 12 + 8 padding + 2 border
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isVisualizing, isLoading, displayName, selectionIconUrl, selectionAbsoluteOverlayUrl, visualizeVisible]);
+
+  // Don't apply measured width during loading - let CSS handle it naturally
+  // Also don't apply when transitioning to bottom (isVisualizing)
+  const style = !isVisualizing && !isLoading && barWidth ? { width: `${barWidth}px` } : undefined;
 
   if (isLoading) {
     return (
-      <div
-        className={cn(
-          compKey,
-          isVisualizing ? `${compKey}-bottom` : `${compKey}-centered`,
-          `${compKey}-loading`,
-          className
-        )}
-      >
-        <Progress
-          value={sceneBuildProgressPercent}
-          className={cn(
-            `${compKey}-progress`,
-            isSceneBuildFinishing && `${compKey}-progress-finishing`
-          )}
-        />
+      <div className={cn(compKey, `${compKey}-centered`, `${compKey}-loading`, className)} style={style}>
+        <div className={`${compKey}-content`} ref={contentRef}>
+          <Progress
+            value={sceneBuildProgressPercent}
+            className={cn(`${compKey}-progress`, isSceneBuildFinishing && `${compKey}-progress-finishing`)}
+          />
+        </div>
       </div>
     );
   }
@@ -128,13 +159,69 @@ export function ActionBar({
       className={cn(
         compKey,
         isVisualizing ? `${compKey}-bottom` : `${compKey}-centered`,
+        inTransition && `${compKey}-in-transition`,
         className
       )}
+      style={style}
+      onTransitionEnd={onBarTransitionEnd}
     >
-      {selectedLayerInfo}
-      {showSlider && layerSpacingSlider}
-      {showClearButton && clearButton}
-      {showVisualizeButton && visualizeButton}
+      <div className={`${compKey}-content`} ref={contentRef}>
+        {/* Always visible */}
+        <div className={`${compKey}-selected-layer-info`}>
+          {selectionIconUrl && (
+            <div className={`${compKey}-figma-layer-icon-container`}>
+              <img src={selectionIconUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon`} />
+              {selectionAbsoluteOverlayUrl && (
+                <img src={selectionAbsoluteOverlayUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon-overlay`} />
+              )}
+            </div>
+          )}
+          {displayName}
+        </div>
+
+        {/* Slider group */}
+        <div
+          className={cn(`${compKey}-item`, `${compKey}-item-slider`, sliderVisible && `${compKey}-item-visible`)}
+          style={{ display: slider.inLayout ? undefined : "none" }}
+        >
+          <div className={`${compKey}-separator`} />
+          <Slider
+            className={`${compKey}-slider-container`}
+            min={LAYER_SPACING_SLIDER.min}
+            max={LAYER_SPACING_SLIDER.max}
+            step={LAYER_SPACING_SLIDER.step}
+            value={[layerSpacingScale]}
+            onValueChange={(v) => typeof v?.[0] === "number" && onLayerSpacingChange(v[0])}
+          />
+          <div className={`${compKey}-separator`} />
+        </div>
+
+        {/* Clear button */}
+        <div
+          className={cn(`${compKey}-item`, clearVisible && `${compKey}-item-visible`)}
+          style={{ display: clear.inLayout ? undefined : "none" }}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" variant="ghost" onClick={onClear}>
+                <X className={`${compKey}-icon`} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Clear {visualizedRootName}</TooltipContent>
+          </Tooltip>
+        </div>
+
+        {/* Visualize button */}
+        <div
+          className={cn(`${compKey}-item`, visualizeVisible && `${compKey}-item-visible`)}
+          style={{ display: visualize.inLayout ? undefined : "none" }}
+        >
+          <Button size="sm" onClick={onVisualize}>
+            <Box className={`${compKey}-icon`} />
+            Visualize
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -21,11 +21,10 @@ import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon"
 import {
-  calculateCameraDistance,
   calculateSceneBounds,
   figmaToThreeJSCoordinates,
   getLayerMeshCenter,
-  positionCameraAtDefaultAngle,
+  calculateCameraDistanceToFitBounds,
 } from "../../utils/figma-to-3d-coordinates"
 import type { SceneBounds } from "../../utils/figma-to-3d-coordinates"
 import type {
@@ -317,13 +316,28 @@ export function useLayerSlabs({
       if (!camera || !controls) return
 
       if (shouldResetCamera) {
-        const distance = calculateCameraDistance(
-          bounds.diagonal,
-          settings.cameraFOV,
-          settings.cameraInitialDistance
-        )
-        positionCameraAtDefaultAngle(camera, distance, bounds.center)
-        controls.target.set(0, 0, 0)
+        const viewportCoverage = 0.9
+        camera.fov = settings.cameraFOV
+        camera.updateProjectionMatrix()
+
+        const target = bounds.min.clone().add(bounds.max).multiplyScalar(0.5)
+        controls.target.copy(target)
+
+        const width = bounds.max.x - bounds.min.x
+        const height = bounds.max.y - bounds.min.y
+        const aspect = height > 0 ? width / height : 1
+        const wideT = Math.max(0, Math.min(1, (aspect - 1) / 1.2))
+
+        const dir = new Vector3(0.75 - 0.28 * wideT, 0.22, 1).normalize()
+        const fitDistance = calculateCameraDistanceToFitBounds({
+          bounds,
+          fov: settings.cameraFOV,
+          aspect: camera.aspect,
+          cameraDirection: dir,
+          target,
+          viewportCoverage,
+        })
+        camera.position.copy(target).add(dir.multiplyScalar(fitDistance))
       }
 
       camera.near = bounds.diagonal * 0.01
@@ -351,7 +365,6 @@ export function useLayerSlabs({
       controlsRef,
       layers,
       settings.cameraFOV,
-      settings.cameraInitialDistance,
       settings.minZoomDistance,
       settings.maxZoomDistance,
       settings.showGrid,
@@ -388,6 +401,29 @@ export function useLayerSlabs({
     controls.minDistance = bounds.diagonal * settings.minZoomDistance
     controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
     controls.update()
+
+    // If spacing increased and the scene would overflow the viewport, only zoom OUT to fit.
+    // Never zoom in automatically; user intent wins.
+    const viewportCoverage = 0.9
+    const target = bounds.min.clone().add(bounds.max).multiplyScalar(0.5)
+    controls.target.copy(target)
+    const dir = camera.position.clone().sub(target)
+    if (dir.lengthSq() > 0) {
+      dir.normalize()
+      const fitDistance = calculateCameraDistanceToFitBounds({
+        bounds,
+        fov: camera.fov,
+        aspect: camera.aspect,
+        cameraDirection: dir,
+        target,
+        viewportCoverage,
+      })
+      const currentDistance = camera.position.distanceTo(target)
+      if (currentDistance < fitDistance) {
+        camera.position.copy(target).add(dir.multiplyScalar(fitDistance))
+        controls.update()
+      }
+    }
   }, [
     layerSpacingScale,
     layers,

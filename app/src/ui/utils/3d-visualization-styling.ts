@@ -77,7 +77,7 @@ export const defaultSettings: SceneSettings = {
   orbitSpeed: 1.0,
   orbitDamping: 0.1,
   zoomSpeed: 1.0,
-  minZoomDistance: 0.5,
+  minZoomDistance: 0.15,
   maxZoomDistance: 5.0,
   panEnabled: false,
   autoRotate: false,
