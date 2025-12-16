@@ -6,11 +6,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/shadcn/
 export type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
 
 export function Slider({ className, value, defaultValue, ...props }: SliderProps) {
+  const [isDragging, setIsDragging] = React.useState(false)
+
   const displayValue = Array.isArray(value)
     ? value[0]
     : Array.isArray(defaultValue)
       ? defaultValue[0]
       : undefined
+
+  React.useEffect(() => {
+    if (!isDragging) return
+
+    const handlePointerUp = () => setIsDragging(false)
+    window.addEventListener("pointerup", handlePointerUp)
+    return () => window.removeEventListener("pointerup", handlePointerUp)
+  }, [isDragging])
 
   return (
     <SliderPrimitive.Root
@@ -26,9 +36,10 @@ export function Slider({ className, value, defaultValue, ...props }: SliderProps
       <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-muted">
         <SliderPrimitive.Range className="absolute h-full bg-primary" />
       </SliderPrimitive.Track>
-      <Tooltip>
+      <Tooltip open={isDragging || undefined}>
         <TooltipTrigger asChild>
           <SliderPrimitive.Thumb
+            onPointerDown={() => setIsDragging(true)}
             className={cn(
               "block h-4 w-4 rounded-full border border-primary/20 bg-background shadow cursor-grab active:cursor-grabbing",
               "transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",

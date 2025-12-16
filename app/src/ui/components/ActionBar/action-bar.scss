@@ -76,12 +76,12 @@
   // Fixed width: 240px progress + 16px left + 16px right + 2px border = 274px
   width: 274px;
   // Disable width transition for instant snap to loading width
-  transition-property: top, left, transform, box-shadow, background-color, border-color;
+  transition-property: top, left, transform, box-shadow, background-color, border-color, width;
 }
 
-.action-bar-loading .action-bar-progress {
-  width: 240px;
-}
+// .action-bar-loading .action-bar-progress {
+//   width: 240px;
+// }
 
 .action-bar-selected-layer-info {
   display: flex;
@@ -121,7 +121,7 @@
 .action-bar-progress-finishing {
   // Tailwind equivalent: ring-2 ring-primary/40 shadow-md
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--foreground) 10%, transparent),
     0 4px 6px -1px rgb(0 0 0 / 0.1),
     0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
