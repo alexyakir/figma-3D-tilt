@@ -4,209 +4,41 @@ alwaysApply: true
 
 # Code Quality
 
-## Core Idea
+## Core idea
 
-Maintain quality continuously, not in cleanup phases. Technical debt accumulates when quality is deferred.
+Maintain quality continuously. Each feature ships production-ready.
 
----
+## Default posture
 
-## Evaluation Process
+- Prefer simple, explicit code over cleverness.
+- Prefer pure transformations and immutable data.
+- Keep local state only when it directly improves UX.
+- Comments must explain why (constraints, tradeoffs, edge-cases), not what.
 
-When evaluating code:
+## Remove
 
-1. **Understand context** - Read related files, understand goals
-2. **Check actual usage** - Search for function calls, verify imports are used
-3. **Identify dead code** - Unused imports, unreferenced variables, uncalled functions
-4. **Verify state necessity** - Can component be stateless?
-5. **Confirm dependencies** - Are imports actually needed?
-6. **Test behavior** - Ensure zero functional changes after refactoring
+- Unused imports, variables, and functions.
+- Commented-out code and dead branches.
+- Orphaned TODO/FIXME/HACK notes (fix now or track elsewhere, then remove the comment).
+- Debug logging and verbose dumps; keep only actionable warnings/errors.
+- Temporary or backup files.
 
----
+## Extract vs inline
 
-## What to Remove
+- Extract only when there is real reuse (3+ places) or when naming materially clarifies complex logic.
+- Inline single-use checks, one-liners, and values unless they carry domain meaning.
+- Abstraction must reduce cognitive load; otherwise delete it.
 
-❌ Unused imports  
-❌ Variables declared but never referenced  
-❌ Functions nobody calls  
-❌ Console.log without production value  
-❌ Commented-out code (git history preserves it)  
-❌ Orphaned TODO/FIXME comments (fix immediately or track)  
-❌ Temporary files (`.bak`, `.tmp`, `.old`)
+## Memoization hooks
 
----
+- Don’t use memoization hooks for trivial work. Use them only when the computation is actually expensive, a stable reference is required, or you’ve measured a performance problem.
 
-## What to Keep
+## “Magic numbers” and named constants
 
-✅ Convention-required code (framework exports, config files)  
-✅ State that affects UX (animation masking, drag feedback)  
-✅ All functionality (even if seemingly simple)  
-✅ Production-valuable console output (user-facing errors/warnings)  
-✅ Comments that explain **why** (not what)
+- Inline single-use numeric values when they are obvious in context.
+- Name constants when the value is repeated, when the meaning is not obvious, or when it represents a shared contract.
 
----
+## Change discipline
 
-## Refactoring Standards
-
-**Zero behavior change**: User-facing behavior must be identical.
-
-**Test after every change**: Make small change → run linter → fix errors → repeat.
-
-**Incremental changes**: Change one thing at a time. Isolate failures.
-
-**Functional patterns preferred**:
-- **Immutability**: Create new data rather than mutating
-- **Declarative transformations**: Describe what you want, not how
-- **Pure functions**: Same inputs = same output, no side effects
-- **Expression-oriented**: Values over statements
-
-```typescript
-// Good - declarative, immutable
-const active = items.filter(item => item.status === 'active')
-const updated = slots.map(slot => ({ ...slot, selected: slot.id === id }))
-
-// Avoid - imperative, mutations
-let active = []
-for (let item of items) {
-  if (item.status === 'active') active.push(item)
-}
-```
-
----
-
-## When to Extract vs Inline
-
-**Extract to function/utility when**:
-- Used in **3+ places** (wait for real reuse)
-- Complex logic needs descriptive naming
-- Reduces total cognitive load
-
-**Keep inline when**:
-- Simple checks or single use
-- Extraction adds no clarity
-- Trivial operations
-- Values used in 1-2 places
-
-```typescript
-// Bad - constant for single-use value
-const HOVER_LINE_WIDTH = 2
-const DEFAULT_LINE_WIDTH = 1
-borderMat.linewidth = isHovered ? HOVER_LINE_WIDTH : DEFAULT_LINE_WIDTH
-
-// Good - just use the value
-borderMat.linewidth = isHovered ? 2 : 1
-
-// Bad - function for one-liner used once
-function createLightenedColor(color: Color): Color {
-  return color.clone().lerp(new Color(0xffffff), 0.4)
-}
-const lightened = createLightenedColor(primary)
-
-// Good - inline the operation
-const lightened = new Color(primary).lerp(new Color(0xffffff), 0.4)
-```
-
-**Principle**: Abstraction should reduce cognitive load, not increase it.
-
----
-
-## Console Output
-
-**Remove development logs**:
-- `console.log('Entering function...')` - No production value
-- `console.log('Debug data:', data)` - Verbose, not actionable
-- Test data printing
-
-**Keep production-valuable output**:
-- `console.error('Failed to create frame:', error)` - User needs to know
-- `console.warn('Shadow styles not imported. Enable ADS library.')` - Actionable
-
-**Decision criteria**: Will a user benefit from this message when something goes wrong? → Keep. Otherwise → Remove.
-
----
-
-## Comment Quality
-
-**Keep comments that**:
-- Explain **why** for non-obvious decisions
-- Document edge cases or gotchas
-- Clarify business rules
-
-**Remove comments that**:
-- Restate what code obviously does
-- Are outdated
-- Say "temporary" or "TODO" without tracking
-
-```typescript
-// Good
-// State needed for drag animation masking
-const [isDragging, setIsDragging] = useState(false)
-
-// Bad - obvious
-// Get user name
-const name = user.name
-```
-
----
-
-## Post-Feature Cleanup Checklist
-
-After completing features, verify:
-
-```
-[ ] Remove console.log/debug statements without production value
-[ ] Remove all commented-out code
-[ ] Run linter → verify all imports used
-[ ] Remove TODO/FIXME without tracking ticket
-[ ] Remove temporary/backup files
-[ ] Scan for code duplication → extract if used 3+ times
-[ ] Verify all comments explain why (not what)
-[ ] Review user-facing messages for clarity
-[ ] Run linter → zero errors
-[ ] Run build → clean, no warnings
-[ ] Test feature → works identically
-```
-
----
-
-## Lint Discipline
-
-- Fix errors immediately (fresh context makes fixes easier)
-- No commits with errors (clean git history)
-- Use tooling, not manual search
-- Address root causes, not symptoms
-
----
-
-## CSS Variables
-
-**Read directly where needed** - don't prop-drill CSS variables through component hierarchies.
-
-```typescript
-// Bad - state + effect + prop drilling
-const [primaryColor, setPrimaryColor] = useState("#0d99ff")
-useEffect(() => {
-  setPrimaryColor(getComputedStyle(document.documentElement).getPropertyValue("--primary"))
-}, [])
-// ...then pass primaryColor as prop to child hooks/components
-
-// Good - read directly where needed
-const primaryColor = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0d99ff"
-```
-
-CSS variables are the source of truth. Read them at point of use. No state, no props, no indirection.
-
----
-
-## Anti-Patterns
-
-❌ "I'll clean it up later" → Later rarely comes  
-❌ Commenting out instead of deleting → Confusing noise  
-❌ Keeping imports "for later" → Stale imports mislead  
-❌ Extracting trivial operations to utilities → Over-engineering  
-❌ Mutable bindings when immutable works → Signals change where none exists  
-❌ Adding wrapper divs for styling → Put classes on existing elements  
-❌ Rigidly following rules over pragmatic decisions → Rules serve code, not vice versa  
-❌ Constants for values used once or twice → Just write the value  
-❌ Functions for one-liners used once → Just write the line  
-❌ Creating new color values when deriving from source of truth → Derive at point of use  
-❌ Prop-drilling CSS variables → Read `getComputedStyle` directly where needed
+- Prefer small, reviewable diffs and preserve behavior unless the feature requires change.
+- Validate with the linter/build/tests that cover the code you touched.

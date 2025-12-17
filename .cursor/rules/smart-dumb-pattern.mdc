@@ -1,159 +1,16 @@
 # Smart/Dumb Component Pattern
 
-## Core Principle
+## Core principle
 
-**Smart components** orchestrate. **Dumb components** render.
+Smart components orchestrate. Dumb components render.
 
----
+## Decision test
 
-## App.tsx = Smart (Orchestration Layer)
+- If the change is about **what** the user should see (loading/empty/error states, flow gating, view switching), it belongs in the smart/orchestration layer.
+- If the change is about **how well** a view renders or interacts (Three.js scene, camera controls, highlighting, performance), it belongs in the dumb/view layer.
 
-**Responsibilities:**
-- Manage application state (loading, data, UI flow)
-- Decide what to show based on state
-- Handle user actions and state transitions
-- Render empty states, loading states, error states
-- Control application UX flow
+## Guardrails
 
-**What belongs here:**
-- ✅ State management (`useState`, `useReducer`)
-- ✅ Message listeners and data fetching
-- ✅ Conditional rendering based on application state
-- ✅ Empty state components
-- ✅ Loading indicators
-- ✅ Button handlers that change application flow
-- ✅ Routing/view decisions
-
-**Example:**
-
-```typescript
-function App() {
-  const [loading, setLoading] = useState(true)
-  const [data, setData] = useState([])
-  const [shouldRender, setShouldRender] = useState(false)
-
-  // Loading state
-  if (loading) return <LoadingState />
-  
-  // No data state
-  if (data.length === 0) return <EmptyNoSelection />
-  
-  // Ready to render state
-  if (!shouldRender) return <EmptyReadyState button={() => setShouldRender(true)} />
-  
-  // Actual visualization
-  return <TiltViewer data={data} />
-}
-```
-
----
-
-## TiltViewer.tsx = Dumb (Visualization Component)
-
-**Responsibilities:**
-- Render 3D visualization
-- Handle canvas interactions (orbit, click, hover)
-- Manage Three.js scene, camera, lights
-- Display visual feedback (focus highlights)
-
-**What belongs here:**
-- ✅ Three.js scene setup
-- ✅ Canvas rendering
-- ✅ Camera controls
-- ✅ Mesh creation from data
-- ✅ Raycasting for click detection
-- ✅ Visual settings (colors, materials, lighting)
-
-**What does NOT belong here:**
-- ❌ Empty state rendering
-- ❌ "View in 3D" button
-- ❌ Application flow decisions
-- ❌ Loading states
-- ❌ Conditional mounting based on user actions
-
-**Key Rule:** If TiltViewer receives data, it **always renders**. It never decides "should I show something else instead?"
-
----
-
-## Why This Matters
-
-### 1. Single Responsibility
-Each component has one job. App orchestrates, TiltViewer visualizes.
-
-### 2. Reusability
-TiltViewer can be used in different contexts (dev mode, production, different apps) because it has no application-specific flow logic.
-
-### 3. Testability
-- Test App.tsx: Does it show the right state for each condition?
-- Test TiltViewer: Does it render correctly given data?
-
-### 4. Maintainability
-When UX flow changes (e.g., different button placement, auto-render toggle), you only touch App.tsx. TiltViewer stays clean.
-
----
-
-## Decision Tree
-
-**When adding a feature, ask:**
-
-### "Is this about showing the RIGHT thing?"
-→ Goes in **App.tsx** (Smart)
-- Loading indicators
-- Empty states
-- Error messages
-- "View in 3D" button
-- Conditional rendering logic
-
-### "Is this about rendering that thing WELL?"
-→ Goes in **TiltViewer** (Dumb)
-- Camera positioning
-- Material properties
-- Lighting setup
-- Interaction handling (orbit, click)
-- Visual effects
-
----
-
-## Anti-Patterns
-
-❌ **TiltViewer checking if data is empty to show message**
-- This is application logic → move to App.tsx
-
-❌ **TiltViewer rendering buttons that control when to visualize**
-- This is UX flow → move to App.tsx
-
-❌ **App.tsx deciding camera angles or mesh colors**
-- This is visualization detail → delegate to TiltViewer props
-
-❌ **Passing `shouldRender` flag to TiltViewer to control internal behavior**
-- App should decide WHETHER to mount TiltViewer, not pass flags that control its behavior
-
----
-
-## Correct Pattern
-
-```typescript
-// ✅ CORRECT: App decides WHAT to render
-function App() {
-  if (noData) return <EmptyState />
-  if (!userClickedButton) return <ReadyState />
-  return <TiltViewer data={data} /> // TiltViewer always renders when mounted
-}
-
-// ❌ WRONG: TiltViewer decides what to show
-function TiltViewer({ data, shouldRender }) {
-  if (!shouldRender) return <EmptyState />
-  return <canvas />
-}
-```
-
----
-
-## Enforcement
-
-**Before adding code to TiltViewer, ask:**
-- Does this involve deciding WHEN to show something? → Wrong place
-- Does this involve user flow (buttons, states)? → Wrong place
-- Does this involve visualization quality? → Right place
-
-**If uncertain:** Put it in App.tsx first. It's easier to move render logic down to TiltViewer than to extract flow logic up to App.
+- Dumb/view components should not own application flow decisions.
+- The smart/orchestration layer should not own visualization details.
+- Prefer “mount/unmount the view” over passing “shouldRender”-style flags into a view component.

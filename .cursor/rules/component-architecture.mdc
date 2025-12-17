@@ -8,19 +8,9 @@ alwaysApply: true
 
 Co-locate related files to make components self-contained and portable.
 
----
+## Structure
 
-## Structure Pattern
-
-```
-ComponentName/
-  ├── component-name.tsx       # Implementation
-  ├── component-name.types.ts  # Props & types
-  ├── component-name.scss      # Styles (if needed)
-  └── comp-key.ts              # CSS namespace identifier
-```
-
-**Why**: Everything related lives together. Understanding or modifying is easy. Moving is friction-free.
+Keep each component in its own folder, with implementation, types, styles (if needed), and the component’s style namespace key next to each other. This keeps ownership clear and makes components easy to move.
 
 ---
 
@@ -41,51 +31,13 @@ ComponentName/
 
 Be explicit. Define clear contracts.
 
-**Always accept className prop for composability:**
-
-```typescript
-// Good - component accepts className
-interface ButtonProps {
-  label: string
-  onClick: () => void
-  className?: string
-}
-
-function Button({ label, onClick, className }: ButtonProps) {
-  return <button className={cn(compKey, className)} onClick={onClick}>{label}</button>
-}
-
-// Usage - no wrapper needed
-<Button className="my-custom-class" />
-```
-
-**Never force wrapping just for styling:**
-
-```typescript
-// Bad - forces parent to wrap
-<div className="my-wrapper">
-  <Button />
-</div>
-
-// Good - component handles its own styling
-<Button className="my-wrapper" />
-```
+**Always accept `className`** for composability. Don’t force parent components to wrap children just to apply styling.
 
 ## Props Design (continued)
 
 Be explicit. Define clear contracts.
 
-```typescript
-// Good - explicit contract
-interface ButtonProps {
-  label: string
-  onClick: () => void
-  variant: 'primary' | 'secondary'
-}
-
-// Avoid - too flexible, unclear intent
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
-```
+Avoid overly broad “accept everything” prop patterns that weaken the component’s contract.
 
 **Categories**:
 - **Data**: What to display (`name`, `count`)
@@ -96,15 +48,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
 
 ## Import Patterns
 
-```typescript
-// Good
-import { useState, useEffect } from 'react'
-import { cn } from '@/ui/utils'
-import { CardHeader } from './card-header'
-
-// Avoid
-import React from 'react'  // When only using hooks
-```
+Import only what you use. Prefer explicit named imports for clarity.
 
 **Path strategy**: 
 - `@/` aliases with context prefix (`@/ui/utils`, `@/shared/messages`)

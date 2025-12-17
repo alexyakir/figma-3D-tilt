@@ -1,0 +1,56 @@
+---
+alwaysApply: true
+---
+
+# Naming (Non‑Negotiables)
+
+This file is intentionally focused on naming. Other rule files should not restate these rules; they should follow them.
+
+## Rule 1: Context-first naming
+
+Names must communicate the domain concept, its origin, and the audience it serves.
+
+- Ask “who is reading this?” Prefer names that are obvious to a plugin maintainer who is reasoning about Figma structure and a 3D representation at the same time.
+- Prefer domain terms that match the product’s mission (diagnosing structure by visualizing it), not generic programming terms.
+- If a term can plausibly refer to multiple worlds (Figma vs Three.js vs UI), the name must include the context.
+
+## Rule 2: “Layer” is allowed only when qualified by context
+
+We can use “layer” when it is a domain word, but never as an unqualified concept.
+
+- Avoid “node” by itself; it’s too generic in this repo.
+- If you mean a **live Figma API node object**, prefer names that say so (e.g. `figmaApiNode`, `figmaSceneNode`, `figmaSelectedNodes`). Use the most specific Figma type term when it materially helps.
+- If you mean a **serializable representation** of a Figma node, say that in the name (e.g. `serializableFigmaNode`, `serializableFigmaNodes`).
+- If you use “layer”, it must be coupled with the domain: `figmaLayer…`, `slabLayer…`, `viewerLayer…`, etc. Never `layer`, `layers`, `layerId` alone.
+- Use “Layers panel” when describing the Figma UI specifically.
+
+## Rule 3: Never duplicate Figma’s platform types
+
+- In platform code, use Figma’s official types directly (e.g. SceneNode, FrameNode) instead of recreating parallel unions/interfaces.
+- In shared/UI-facing shapes, use plain serializable data only, and keep it aligned with Figma’s real semantics (don’t invent competing type systems).
+
+## Rule 4: Ultra-explicit names by default
+
+In a plugin that spans Figma APIs, Three.js, and the browser, short names are usually ambiguous.
+
+- Avoid vague nouns like “node”, “data”, “model”, “bounds”, “mesh”, “map” without context.
+- Prefer names that encode both the source system and the meaning (what it represents, not just its data type).
+- Constants must include units when units matter.
+
+## Rule 5: Always specify context in names
+
+Use consistent prefixes so the reader never has to guess which environment a value belongs to:
+
+- **Figma/platform concepts**: `figma*` (selection, node IDs, bounds in Figma space)
+- **Three.js concepts**: `threeJS*` (scene, camera, mesh, bounds in Three.js space)
+- **Plugin/UI state**: `ui*` or `plugin*` (iframe state, view state, focus state)
+
+## Rule 6: Selection vs focus are different concepts
+
+Never use “selected/selection/focused/focus” without context.
+
+- **Figma selection**: what the user selects in Figma’s UI (canvas/Layers panel). Name it `figmaSelection`, `figmaSelectedNodes`, etc.
+- **Plugin selection**: what the user selects inside the plugin UI (a deliberate, usually persistent choice). Name it `selectedFigmaNodeId`, `selectedFigmaNodeIds`, `onSelectedFigmaNodeIdChange`, etc.
+- **Focus / highlight**: transient attention (hovered, active target, keyboard focus, etc.). Name it `focusedFigmaNodeId`, `highlightedFigmaNodeId`, etc. Don’t call this “selected” unless it truly behaves like selection.
+
+If you’re unsure which word to use, default to adding more context until the origin is unambiguous.

@@ -20,61 +20,12 @@ Components export a `compKey` constant for namespacing. Use `${compKey}-element-
 
 **Critical Rule: Name by PURPOSE, not by element type**
 
-❌ **Bad - describes HTML element:**
-```tsx
-<canvas className={`${compKey}-canvas`} />     // Just says "it's a canvas"
-<div className={`${compKey}-container`} />     // Just says "it's a div"
-<span className={`${compKey}-text`} />         // Just says "it's a span"
-```
-
-✅ **Good - describes responsibility:**
-```tsx
-<canvas className={`${compKey}-3d-viewport`} />        // 3D interaction area
-<div className={`${compKey}-selection-info`} />     // Shows what's selected
-<span className={`${compKey}-selection-info-label`} />  // The label within that info
-```
-
 **Ask:** "What is this element's job in the product?" Not "What HTML tag is it?"
-
-```typescript
-// comp-key.ts
-export const compKey = 'user-card'
-```
-
-```scss
-// user-card.scss
-.user-card {
-  // Base component styles
-}
-
-.user-card-title {
-  // Element within component
-}
-
-.user-card-button-active {
-  // Element with state modifier
-}
-```
 
 **Pattern rules**:
 - Single dashes separate all parts (no BEM `__` or `--`)
 - Format: `${compKey}` or `${compKey}-{element}` or `${compKey}-{element}-{modifier}`
 - Keep hierarchy flat (no `.user-card-header-title-text`)
-
-```typescript
-// Usage in component
-import { compKey } from './comp-key'
-
-<div className={compKey}>
-  <h2 className={`${compKey}-title`}>Title</h2>
-  <button className={cn(
-    `${compKey}-button`,
-    isActive && `${compKey}-button-active`
-  )}>
-    Click
-  </button>
-</div>
-```
 
 ---
 
@@ -94,8 +45,6 @@ import { compKey } from './comp-key'
 
 **Use when**: The pattern is generic across all applications (not specific to Figma or 3D visualization), and the default behavior is 90%+ what you need. Customize via className prop if needed.
 
-**Examples**: `Button`, `Tooltip`, `Separator`, `Label`, `Spinner`
-
 ### When to Install New shadcn Component
 
 **Why**: Some UI patterns are complex to build correctly (dialogs, dropdowns, tabs). If building it yourself means spending hours on focus traps and ARIA attributes, installation wins.
@@ -106,9 +55,9 @@ import { compKey } from './comp-key'
 
 ### When to Build Custom Component
 
-**Why**: Your plugin's core value is unique—3D visualization of Figma layers. Components that deliver this value are domain-specific and don't have generic equivalents.
+**Why**: Your plugin's core value is unique—3D visualization of Figma nodes. Components that deliver this value are domain-specific and don't have generic equivalents.
 
-**Build custom when**: The component embodies plugin-specific concepts (TiltViewer shows the 3D scene, LayerInfoPanel explains layer hierarchy, SceneStatisticsPanel shows nesting metrics). These components *are* the product, not generic UI chrome.
+**Build custom when**: The component embodies plugin-specific concepts (TiltViewer shows the 3D scene, NodeInfoPanel explains node hierarchy, SceneStatisticsPanel shows nesting metrics). These components *are* the product, not generic UI chrome.
 
 If the interaction pattern is unique to this problem space, or if adapting a generic component would mean gutting it, build from scratch.
 
@@ -126,27 +75,6 @@ If the interaction pattern is unique to this problem space, or if adapting a gen
 
 **Keep focused**: Each `.scss` file should target that component only. Aim for 10-30 lines, rarely more.
 
-**Example when SCSS is right**:
-
-```scss
-.tilt-viewer {
-  position: relative;
-  
-  canvas {
-    cursor: grab;
-    
-    &:active {
-      cursor: grabbing;
-    }
-  }
-  
-  &-loading {
-    pointer-events: none;
-    opacity: 0.5;
-  }
-}
-```
-
 ---
 
 ## Utility Classes
@@ -163,15 +91,6 @@ If the interaction pattern is unique to this problem space, or if adapting a gen
 4. Transform/Animation (`transition-all`, `duration-300`)
 5. Interaction (`hover:*`, `active:*`)
 6. Conditional states (last)
-
-```typescript
-className={cn(
-  "flex items-center gap-2",     // layout
-  "bg-white rounded-lg p-4",     // visual + spacing
-  "text-sm font-medium",         // typography
-  isActive && "shadow-lg"        // conditional
-)}
-```
 
 **Balance**: Use utilities for rapid layout and spacing. Use custom CSS for component identity and complex interactions.
 

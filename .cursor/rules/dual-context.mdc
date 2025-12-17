@@ -8,175 +8,31 @@ alwaysApply: true
 
 Plugin and UI run in separate JavaScript environments with no shared memory. They communicate via messages.
 
----
+## Separation rules
 
-## Two Contexts
+- Platform runs in the Figma sandbox and can use the Figma API; it cannot touch the DOM.
+- UI runs in an iframe and can use React/DOM; it cannot touch the Figma API.
+- The two contexts communicate only through messages; there is no shared memory.
 
-| Context | Environment | Can Access | Can't Access |
-|---------|------------|------------|--------------|
-| **Platform (Sandbox)** | Figma plugin sandbox | Figma API, nodes, variables | DOM, React, browser APIs |
-| **UI (Iframe)** | Browser iframe | React, DOM, browser APIs | Figma API, canvas |
+## What belongs where
 
-**Platform = Smart** (understands Figma semantics)  
-**UI = Dumb** (renders, collects input)
+- `platform/`: Figma API calls and Figma semantics.
+- `ui/`: rendering and interactions.
+- `shared/`: pure, environment-agnostic types and functions only.
 
----
+## Message rules
 
-## Folder Structure
+- Messages must be serializable (primitives, plain objects, arrays).
+- Never send live Figma nodes or class instances across the boundary.
+- Keep message contracts type-safe and versionable.
 
-Code is organized by runtime context:
+## Cross-context anti-patterns
 
-```
-app/src/
-  - platform/        # Figma sandbox context
-      - index.ts           # Entry point
-      - figma-api/         # Figma API utilities
-  - ui/              # Browser iframe context  
-      - index.tsx          # Entry point
-      - components/        # React components
-      - utils.ts           # UI utilities
-  - shared/          # Pure, context-agnostic code
-      - messages.ts        # Message protocol types
-      - *.ts               # Pure functions & types
-```
+- UI importing platform modules (or anything that uses the Figma API).
+- Platform importing UI modules (or anything that uses the DOM/React).
+- Shared modules importing environment-specific APIs.
 
-**What belongs where:**
+## Related rules
 
-| Folder | Contains | Can Import | Cannot Import |
-|--------|----------|------------|---------------|
-| `platform/` | Figma API code | `shared/`, platform files | `ui/` |
-| `ui/` | React components | `shared/`, ui files | `platform/` |
-| `shared/` | Pure types & functions | Nothing (self-contained) | `platform/`, `ui/` |
-
-**Shared module rules:**
-- ✅ Pure type definitions
-- ✅ Pure functions with zero dependencies
-- ✅ Data constants
-- ❌ No `figma.*` API calls
-- ❌ No DOM/React imports
-- ❌ No environment-specific code
-
----
-
-## Message Passing
-
-**Pattern**: Type-safe discriminated unions
-
-```typescript
-// Shared layer defines contracts
-type MessageToUI = 
-  | { type: "DATA_UPDATED"; payload: Data }
-  | { type: "ERROR"; message: string }
-
-type MessageToPlatform =
-  | { type: "USER_ACTION"; payload: Action }
-  | { type: "REQUEST_DATA" }
-```
-
-**Payloads must be serializable**: Primitives, plain objects, arrays only. No functions, no class instances, no Figma nodes.
-
----
-
-## Data Flow
-
-**Platform → UI**: Extract serializable properties from Figma nodes, send to UI
-
-```typescript
-// Good
-sendToUI({ 
-  type: "SELECTION", 
-  nodeId: node.id, 
-  name: node.name,
-  color: { r: fill.r, g: fill.g, b: fill.b }
-})
-
-// Wrong
-sendToUI({ type: "SELECTION", node: figmaNode })  // Not serializable
-```
-
-**UI → Platform**: Send user actions, platform processes them
-
-```typescript
-// UI side
-const response = await sendToPlugin({ 
-  type: "create-frame",
-  payload: { width: 100, height: 100 }
-})
-
-// Platform side
-async function handleCreateFrame(request: PluginRequest): Promise<PluginResponse> {
-  const frame = figma.createFrame()
-  frame.resize(request.payload.width, request.payload.height)
-  return { type: "ok", requestType: "create-frame" }
-}
-```
-
----
-
-## What Can Cross the Boundary?
-
-**Lives in `shared/`** (accessible by both contexts):
-- Type definitions for serializable data (`RGB`, `RGBA`, `NodeProperties`)
-- Pure functions with zero dependencies
-- Message protocol contracts
-- Data constants (config values, enums)
-
-**Lives in `platform/`** (cannot be imported by UI):
-- Functions that call `figma.*` APIs
-- Functions that use Figma types (`FrameNode`, `SolidPaint`, etc.)
-- Platform-specific logic (variable binding, frame creation)
-
-**Lives in `ui/`** (cannot be imported by platform):
-- React components
-- DOM manipulation
-- Browser-specific utilities (Tailwind class merge, CSS converters)
-
-**Pragmatic principle**: If a utility is a trivial one-liner, inline it. If it's reused and pure, extract to `shared/`.
-
----
-
-## Platform API Utilities
-
-**Purpose**: Abstract Figma operations (extract properties, manage selections, handle variables).
-
-**Location**: Inside `platform/figma-api/` folder
-
-**What belongs here**: 
-- Functions that call `figma.*` APIs
-- Functions that convert between Figma types and serializable data
-- Platform-specific managers (variables, styles, selections)
-
-**What doesn't belong here**:
-- Pure type guards with zero Figma dependencies (→ move to `shared/`)
-- UI utilities (→ move to `ui/`)
-- Trivial helpers better inlined
-
----
-
-## TypeScript Project References
-
-Use separate `tsconfig.*.json` files for each context:
-
-- `tsconfig.plugin.json` - Platform code (Figma types, no DOM)
-- `tsconfig.app.json` - UI code (DOM, React types, no Figma)
-- `tsconfig.node.json` - Build tooling (Node types)
-
-**Benefit**: Compile-time validation prevents cross-context imports. Each context gets only the types it should have.
-
-See [`project-references.mdc`](./project-references.mdc) for configuration details.
-
----
-
-## Anti-Patterns
-
-❌ UI imports functions that use `figma.*` API  
-❌ UI imports functions that use Figma types (`FrameNode`, etc.)  
-❌ Platform manipulates DOM  
-❌ Sending Figma nodes in messages  
-❌ UI knows about domain-specific semantics (let platform derive meaning)  
-❌ Over-abstracting trivial checks into importable functions
-
-✅ UI sends visual primitives  
-✅ Platform derives semantics  
-✅ Share pure types and utilities when it improves DRY  
-✅ Inline trivial checks when it improves clarity
+- Build-time enforcement: see [`project-references.mdc`](./project-references.mdc).
+- Smart/dumb boundary: see [`smart-dumb-pattern.mdc`](./smart-dumb-pattern.mdc).

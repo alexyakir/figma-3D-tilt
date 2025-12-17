@@ -42,6 +42,7 @@ export function TiltViewer({
   onSceneReady,
   onSceneBuildProgressBarPercent,
   introNonce,
+  autoRotateEnabled = false,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -58,6 +59,12 @@ export function TiltViewer({
 
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
+
+  const autoRotateRafIdRef = useRef<number | null>(null)
+  const autoRotateDirRef = useRef<1 | -1>(1)
+  const autoRotateCenterAzimuthRef = useRef<number>(0)
+  const autoRotateBoundsRef = useRef<{ min: number; max: number } | null>(null)
+  const autoRotatePrevAzimuthLimitsRef = useRef<{ min: number; max: number } | null>(null)
 
   const layersGroupRef = useRef<Group | null>(null)
   const projectorTextureLoaderRef = useRef(new TextureLoader())
@@ -141,6 +148,135 @@ export function TiltViewer({
     }
   }, [])
 
+  // Bounded back-and-forth auto-rotate. Keeps the view within a 180° azimuth window so we never swing "behind" the stack.
+  useEffect(() => {
+    const controls = controlsRef.current
+    if (!controls) return
+
+    if (autoRotateRafIdRef.current !== null) {
+      cancelAnimationFrame(autoRotateRafIdRef.current)
+      autoRotateRafIdRef.current = null
+    }
+
+    // Restore limits when disabling.
+    if (!autoRotateEnabled) {
+      controls.autoRotate = false
+      const prev = autoRotatePrevAzimuthLimitsRef.current
+      if (prev) {
+        controls.minAzimuthAngle = prev.min
+        controls.maxAzimuthAngle = prev.max
+        autoRotatePrevAzimuthLimitsRef.current = null
+      }
+      autoRotateBoundsRef.current = null
+      return
+    }
+
+    const camera = cameraRef.current
+    if (!camera) return
+
+    // Enable OrbitControls autoRotate; we only flip direction at the bounds.
+    controls.autoRotate = true
+
+    // Center the sweep on the current viewing azimuth.
+    const center = controls.getAzimuthalAngle()
+    autoRotateCenterAzimuthRef.current = center
+    // IMPORTANT: runtime logs show +speed decreases azimuth; to reach the "right" bound (max) first,
+    // we must start with negative speed (dir = -1).
+    autoRotateDirRef.current = -1
+
+    // Total sweep is 180°: +/- 90° around center.
+    const halfSweep = Math.PI / 2
+    const bounds = { min: center - halfSweep, max: center + halfSweep }
+    autoRotateBoundsRef.current = bounds
+
+    // Save current limits and clamp to our bounds.
+    autoRotatePrevAzimuthLimitsRef.current = {
+      min: controls.minAzimuthAngle,
+      max: controls.maxAzimuthAngle,
+    }
+    controls.minAzimuthAngle = bounds.min
+    controls.maxAzimuthAngle = bounds.max
+
+    // Ensure the scene stays fully in view across the entire sweep (min..max). If needed, zoom out once at start.
+    const target = controls.target.clone()
+    const currentDir = camera.position.clone().sub(target).normalize()
+    const currentRadius = camera.position.distanceTo(target)
+    const minDepthScale = 0.01
+    const boundsAtCurrentSpacing = calculateSceneBounds(latestLayersRef.current, {
+      depthScale: Math.max(latestLayerSpacingScaleRef.current, minDepthScale),
+    })
+
+    const leftDir = currentDir.clone().applyAxisAngle(new Vector3(0, 1, 0), -halfSweep)
+    const rightDir = currentDir.clone().applyAxisAngle(new Vector3(0, 1, 0), halfSweep)
+    const viewportCoverage = 0.9
+
+    const rCenter = calculateCameraDistanceToFitBounds({
+      bounds: boundsAtCurrentSpacing,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: currentDir,
+      target,
+      viewportCoverage,
+    })
+    const rLeft = calculateCameraDistanceToFitBounds({
+      bounds: boundsAtCurrentSpacing,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: leftDir,
+      target,
+      viewportCoverage,
+    })
+    const rRight = calculateCameraDistanceToFitBounds({
+      bounds: boundsAtCurrentSpacing,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: rightDir,
+      target,
+      viewportCoverage,
+    })
+    const requiredRadius = Math.max(rCenter, rLeft, rRight)
+    if (requiredRadius > currentRadius) {
+      camera.position.copy(target).add(currentDir.multiplyScalar(requiredRadius))
+      controls.update()
+    }
+
+    let lastNow = performance.now()
+    const EPS = 0.0005
+
+    const tick = (now: number) => {
+      autoRotateRafIdRef.current = requestAnimationFrame(tick)
+
+      const c = controlsRef.current
+      const b = autoRotateBoundsRef.current
+      if (!c || !b) return
+
+      const dtSec = Math.max(0, (now - lastNow) / 1000)
+      lastNow = now
+
+      const az = c.getAzimuthalAngle()
+      // dir = -1 => toward max (right), dir = +1 => toward min (left)
+      if (az >= b.max - EPS && autoRotateDirRef.current < 0) {
+        autoRotateDirRef.current = 1
+      } else if (az <= b.min + EPS && autoRotateDirRef.current > 0) {
+        autoRotateDirRef.current = -1
+      }
+
+      // Match OrbitControls' autoRotate semantics: ~6°/sec at speed=1.
+      // IMPORTANT: OrbitControls doesn't expose rotateLeft publicly; drive rotation via built-in autoRotate.
+      c.autoRotate = true
+      c.autoRotateSpeed = Math.abs(settings.autoRotateSpeed) * autoRotateDirRef.current
+    }
+
+    autoRotateRafIdRef.current = requestAnimationFrame(tick)
+
+    return () => {
+      if (autoRotateRafIdRef.current !== null) {
+        cancelAnimationFrame(autoRotateRafIdRef.current)
+        autoRotateRafIdRef.current = null
+      }
+    }
+  }, [autoRotateEnabled, settings.autoRotateSpeed])
+
   useEffect(() => {
     if (typeof introNonce !== "number") return
 
@@ -193,7 +329,7 @@ export function TiltViewer({
       target,
       viewportCoverage: VIEWPORT_COVERAGE,
     })
-    const endRadius = calculateCameraDistanceToFitBounds({
+    let endRadius = calculateCameraDistanceToFitBounds({
       bounds: expandedBounds,
       fov: camera.fov,
       aspect: camera.aspect,
@@ -201,6 +337,31 @@ export function TiltViewer({
       target,
       viewportCoverage: VIEWPORT_COVERAGE,
     })
+
+    // Ensure that when auto-rotate starts (after this intro), the scene won't crop at the sweep extremes.
+    // We "bake" the needed zoom-out into the intro animation to avoid a visible jump at rotation start.
+    const halfSweep = Math.PI / 2
+    const leftDir = expandedDir.clone().applyAxisAngle(new Vector3(0, 1, 0), -halfSweep)
+    const rightDir = expandedDir.clone().applyAxisAngle(new Vector3(0, 1, 0), halfSweep)
+    const rLeft = calculateCameraDistanceToFitBounds({
+      bounds: expandedBounds,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: leftDir,
+      target,
+      viewportCoverage: VIEWPORT_COVERAGE,
+    })
+    const rRight = calculateCameraDistanceToFitBounds({
+      bounds: expandedBounds,
+      fov: camera.fov,
+      aspect: camera.aspect,
+      cameraDirection: rightDir,
+      target,
+      viewportCoverage: VIEWPORT_COVERAGE,
+    })
+    const sweepRequiredEndRadius = Math.max(endRadius, rLeft, rRight)
+    const appliedSweepZoomOut = sweepRequiredEndRadius > endRadius
+    endRadius = sweepRequiredEndRadius
 
     // Snap to the collapsed anchor pose immediately, then hold.
     camera.position.copy(target).add(collapsedDir.clone().multiplyScalar(startRadius))
@@ -320,7 +481,7 @@ export function TiltViewer({
     controls.dampingFactor = settings.orbitDamping
     controls.rotateSpeed = settings.orbitSpeed
     controls.enablePan = settings.panEnabled
-    controls.autoRotate = settings.autoRotate
+    controls.autoRotate = settings.autoRotate && !autoRotateEnabled
     controls.autoRotateSpeed = settings.autoRotateSpeed
     controls.zoomSpeed = settings.zoomSpeed
 
@@ -331,7 +492,7 @@ export function TiltViewer({
       showAxes: settings.showAxes,
       gridBottomYPosition,
     })
-  }, [settings, updateSpatialReference, gridBottomYPosition])
+  }, [settings, updateSpatialReference, gridBottomYPosition, autoRotateEnabled])
 
   return (
     <div className={compKey}>

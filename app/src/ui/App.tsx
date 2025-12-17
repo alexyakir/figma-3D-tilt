@@ -35,6 +35,7 @@ function App({ className }: { className?: string }) {
   const [isSceneBuildProgressBarFinishing, setIsSceneBuildProgressBarFinishing] = useState(false)
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
+  const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
 
   // Refs
   const projectorImageObjectUrlRef = useRef<string | null>(null)
@@ -48,6 +49,7 @@ function App({ className }: { className?: string }) {
   const hasStartedRealSceneBuildRef = useRef<boolean>(false)
   const sceneBuildFlowTimeoutIdRef = useRef<number | null>(null)
   const sceneBuildFlowStartedAtMsRef = useRef<number | null>(null)
+  const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
 
   const SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES =
     Number.parseFloat(
@@ -102,6 +104,17 @@ function App({ className }: { className?: string }) {
     introStartTimeoutIdRef.current = null
   }, [])
 
+  const clearAutoRotateStartTimeout = useCallback(() => {
+    if (autoRotateStartTimeoutIdRef.current === null) return
+    window.clearTimeout(autoRotateStartTimeoutIdRef.current)
+    autoRotateStartTimeoutIdRef.current = null
+  }, [])
+
+  const stopAutoRotate = useCallback(() => {
+    clearAutoRotateStartTimeout()
+    setAutoRotateEnabled(false)
+  }, [clearAutoRotateStartTimeout])
+
   const animateLayerSpacingTo = useCallback(
     (to: number, durationMs: number) => {
       cancelLayerSpacingIntro()
@@ -132,6 +145,7 @@ function App({ className }: { className?: string }) {
     // User took control; stop any scripted intro animation.
     clearIntroStartTimeout()
     cancelLayerSpacingIntro()
+    stopAutoRotate()
 
     pendingLayerSpacingScaleRef.current = value
     if (layerSpacingRafIdRef.current !== null) return
@@ -140,7 +154,7 @@ function App({ className }: { className?: string }) {
       layerSpacingRafIdRef.current = null
       setLayerSpacingScale(pendingLayerSpacingScaleRef.current)
     })
-  }, [cancelLayerSpacingIntro, clearIntroStartTimeout])
+  }, [cancelLayerSpacingIntro, clearIntroStartTimeout, stopAutoRotate])
 
   const stopSceneBuildProgressBarPercentAutofill = useCallback(() => {
     if (progressTrickleRafIdRef.current !== null) {
@@ -232,6 +246,7 @@ function App({ className }: { className?: string }) {
         if (count === 0) {
           // No selection -> idle
           setPluginViewState("idle")
+          stopAutoRotate()
           setVisualizedRoot(null)
           setFigmaLayers([])
           figmaLayersRef.current = []
@@ -263,6 +278,7 @@ function App({ className }: { className?: string }) {
         setFigmaLayers(layers)
         setVisualizedRoot({ id: visualizedRootId, name: visualizedRootName })
         setFocusedLayerId(null)
+        stopAutoRotate()
         setLayerSpacingScaleImmediate(DEFAULT_LAYER_SPACING_SCALE)
         setPluginViewState("loading")
         return
@@ -271,7 +287,7 @@ function App({ className }: { className?: string }) {
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [pluginViewState, setLayerSpacingScaleImmediate, visualizedRoot])
+  }, [pluginViewState, setLayerSpacingScaleImmediate, stopAutoRotate, visualizedRoot])
 
   // Cleanup object URLs on unmount
   useEffect(() => {
@@ -284,10 +300,36 @@ function App({ className }: { className?: string }) {
         cancelAnimationFrame(layerSpacingRafIdRef.current)
         layerSpacingRafIdRef.current = null
       }
+      clearAutoRotateStartTimeout()
       stopSceneBuildProgressBarPercentAutofill()
       clearSceneBuildFlowTimeout()
     }
-  }, [clearSceneBuildFlowTimeout, stopSceneBuildProgressBarPercentAutofill])
+  }, [
+    clearAutoRotateStartTimeout,
+    clearSceneBuildFlowTimeout,
+    stopSceneBuildProgressBarPercentAutofill,
+  ])
+
+  // Any intentional interaction should stop auto-rotate and return control to the user.
+  useEffect(() => {
+    if (!autoRotateEnabled) return
+
+    const onUserIntent = () => stopAutoRotate()
+    const wheelOpts = { capture: true, passive: true } as const
+    const touchOpts = { capture: true, passive: true } as const
+
+    window.addEventListener("pointerdown", onUserIntent, true)
+    window.addEventListener("keydown", onUserIntent, true)
+    window.addEventListener("wheel", onUserIntent, wheelOpts)
+    window.addEventListener("touchstart", onUserIntent, touchOpts)
+
+    return () => {
+      window.removeEventListener("pointerdown", onUserIntent, true)
+      window.removeEventListener("keydown", onUserIntent, true)
+      window.removeEventListener("wheel", onUserIntent, wheelOpts)
+      window.removeEventListener("touchstart", onUserIntent, touchOpts)
+    }
+  }, [autoRotateEnabled, stopAutoRotate])
 
   // Sync render state to platform
   const shouldRender3D =
@@ -308,6 +350,7 @@ function App({ className }: { className?: string }) {
   const handleVisualize = useCallback(() => {
     clearIntroStartTimeout()
     cancelLayerSpacingIntro()
+    stopAutoRotate()
     // Immediately show progress movement while waiting for platform compute + UI build.
     clearSceneBuildFlowTimeout()
     sceneBuildFlowStartedAtMsRef.current = performance.now()
@@ -325,11 +368,13 @@ function App({ className }: { className?: string }) {
     clearSceneBuildFlowTimeout,
     postToPlugin,
     startSceneBuildProgressBarPercentAutofillUntilRealUpdates,
+    stopAutoRotate,
   ])
 
   const handleClear = useCallback(() => {
     clearIntroStartTimeout()
     cancelLayerSpacingIntro()
+    stopAutoRotate()
     postToPlugin({ type: "clear-scene" })
     setVisualizedRoot(null)
     setFigmaLayers([])
@@ -347,11 +392,13 @@ function App({ className }: { className?: string }) {
     figmaSelectionInfo.count,
     postToPlugin,
     stopSceneBuildProgressBarPercentAutofill,
+    stopAutoRotate,
   ])
 
   const handleLayerSelect = useCallback(
     (layerId: string | null) => {
       if (!isRendering3D || !layerId || layerId === focusedLayerId) return
+      stopAutoRotate()
 
       // Animate slider to max when a slab is clicked
       const maxScale = sliderToScale(LAYER_SPACING_SLIDER.max)
@@ -362,7 +409,7 @@ function App({ className }: { className?: string }) {
         payload: { layerId },
       })
     },
-    [animateLayerSpacingTo, focusedLayerId, isRendering3D, postToPlugin]
+    [animateLayerSpacingTo, focusedLayerId, isRendering3D, postToPlugin, stopAutoRotate]
   )
 
   const handleSceneReady = useCallback(() => {
@@ -397,12 +444,20 @@ function App({ className }: { className?: string }) {
         introStartTimeoutIdRef.current = window.setTimeout(() => {
           animateLayerSpacingTo(halfSpacing, INTRO_EXPAND_MS)
           introStartTimeoutIdRef.current = null
+
+          // Auto-rotate should kick in only after the scripted intro slider animation reaches 50%.
+          clearAutoRotateStartTimeout()
+          autoRotateStartTimeoutIdRef.current = window.setTimeout(() => {
+            setAutoRotateEnabled(true)
+            autoRotateStartTimeoutIdRef.current = null
+          }, INTRO_EXPAND_MS + 100)
         }, INTRO_HOLD_MS)
       })
       sceneBuildFlowTimeoutIdRef.current = null
     }, totalDelayMs)
   }, [
     animateLayerSpacingTo,
+    clearAutoRotateStartTimeout,
     clearIntroStartTimeout,
     clearSceneBuildFlowTimeout,
     stopSceneBuildProgressBarPercentAutofill,
@@ -475,6 +530,7 @@ function App({ className }: { className?: string }) {
             onSceneReady={handleSceneReady}
             onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}
             introNonce={tiltIntroNonce}
+            autoRotateEnabled={autoRotateEnabled}
           />
         </div>
       )}

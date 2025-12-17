@@ -2,7 +2,7 @@
 
 ## What We're Building
 
-A Figma plugin that transforms flat design hierarchies into explorable 3D scenes. Select a frame in Figma, and see every Figma layer lifted into space—stacked, separated, and explorable.
+A Figma plugin that transforms flat design hierarchies into explorable 3D scenes. Select a frame in Figma, and see every Figma node lifted into space—stacked, separated, and explorable.
 
 Think of it like an X-ray for your design file. You're not looking at the final render—you're looking at how it's constructed.
 
@@ -10,10 +10,10 @@ Think of it like an X-ray for your design file. You're not looking at the final 
 
 ## Why It Matters
 
-Figma's Layers panel is a flat list. The canvas is a flat view. When designs get complex, it's hard to understand:
+Figma's Layers panel is a flat list of nodes. The canvas is a flat view. When designs get complex, it's hard to understand:
 
 - How deep the nesting goes
-- Which Figma layers actually overlap
+- Which Figma nodes actually overlap
 - Where redundant wrappers hide
 - What sits on top of what
 
@@ -29,8 +29,8 @@ We use precise language to distinguish between **Figma concepts** and **our 3D r
 
 | Term | Meaning |
 |------|---------|
-| **Figma layer** | Any element in Figma's hierarchy—frames, groups, rectangles, text, components |
-| **Figma bounds** | A Figma layer's position and size on the canvas (x, y, width, height) |
+| **Figma node** | Any element in Figma's hierarchy—frames, groups, rectangles, text, components |
+| **Figma bounds** | A Figma node's position and size on the canvas (x, y, width, height) |
 | **Figma paint order** | The stacking sequence Figma uses when rendering (back-to-front) |
 | **Figma clipping** | When a parent container crops its children to its own bounds |
 
@@ -38,8 +38,8 @@ We use precise language to distinguish between **Figma concepts** and **our 3D r
 
 | Term | Meaning |
 |------|---------|
-| **Slab** | A single 3D box representing one Figma layer. Same width/height as the Figma bounds, uniform thickness for all slabs. |
-| **Skin** | A textured surface on a slab's front face showing what that Figma layer actually looks like |
+| **Slab** | A single 3D box representing one Figma node. Same width/height as the Figma bounds, uniform thickness for all slabs. |
+| **Skin** | A textured surface on a slab's front face showing what that Figma node actually looks like |
 | **Elevation level** | A discrete Z-position in our stepped topography. Multiple slabs can share the same elevation. |
 | **Scene** | The complete 3D environment containing all slabs for the selected frame |
 
@@ -47,22 +47,22 @@ We use precise language to distinguish between **Figma concepts** and **our 3D r
 
 ## Slab + Skin Architecture
 
-Each Figma layer becomes one **slab** in 3D space. But we need to show two things:
+Each Figma node becomes one **slab** in 3D space. But we need to show two things:
 
-1. **Structure** — Where the Figma layer exists spatially, even if invisible or transparent
+1. **Structure** — Where the Figma node exists spatially, even if invisible or transparent
 2. **Appearance** — What it actually looks like when rendered
 
-So each Figma layer gets two visual components:
+So each Figma node gets two visual components:
 
-**The Slab** answers: *"Where is this Figma layer?"*
-- A 3D box matching the Figma layer's visible bounds
-- Every Figma layer gets a slab, even invisible containers
-- Colored by the Figma layer's base fill (or neutral gray if no fill)
+**The Slab** answers: *"Where is this Figma node?"*
+- A 3D box matching the Figma node's visible bounds
+- Every Figma node gets a slab, even invisible containers
+- Colored by the Figma node's base fill (or neutral gray if no fill)
 
-**The Skin** answers: *"What does this Figma layer look like?"*
+**The Skin** answers: *"What does this Figma node look like?"*
 - A textured surface sitting on the slab's front face
 - Displays actual rendered appearance captured from Figma
-- Only covers the **visible portions** (not occluded by Figma layers in front)
+- Only covers the **visible portions** (not occluded by Figma nodes in front)
 - Can be toggled off to see structure-only view
 
 ---
@@ -71,12 +71,12 @@ So each Figma layer gets two visual components:
 
 We render slabs in a **stepped topography**—discrete elevation levels with uniform step height. Every slab has the same thickness; only their Z-position differs.
 
-This isn't continuous depth. It's like a staircase: each Figma layer gets assigned to a step, and some Figma layers can share the same step if they don't visually overlap.
+This isn't continuous depth. It's like a staircase: each Figma node gets assigned to a step, and some Figma nodes can share the same step if they don't visually overlap.
 
 **Assignment rules:**
 - Children always sit one level above their parent
-- If two Figma layers visually overlap, the one painted later gets a higher level
-- Non-overlapping Figma layers can share the same elevation level
+- If two Figma nodes visually overlap, the one painted later gets a higher level
+- Non-overlapping Figma nodes can share the same elevation level
 
 This creates an efficient packing that respects both Figma hierarchy and Figma paint order.
 
@@ -84,38 +84,37 @@ This creates an efficient packing that respects both Figma hierarchy and Figma p
 
 ## Depth Assignment Algorithm
 
-The depth algorithm in `node-mapper.ts` implements "Semantic Stacking" with three rules:
+The depth algorithm implements "semantic stacking" with three rules:
 
 ### Rule 1: Permeability
-Flow layers (not ABSOLUTE) ignore floating subtrees when calculating depth.
+Flow-positioned nodes (not ABSOLUTE-positioned) ignore floating subtrees when calculating depth.
 - Allows content to "pass through" decorative overlays
 - Prevents the "staircase effect" when mixing Flow and Absolute content
 
 ### Rule 2: Physical Overlap
-If layers' frames overlap in 2D, they must separate in 3D.
-- Uses `absoluteBoundingBox` (frame bounds), NOT `absoluteRenderBounds` (rendered pixels)
-- This is critical for TEXT nodes where render bounds only cover visible glyphs
+If nodes’ frames overlap in 2D, they must separate in 3D.
+- Use frame bounds, not rendered-pixel bounds (text glyph bounds are not the same as the node’s frame).
 
 ### Rule 3: Absolute Barrier
-ABSOLUTE layers float above their grounded Flow siblings.
+ABSOLUTE-positioned nodes float above their grounded flow siblings.
 - Creates the expected "floating" visual effect
 - Only applies to direct siblings
 
 ### Critical Implementation Details
 
-**Single source of truth:** Only trust Figma's `layoutPositioning` property for absolute detection. Never use naming conventions or heuristics.
+**Single source of truth:** Only trust Figma’s auto-layout positioning data for absolute detection. Never use naming conventions or heuristics.
 
-**Auto-layout paint order quirk:** In auto-layout frames, ABSOLUTE elements are rendered ON TOP regardless of their position in the `children` array. The algorithm sorts children: flow elements first (back), then absolute elements (front).
+**Auto-layout paint order quirk:** In auto-layout frames, ABSOLUTE elements are rendered on top regardless of their position in the children order. Treat flow as back, absolute as front.
 
-**Floating subtrees:** When a layer is ABSOLUTE, it and all its descendants form a "floating subtree" tracked via `floatingAncestorId`. This enables the permeability rule to work across nested structures.
+**Floating subtrees:** When a node is ABSOLUTE-positioned, it and its descendants form a “floating subtree”. This enables the permeability rule to work across nested structures.
 
 ---
 
 ## Why Skin Geometry Is Fragmented
 
-When Figma renders a frame, Figma layers in front visually cover Figma layers behind. If we capture a screenshot and naively apply it to every slab, the front content would appear on back slabs too.
+When Figma renders a frame, Figma nodes in front visually cover Figma nodes behind. If we capture a screenshot and naively apply it to every slab, the front content would appear on back slabs too.
 
-Our solution: we calculate which rectangular regions of each Figma layer are actually visible (not blocked), and build skin geometry **only for those fragments**.
+Our solution: we calculate which rectangular regions of each Figma node are actually visible (not blocked), and build skin geometry **only for those fragments**.
 
 Each slab displays exactly its own contribution to the final image, separated in space.
 
@@ -138,7 +137,7 @@ The 3D view helps designers see:
 
 - **Nesting depth** — How many levels deep the hierarchy goes
 - **Redundant wrappers** — Containers with single children at identical bounds
-- **Overlapping Figma layers** — Elements that unintentionally cover each other
+- **Overlapping Figma nodes** — Elements that unintentionally cover each other
 - **Z-order logic** — What actually sits on top when everything is flattened
 
 ---
@@ -151,4 +150,11 @@ The 3D view helps designers see:
 
 **Obvious problems, optional fixes.** Make issues visible, but let designers decide what to do.
 
-**Performance matters.** Large files with hundreds of Figma layers should still feel responsive.
+**Performance matters.** Large files with hundreds of Figma nodes should still feel responsive.
+
+---
+
+## 3D viewer guardrails (imperative rendering)
+
+- Keep imperative rendering surfaces (canvas/WebGL) mounted; use overlays or visibility changes for empty/loading states instead of conditional unmounting.
+- Choose a single coordinate space and keep everything consistent (geometry, camera, and controls). If geometry is centered/normalized, the camera and controls must be defined in that same space.

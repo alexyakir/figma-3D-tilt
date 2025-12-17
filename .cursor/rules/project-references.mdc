@@ -10,94 +10,16 @@ Separate TypeScript configs for different runtime environments. Use project refe
 
 ---
 
-## Why
-
-Different parts run in different environments:
-
-- Platform code: Node-like, no DOM
-- UI code: DOM, no platform APIs
-- Build tooling: Node
-
-Each needs different type definitions but shares some code.
-
----
-
-## Why This Matters
-
-**Problem**: Different runtime environments have different APIs available.
-
-- Platform code needs `figma.*` types but no `DOM`
-- UI code needs `DOM`, `React` types but no `figma.*`
-- Node tooling needs `node` types but no browser APIs
-
-**Without project references**:
-
-- Platform code could accidentally import DOM types
-- UI code could accidentally import Figma types
-- TypeScript wouldn't catch these errors until runtime
-- Bundle size bloats with unused type definitions
-
-**With project references**:
-
-- TypeScript enforces environment boundaries at compile time ✓
-- Each context gets only the types it should have access to ✓
-- Catch import errors immediately in IDE ✓
-- Smaller, cleaner builds ✓
-
----
-
-## Pattern
-
-**Root config**: References only
-
-```json
-{
-  "files": [],
-  "references": [
-    { "path": "./tsconfig.platform.json" },
-    { "path": "./tsconfig.ui.json" },
-    { "path": "./tsconfig.tooling.json" }
-  ]
-}
-```
-
-**Each sub-config**: Must set `"composite": true`
-
----
-
 ## Rules
 
-**No overlap**: Files belong to one config only (prevents duplicate identifier errors)
-
-**Exception**: Shared module files must be in both Platform and UI configs. These live in `shared/` and contain only pure types/functions.
-
-**Environment-specific types**:
-
-```json
-// Platform
-{ "types": ["@figma/plugin-typings", "node"] }
-
-// UI
-{ "types": ["vite/client", "react"] }
-```
-
----
-
-## Common Issues
-
-| Error                | Cause                    | Fix                        |
-| -------------------- | ------------------------ | -------------------------- |
-| File not listed      | Import not in `include`  | Add to include array       |
-| Duplicate identifier | File in multiple configs | Ensure no overlap          |
-| Wrong APIs available | Wrong types array        | Match types to environment |
-
----
+- Keep separate TypeScript configs per runtime (platform vs UI vs tooling).
+- Don’t allow platform code to typecheck against DOM, and don’t allow UI code to typecheck against Figma APIs.
+- Avoid file overlap across configs; allow overlap only for truly shared, environment-agnostic modules.
+- Treat boundary violations (cross-context imports, wrong ambient types) as build-breaking errors.
 
 ## Validation
 
-- [ ] All referenced projects have `"composite": true`
-- [ ] No overlapping includes (except `shared/` in both Platform and UI)
-- [ ] Platform code doesn't use DOM APIs
-- [ ] UI code doesn't use Platform APIs
-- [ ] Shared code has zero environment dependencies
-- [ ] All imports compile successfully
+- Each referenced project is composite-enabled.
+- Shared modules are pure (no DOM/React, no Figma API).
+- Platform modules never import from UI.
+- UI modules never import from platform.

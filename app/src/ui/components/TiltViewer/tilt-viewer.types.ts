@@ -16,6 +16,11 @@ export interface TiltViewerProps {
   onSceneReady?: () => void
   onSceneBuildProgressBarPercent?: (percent: number) => void
   introNonce?: number
+  /**
+   * Enables a bounded back-and-forth auto-rotate that never swings "behind" the topography.
+   * The bounds are centered around the current viewing azimuth at the moment this becomes true.
+   */
+  autoRotateEnabled?: boolean
 }
 
 export type LayerMeshUserData = {
