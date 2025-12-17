@@ -8,7 +8,7 @@ import {
 } from "@/ui/components/shadcn/tooltip";
 import { LAYER_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/layer-spacing";
 import { cn } from "@/ui/utils";
-import { Box, Sparkles, X } from "lucide-react";
+import { Box, Hammer, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
@@ -205,27 +205,6 @@ export function ActionBar({
           <div className={`${compKey}-separator`} />
         </div>
 
-        {/* Shatter button */}
-        <div
-          className={cn(`${compKey}-item`, shatterVisible && `${compKey}-item-visible`)}
-          style={{ display: shatter.inLayout ? undefined : "none" }}
-        >
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  if (!focusedFigmaLayerId) return;
-                  onShatter?.(focusedFigmaLayerId);
-                }}
-              >
-                <Sparkles className={`${compKey}-icon`} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Shatter Slab</TooltipContent>
-          </Tooltip>
-        </div>
 
         {/* Clear button */}
         <div
@@ -238,7 +217,30 @@ export function ActionBar({
                 <X className={`${compKey}-icon`} />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Clear Topography</TooltipContent>
+            <TooltipContent>Clear Selection</TooltipContent>
+          </Tooltip>
+        </div>
+
+        {/* Shatter button */}
+        <div
+          className={cn(`${compKey}-item`, shatterVisible && `${compKey}-item-visible`)}
+          style={{ display: shatter.inLayout ? undefined : "none" }}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  if (!focusedFigmaLayerId) return;
+                  onShatter?.(focusedFigmaLayerId);
+                }}
+              >
+                <Hammer className={`${compKey}-icon`} />
+                Shatter!
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Shatter Slab</TooltipContent>
           </Tooltip>
         </div>
 

@@ -2,9 +2,9 @@
   /* Figma 3D Tilt – ActionBar layout + motion (global CSS vars, co-located with ActionBar) */
   --figma-3d-tilt-action-bar-height: 48px;
   --figma-3d-tilt-action-bar-screen-inset: 24px;
-  --figma-3d-tilt-action-bar-padding-left: 12px;
+  --figma-3d-tilt-action-bar-padding-left: 8px;
   --figma-3d-tilt-action-bar-padding-right: 8px;
-  --figma-3d-tilt-action-bar-content-gap: 4px;
+  --figma-3d-tilt-action-bar-content-gap: 6px;
   --figma-3d-tilt-action-bar-motion-duration: 300ms;
   --figma-3d-tilt-action-bar-motion-delay-before-resize: 200ms;
   --figma-3d-tilt-action-bar-motion-easing: cubic-bezier(0.075, 0.82, 0.165, 1);
@@ -17,7 +17,7 @@
   --figma-3d-tilt-scene-build-min-visible-ms: 450;
   --figma-3d-tilt-scene-build-finish-hold-ms: 200;
   --figma-3d-tilt-scene-build-progress-bar-percent-max-before-real-updates: 20;
-  --figma-3d-tilt-scene-build-progress-bar-autofill-start-percent: 2;
+  --figma-3d-tilt-scene-build-progress-bar-autofill-start-percent: 4;
 }
 
 .action-bar {
@@ -46,6 +46,7 @@
 .action-bar-content {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   height: 100%;
   gap: var(--figma-3d-tilt-action-bar-content-gap);
 }
@@ -60,6 +61,7 @@
   flex-shrink: 0;
   opacity: 0;
   pointer-events: none;
+  height: 100%;
   // Fade out is immediate (no delay)
   transition: opacity 150ms ease-out;
 }
@@ -161,11 +163,9 @@
 }
 
 .action-bar-separator {
-  background: var(--border);
+  background:var(--border);
   width: 1px;
   height: 100%;
-  flex-shrink: 0;
-  margin: 0 4px;
 }
 
 .action-bar-slider-container {
@@ -173,7 +173,7 @@
   min-width: 100px;
   display: flex;
   height: 100%;
-  padding-left: 4px;
-  padding-right: 4px;
+  margin-left: 14px;
+  margin-right: 14px;
 }
 
