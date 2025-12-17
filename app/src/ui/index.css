@@ -11,7 +11,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
-  --color-background-subdued: var(--background-subdued);
+  --color-background-secondary: var(--background-secondary);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -42,7 +42,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --shadow-sm: var(--shadow-sm);
 }
 
 :root {
@@ -54,17 +53,17 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --background: #ffffff;
-  --background-subdued: #f5f5f5;
+  --background-secondary: #FAFAFA;
   --foreground: #02111e;
   --card: #ffffff;
   --card-foreground: #000000;
   --popover: #ffffff;
   --popover-foreground: #000000;
   --primary: #0d99ff;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #fcfeff;
   --secondary: #f1f5f8;
   --secondary-foreground: #071c2b;
-  --muted: #f1f5f8;
+  --muted: #f5f5f5;
   --muted-foreground: #676b6d;
   --accent: #f4f5f5;
   --accent-foreground: #010a11;
@@ -85,7 +84,29 @@
   --sidebar-accent-foreground: #0d99ff;
   --sidebar-border: #f1f5f8;
   --sidebar-ring: #0d99ff;
-  --shadow-sm: 0 1px 2px 0 color-mix(in srgb, var(--primary) 5%, transparent);
+}
+
+
+@figma-3d-tilt {
+  --elevation-100-canvas: var(--elevation-100-canvas);
+  --elevation-100-canvas-drop-shadow: var(--elevation-100-canvas-drop-shadow);
+  --elevation-200-canvas: var(--elevation-200-canvas);
+  --elevation-200-canvas-drop-shadow: var(--elevation-200-canvas-drop-shadow);
+  --elevation-300-tooltip: var(--elevation-300-tooltip);
+  --elevation-300-tooltip-drop-shadow: var(--elevation-300-tooltip-drop-shadow);
+  --elevation-400-menu-panel: var(--elevation-400-menu-panel);
+  --elevation-500-modal-window: var(--elevation-500-modal-window);
+}
+
+.figma-3d-tilt {
+  --elevation-100-canvas: 0px 0px .5px rgba(0, 0, 0, .3), 0px 1px 3px rgba(0, 0, 0, .15);
+  --elevation-100-canvas-drop-shadow: drop-shadow(0px 0px .5px rgba(0, 0, 0, .3)) drop-shadow(0px 1px 3px rgba(0, 0, 0, .15));
+  --elevation-200-canvas: 0px 0px .5px rgba(0, 0, 0, .18), 0px 3px 8px rgba(0, 0, 0, .1), 0px 1px 3px rgba(0, 0, 0, .1);
+  --elevation-200-canvas-drop-shadow: drop-shadow(0px 1px 3px rgba(0, 0, 0, .1)) drop-shadow(0px 3px 8px rgba(0, 0, 0, .1)) drop-shadow(0px 0px .5px rgba(0, 0, 0, .18));
+  --elevation-300-tooltip: 0px 0px .5px rgba(0, 0, 0, .15), 0px 5px 12px rgba(0, 0, 0, .13), 0px 1px 3px rgba(0, 0, 0, .1);
+  --elevation-300-tooltip-drop-shadow: drop-shadow(0px 1px 3px rgba(0, 0, 0, .1)) drop-shadow(0px 5px 12px rgba(0, 0, 0, .13)) drop-shadow(0px 0px .5px rgba(0, 0, 0, .15));
+  --elevation-400-menu-panel: 0px 0px .5px rgba(0, 0, 0, .12), 0px 10px 16px rgba(0, 0, 0, .12), 0px 2px 5px rgba(0, 0, 0, .15);
+  --elevation-500-modal-window: 0px 0px .5px rgba(0, 0, 0, .08), 0px 10px 24px rgba(0, 0, 0, .18), 0px 2px 5px rgba(0, 0, 0, .15);
 }
 
 .dark {
@@ -121,6 +142,7 @@
   --sidebar-border: #757575;
   --sidebar-ring: #7cc4f8;
   --shadow-sm: 0 1px 2px 0 color-mix(in srgb, var(--primary) 5%, transparent);
+  --shadow-xl: 0px 0px .5px rgba(0, 0, 0, .18), 0px 3px 8px rgba(0, 0, 0, .1), 0px 1px 3px rgba(0, 0, 0, .1);
 }
 
 @layer base {

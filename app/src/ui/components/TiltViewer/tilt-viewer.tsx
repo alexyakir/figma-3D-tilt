@@ -40,7 +40,7 @@ export function TiltViewer({
   focusedLayerId = null,
   onLayerSelect,
   onSceneReady,
-  onSceneBuildProgressPercent,
+  onSceneBuildProgressBarPercent,
   introNonce,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -78,13 +78,13 @@ export function TiltViewer({
     canvasRef,
     sceneRef,
     cameraRef,
+    controlsRef,
     layerIdToMeshMap,
     raycasterRef,
     mouseRef,
     externalFocusedLayerId: focusedLayerId ?? null,
     onFocusChange: onLayerSelect,
     layers,
-    settings,
   })
 
   useTiltScene({
@@ -113,7 +113,7 @@ export function TiltViewer({
     updateSpatialReference,
     setGridBottomYPosition,
     onSceneReady,
-    onSceneBuildProgressPercent,
+    onSceneBuildProgressBarPercent,
   })
 
   useFrontProjectionTexture({

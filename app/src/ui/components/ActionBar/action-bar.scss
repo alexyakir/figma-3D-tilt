@@ -1,19 +1,40 @@
+:root {
+  /* Figma 3D Tilt – ActionBar layout + motion (global CSS vars, co-located with ActionBar) */
+  --figma-3d-tilt-action-bar-height: 48px;
+  --figma-3d-tilt-action-bar-screen-inset: 24px;
+  --figma-3d-tilt-action-bar-padding-left: 12px;
+  --figma-3d-tilt-action-bar-padding-right: 8px;
+  --figma-3d-tilt-action-bar-content-gap: 4px;
+  --figma-3d-tilt-action-bar-motion-duration: 300ms;
+  --figma-3d-tilt-action-bar-motion-delay-before-resize: 200ms;
+  --figma-3d-tilt-action-bar-motion-easing: cubic-bezier(0.075, 0.82, 0.165, 1);
+
+  /* Figma 3D Tilt – Scene build progress bar (loading state) */
+  --figma-3d-tilt-scene-build-progress-bar-track-width: 240px;
+  --figma-3d-tilt-scene-build-progress-bar-loading-padding-x: 16px;
+
+  /* Figma 3D Tilt – Scene build timing + progress behavior */
+  --figma-3d-tilt-scene-build-min-visible-ms: 450;
+  --figma-3d-tilt-scene-build-finish-hold-ms: 200;
+  --figma-3d-tilt-scene-build-progress-bar-percent-max-before-real-updates: 20;
+  --figma-3d-tilt-scene-build-progress-bar-autofill-start-percent: 2;
+}
+
 .action-bar {
   position: fixed;
-  padding-left: 12px;
-  padding-right: 8px;
+  padding-left: var(--figma-3d-tilt-action-bar-padding-left);
+  padding-right: var(--figma-3d-tilt-action-bar-padding-right);
   border-radius: var(--radius-xl);
-  height: 48px;
+  height: var(--figma-3d-tilt-action-bar-height);
   z-index: 50;
   background: var(--background);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--elevation-200-canvas);
 
   transition-property: top, left, width, transform, box-shadow, background-color, border-color;
-  transition-duration: 300ms;
-  transition-timing-function: cubic-bezier(0.075, 0.82, 0.165, 1);
+  transition-duration: var(--figma-3d-tilt-action-bar-motion-duration);
+  transition-timing-function: var(--figma-3d-tilt-action-bar-motion-easing);
   // Delay bar transitions so items can fade out first
-  transition-delay: 200ms;
+  transition-delay: var(--figma-3d-tilt-action-bar-motion-delay-before-resize);
   will-change: top, left, width, transform;
 }
 
@@ -26,7 +47,7 @@
   display: flex;
   align-items: center;
   height: 100%;
-  gap: 4px;
+  gap: var(--figma-3d-tilt-action-bar-content-gap);
 }
 
 .action-bar-bottom .action-bar-content {
@@ -71,17 +92,23 @@
 }
 
 .action-bar-loading {
-  padding-left: 16px;
-  padding-right: 16px;
-  // Fixed width: 240px progress + 16px left + 16px right + 2px border = 274px
-  width: 274px;
-  // Disable width transition for instant snap to loading width
-  transition-property: top, left, transform, box-shadow, background-color, border-color, width;
+  padding-left: var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x);
+  padding-right: var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x);
+  width: calc(
+    var(--figma-3d-tilt-scene-build-progress-bar-track-width) +
+      (var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x) * 2)
+  );
+
+  // Critical: apply loading layout immediately (no delayed width snap)
+  transition-delay: 0ms;
+
+  // Critical: don't animate width while loading
+  transition-property: top, left, transform, box-shadow, background-color, border-color;
 }
 
-// .action-bar-loading .action-bar-progress {
-//   width: 240px;
-// }
+.action-bar-loading .action-bar-progress-bar {
+  width: var(--figma-3d-tilt-scene-build-progress-bar-track-width);
+}
 
 .action-bar-selected-layer-info {
   display: flex;
@@ -114,16 +141,8 @@
   pointer-events: none;
 }
 
-.action-bar-progress {
+.action-bar-progress-bar {
   width: 100%;
-}
-
-.action-bar-progress-finishing {
-  // Tailwind equivalent: ring-2 ring-primary/40 shadow-md
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 
 .action-bar-centered {
@@ -133,9 +152,11 @@
 }
 
 .action-bar-bottom {
-  top: calc(100% - 24px - 48px);
-  left: 24px;
-  width: calc(100% - 48px);
+  top: calc(
+    100% - var(--figma-3d-tilt-action-bar-screen-inset) - var(--figma-3d-tilt-action-bar-height)
+  );
+  left: var(--figma-3d-tilt-action-bar-screen-inset);
+  width: calc(100% - (var(--figma-3d-tilt-action-bar-screen-inset) * 2));
   transform: translate(0, 0);
 }
 

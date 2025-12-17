@@ -1,15 +1,15 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/ui/components/shadcn/button";
-import { Progress } from "@/ui/components/shadcn/progress";
+import { ProgressBar } from "@/ui/components/shadcn/progress";
 import { Slider } from "@/ui/components/shadcn/slider";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/ui/components/shadcn/tooltip";
-import { LAYER_SPACING_SLIDER } from "@/ui/constants/layer-spacing";
+import { LAYER_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/layer-spacing";
 import { cn } from "@/ui/utils";
 import { Box, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
@@ -34,11 +34,10 @@ export function ActionBar({
   selectionName,
   selectionIconUrl,
   selectionAbsoluteOverlayUrl,
-  visualizedRootName,
   isNewRootSelected,
   layerSpacingScale,
-  sceneBuildProgressPercent,
-  isSceneBuildFinishing,
+  sceneBuildProgressBarPercent,
+  isSceneBuildProgressBarFinishing,
   onVisualize,
   onClear,
   onLayerSpacingChange,
@@ -143,11 +142,17 @@ export function ActionBar({
 
   if (isLoading) {
     return (
-      <div className={cn(compKey, `${compKey}-centered`, `${compKey}-loading`, className)} style={style}>
+      <div
+        className={cn(compKey, `${compKey}-centered`, `${compKey}-loading`, className)}
+        style={style}
+      >
         <div className={`${compKey}-content`} ref={contentRef}>
-          <Progress
-            value={sceneBuildProgressPercent}
-            className={cn(`${compKey}-progress`, isSceneBuildFinishing && `${compKey}-progress-finishing`)}
+          <ProgressBar
+            value={sceneBuildProgressBarPercent}
+            className={cn(
+              `${compKey}-progress-bar`,
+              isSceneBuildProgressBarFinishing && `${compKey}-progress-bar-finishing`
+            )}
           />
         </div>
       </div>
@@ -190,8 +195,8 @@ export function ActionBar({
             min={LAYER_SPACING_SLIDER.min}
             max={LAYER_SPACING_SLIDER.max}
             step={LAYER_SPACING_SLIDER.step}
-            value={[layerSpacingScale]}
-            onValueChange={(v) => typeof v?.[0] === "number" && onLayerSpacingChange(v[0])}
+            value={[scaleToSlider(layerSpacingScale)]}
+            onValueChange={(v) => typeof v?.[0] === "number" && onLayerSpacingChange(sliderToScale(v[0]))}
           />
           <div className={`${compKey}-separator`} />
         </div>
@@ -207,7 +212,7 @@ export function ActionBar({
                 <X className={`${compKey}-icon`} />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Clear {visualizedRootName}</TooltipContent>
+            <TooltipContent>Clear Topography</TooltipContent>
           </Tooltip>
         </div>
 

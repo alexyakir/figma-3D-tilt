@@ -5,7 +5,7 @@ import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
 import type { PluginNotification, PluginRequest } from "../shared/messages"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
 import "./app.scss"
-import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER } from "./constants/layer-spacing"
+import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER, sliderToScale } from "./constants/layer-spacing"
 
 function App({ className }: { className?: string }) {
   // State machine
@@ -31,8 +31,8 @@ function App({ className }: { className?: string }) {
   const [layerSpacingScale, setLayerSpacingScale] = useState<number>(
     DEFAULT_LAYER_SPACING_SCALE
   )
-  const [sceneBuildProgressPercent, setSceneBuildProgressPercent] = useState<number>(0)
-  const [isSceneBuildFinishing, setIsSceneBuildFinishing] = useState(false)
+  const [sceneBuildProgressBarPercent, setSceneBuildProgressBarPercent] = useState<number>(0)
+  const [isSceneBuildProgressBarFinishing, setIsSceneBuildProgressBarFinishing] = useState(false)
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
 
@@ -49,9 +49,30 @@ function App({ className }: { className?: string }) {
   const sceneBuildFlowTimeoutIdRef = useRef<number | null>(null)
   const sceneBuildFlowStartedAtMsRef = useRef<number | null>(null)
 
-  const SCENE_BUILD_PROGRESS_START_CAP = 20
-  const SCENE_BUILD_MIN_VISIBLE_MS = 450
-  const SCENE_BUILD_FINISH_HOLD_MS = 200
+  const SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES =
+    Number.parseFloat(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--figma-3d-tilt-scene-build-progress-bar-percent-max-before-real-updates")
+        .trim()
+    ) || 20
+  const SCENE_BUILD_PROGRESS_BAR_AUTOFILL_START_PERCENT =
+    Number.parseFloat(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--figma-3d-tilt-scene-build-progress-bar-autofill-start-percent")
+        .trim()
+    ) || 2
+  const SCENE_BUILD_MIN_VISIBLE_MS =
+    Number.parseFloat(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--figma-3d-tilt-scene-build-min-visible-ms")
+        .trim()
+    ) || 450
+  const SCENE_BUILD_FINISH_HOLD_MS =
+    Number.parseFloat(
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--figma-3d-tilt-scene-build-finish-hold-ms")
+        .trim()
+    ) || 200
 
   const postToPlugin = useCallback((pluginMessage: PluginRequest) => {
     if (typeof parent === "undefined" || parent === window) {
@@ -121,7 +142,7 @@ function App({ className }: { className?: string }) {
     })
   }, [cancelLayerSpacingIntro, clearIntroStartTimeout])
 
-  const stopProgressTrickle = useCallback(() => {
+  const stopSceneBuildProgressBarPercentAutofill = useCallback(() => {
     if (progressTrickleRafIdRef.current !== null) {
       cancelAnimationFrame(progressTrickleRafIdRef.current)
       progressTrickleRafIdRef.current = null
@@ -135,11 +156,14 @@ function App({ className }: { className?: string }) {
     }
   }, [])
 
-  const startProgressTrickle = useCallback((options: { startPercent: number; capPercent: number }) => {
-    stopProgressTrickle()
+  const startSceneBuildProgressBarPercentAutofillUntilRealUpdates = useCallback((options: {
+    initialSceneBuildProgressBarPercent: number
+    maxSceneBuildProgressBarPercentBeforeRealUpdates: number
+  }) => {
+    stopSceneBuildProgressBarPercentAutofill()
     hasStartedRealSceneBuildRef.current = false
 
-    setSceneBuildProgressPercent(options.startPercent)
+    setSceneBuildProgressBarPercent(options.initialSceneBuildProgressBarPercent)
 
     const step = () => {
       // Stop trickling once real scene build progress takes over
@@ -148,21 +172,23 @@ function App({ className }: { className?: string }) {
         return
       }
 
-      setSceneBuildProgressPercent((prev) => {
-        if (prev >= options.capPercent) {
+      setSceneBuildProgressBarPercent((prev) => {
+        if (prev >= options.maxSceneBuildProgressBarPercentBeforeRealUpdates) {
           return prev
         }
-        // NProgress-style trickle: small, easing increments toward a cap
-        const remaining = options.capPercent - prev
-        const delta = Math.max(0.15, remaining * 0.03)
-        return Math.min(options.capPercent, prev + delta)
+        const percentRemainingUntilRealUpdates = options.maxSceneBuildProgressBarPercentBeforeRealUpdates - prev
+        const nextIncrementPercent = Math.max(0.15, percentRemainingUntilRealUpdates * 0.03)
+        return Math.min(
+          options.maxSceneBuildProgressBarPercentBeforeRealUpdates,
+          prev + nextIncrementPercent
+        )
       })
 
       progressTrickleRafIdRef.current = requestAnimationFrame(step)
     }
 
     progressTrickleRafIdRef.current = requestAnimationFrame(step)
-  }, [stopProgressTrickle])
+  }, [stopSceneBuildProgressBarPercentAutofill])
 
   // Send ui-ready on mount
   useEffect(() => {
@@ -258,10 +284,10 @@ function App({ className }: { className?: string }) {
         cancelAnimationFrame(layerSpacingRafIdRef.current)
         layerSpacingRafIdRef.current = null
       }
-      stopProgressTrickle()
+      stopSceneBuildProgressBarPercentAutofill()
       clearSceneBuildFlowTimeout()
     }
-  }, [clearSceneBuildFlowTimeout, stopProgressTrickle])
+  }, [clearSceneBuildFlowTimeout, stopSceneBuildProgressBarPercentAutofill])
 
   // Sync render state to platform
   const shouldRender3D =
@@ -285,8 +311,12 @@ function App({ className }: { className?: string }) {
     // Immediately show progress movement while waiting for platform compute + UI build.
     clearSceneBuildFlowTimeout()
     sceneBuildFlowStartedAtMsRef.current = performance.now()
-    setIsSceneBuildFinishing(false)
-    startProgressTrickle({ startPercent: 2, capPercent: SCENE_BUILD_PROGRESS_START_CAP })
+    setIsSceneBuildProgressBarFinishing(false)
+
+    startSceneBuildProgressBarPercentAutofillUntilRealUpdates({
+      initialSceneBuildProgressBarPercent: SCENE_BUILD_PROGRESS_BAR_AUTOFILL_START_PERCENT,
+      maxSceneBuildProgressBarPercentBeforeRealUpdates: SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES,
+    })
     setPluginViewState("loading")
     postToPlugin({ type: "compute-layers" })
   }, [
@@ -294,7 +324,7 @@ function App({ className }: { className?: string }) {
     clearIntroStartTimeout,
     clearSceneBuildFlowTimeout,
     postToPlugin,
-    startProgressTrickle,
+    startSceneBuildProgressBarPercentAutofillUntilRealUpdates,
   ])
 
   const handleClear = useCallback(() => {
@@ -305,9 +335,9 @@ function App({ className }: { className?: string }) {
     setFigmaLayers([])
     figmaLayersRef.current = []
     setFocusedLayerId(null)
-    setSceneBuildProgressPercent(0)
-    setIsSceneBuildFinishing(false)
-    stopProgressTrickle()
+    setSceneBuildProgressBarPercent(0)
+    setIsSceneBuildProgressBarFinishing(false)
+    stopSceneBuildProgressBarPercentAutofill()
     clearSceneBuildFlowTimeout()
     setPluginViewState(figmaSelectionInfo.count > 0 ? "ready" : "idle")
   }, [
@@ -316,27 +346,31 @@ function App({ className }: { className?: string }) {
     clearSceneBuildFlowTimeout,
     figmaSelectionInfo.count,
     postToPlugin,
-    stopProgressTrickle,
+    stopSceneBuildProgressBarPercentAutofill,
   ])
 
   const handleLayerSelect = useCallback(
     (layerId: string | null) => {
       if (!isRendering3D || !layerId || layerId === focusedLayerId) return
 
+      // Animate slider to max when a slab is clicked
+      const maxScale = sliderToScale(LAYER_SPACING_SLIDER.max)
+      animateLayerSpacingTo(maxScale, 600)
+
       postToPlugin({
         type: "select-layer",
         payload: { layerId },
       })
     },
-    [focusedLayerId, isRendering3D, postToPlugin]
+    [animateLayerSpacingTo, focusedLayerId, isRendering3D, postToPlugin]
   )
 
   const handleSceneReady = useCallback(() => {
     // Ensure the bar reaches 100% and paints before revealing the scene.
-    stopProgressTrickle()
+    stopSceneBuildProgressBarPercentAutofill()
     clearSceneBuildFlowTimeout()
-    setIsSceneBuildFinishing(true)
-    setSceneBuildProgressPercent(100)
+    setIsSceneBuildProgressBarFinishing(true)
+    setSceneBuildProgressBarPercent(100)
 
     const now = performance.now()
     const startedAt = sceneBuildFlowStartedAtMsRef.current ?? now
@@ -347,14 +381,16 @@ function App({ className }: { className?: string }) {
       // One extra paint to make 100% feel \"landed\" before the scene appears.
       requestAnimationFrame(() => {
         setPluginViewState((prev) => (prev === "loading" ? "visualizing" : prev))
-        setSceneBuildProgressPercent(0)
-        setIsSceneBuildFinishing(false)
+        setSceneBuildProgressBarPercent(0)
+        setIsSceneBuildProgressBarFinishing(false)
 
         // Cinematic intro: anchor points (hold collapsed framing, then expand to 50%).
         const INTRO_HOLD_MS = 650
         const INTRO_EXPAND_MS = 1400
 
-        const halfSpacing = (LAYER_SPACING_SLIDER.min + LAYER_SPACING_SLIDER.max) / 2
+        // Slider midpoint (50%) = touching topography
+        const sliderMidpoint = (LAYER_SPACING_SLIDER.min + LAYER_SPACING_SLIDER.max) / 2
+        const halfSpacing = sliderToScale(sliderMidpoint)
         setTiltIntroNonce((n) => n + 1)
 
         clearIntroStartTimeout()
@@ -365,18 +401,25 @@ function App({ className }: { className?: string }) {
       })
       sceneBuildFlowTimeoutIdRef.current = null
     }, totalDelayMs)
-  }, [animateLayerSpacingTo, clearIntroStartTimeout, clearSceneBuildFlowTimeout, stopProgressTrickle])
+  }, [
+    animateLayerSpacingTo,
+    clearIntroStartTimeout,
+    clearSceneBuildFlowTimeout,
+    stopSceneBuildProgressBarPercentAutofill,
+  ])
 
-  const handleSceneBuildProgressPercent = useCallback((percent: number) => {
+  const handleSceneBuildProgressBarPercent = useCallback((percent: number) => {
     hasStartedRealSceneBuildRef.current = true
-    stopProgressTrickle()
+    stopSceneBuildProgressBarPercentAutofill()
 
-    // Map real build progress into [SCENE_BUILD_PROGRESS_START_CAP..100]
+    // Map real build progress into [SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES..100]
     const mapped =
-      SCENE_BUILD_PROGRESS_START_CAP +
-      Math.max(0, Math.min(100, percent)) * ((100 - SCENE_BUILD_PROGRESS_START_CAP) / 100)
-    setSceneBuildProgressPercent((prev) => Math.max(prev, Math.min(100, mapped)))
-  }, [stopProgressTrickle])
+      SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES +
+      Math.max(0, Math.min(100, percent)) *
+        ((100 - SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES) / 100)
+
+    setSceneBuildProgressBarPercent((prev) => Math.max(prev, Math.min(100, mapped)))
+  }, [stopSceneBuildProgressBarPercentAutofill])
 
   // Derive display values
   const isNewRootSelected =
@@ -411,11 +454,10 @@ function App({ className }: { className?: string }) {
         selectionName={selectionName}
         selectionIconUrl={selectionIconUrl}
         selectionAbsoluteOverlayUrl={selectionAbsoluteOverlayUrl}
-        visualizedRootName={visualizedRoot?.name ?? null}
         isNewRootSelected={isNewRootSelected}
         layerSpacingScale={layerSpacingScale}
-        sceneBuildProgressPercent={sceneBuildProgressPercent}
-        isSceneBuildFinishing={isSceneBuildFinishing}
+        sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
+        isSceneBuildProgressBarFinishing={isSceneBuildProgressBarFinishing}
         onVisualize={handleVisualize}
         onClear={handleClear}
         onLayerSpacingChange={handleLayerSpacingChange}
@@ -431,7 +473,7 @@ function App({ className }: { className?: string }) {
             focusedLayerId={focusedLayerId}
             onLayerSelect={handleLayerSelect}
             onSceneReady={handleSceneReady}
-            onSceneBuildProgressPercent={handleSceneBuildProgressPercent}
+            onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}
             introNonce={tiltIntroNonce}
           />
         </div>

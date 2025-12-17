@@ -5,11 +5,10 @@ export interface ActionBarProps {
   selectionName: string | null
   selectionIconUrl: string | null
   selectionAbsoluteOverlayUrl: string | null
-  visualizedRootName: string | null
   isNewRootSelected: boolean
   layerSpacingScale: number
-  sceneBuildProgressPercent: number
-  isSceneBuildFinishing: boolean
+  sceneBuildProgressBarPercent: number
+  isSceneBuildProgressBarFinishing: boolean
   onVisualize: () => void
   onClear: () => void
   onLayerSpacingChange: (value: number) => void

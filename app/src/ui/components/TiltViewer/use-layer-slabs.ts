@@ -52,7 +52,7 @@ interface UseLayerSlabsParams {
   }) => void
   setGridBottomYPosition: (value: number) => void
   onSceneReady?: () => void
-  onSceneBuildProgressPercent?: (percent: number) => void
+  onSceneBuildProgressBarPercent?: (percent: number) => void
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -81,7 +81,7 @@ export function useLayerSlabs({
   updateSpatialReference,
   setGridBottomYPosition,
   onSceneReady,
-  onSceneBuildProgressPercent,
+  onSceneBuildProgressBarPercent,
 }: UseLayerSlabsParams) {
   const primaryColor = getPrimaryColor()
   // Calculate default border color (lighter version of primary) to match useLayerFocus
@@ -404,11 +404,17 @@ export function useLayerSlabs({
 
     // If spacing increased and the scene would overflow the viewport, only zoom OUT to fit.
     // Never zoom in automatically; user intent wins.
+    //
+    // IMPORTANT: Do NOT overwrite `controls.target` here.
+    // Selection focus (useLayerFocus) owns the target while the user is inspecting a slab.
+    // Overwriting it causes the camera to swing "behind" the selection during the slider jump.
     const viewportCoverage = 0.9
-    const target = bounds.min.clone().add(bounds.max).multiplyScalar(0.5)
-    controls.target.copy(target)
+    const boundsCenter = bounds.min.clone().add(bounds.max).multiplyScalar(0.5)
+    const isCenteredOnScene = controls.target.distanceTo(boundsCenter) < Math.max(1e-3, bounds.diagonal * 1e-3)
+    const target = isCenteredOnScene ? boundsCenter : controls.target.clone()
     const dir = camera.position.clone().sub(target)
-    if (dir.lengthSq() > 0) {
+
+    if (isCenteredOnScene && dir.lengthSq() > 0) {
       dir.normalize()
       const fitDistance = calculateCameraDistanceToFitBounds({
         bounds,
@@ -504,14 +510,14 @@ export function useLayerSlabs({
       }
 
       if (layers.length > 0) {
-        onSceneBuildProgressPercent?.(Math.min(100, (currentIndex / layers.length) * 100))
+        onSceneBuildProgressBarPercent?.(Math.min(100, (currentIndex / layers.length) * 100))
       }
 
       if (currentIndex < layers.length) {
         requestAnimationFrame(processNextChunk)
       } else {
         finalizeSceneSetup(bounds, shouldResetCamera, cameraSettingsKey)
-        onSceneBuildProgressPercent?.(100)
+        onSceneBuildProgressBarPercent?.(100)
         onSceneReady?.()
       }
     }
@@ -537,7 +543,7 @@ export function useLayerSlabs({
     getScaledDepth,
     computeVisibleRectsForLayer,
     onSceneReady,
-    onSceneBuildProgressPercent,
+    onSceneBuildProgressBarPercent,
     settings.cameraFOV,
     settings.cameraInitialDistance,
     settings.minZoomDistance,
@@ -576,7 +582,9 @@ export function useLayerSlabs({
     }
 
     const updateIconVisibility = () => {
-      const cameraDir = camera.position.clone().normalize()
+      // Use the actual viewing direction relative to OrbitControls target.
+      // Using absolute camera position causes icons to "disappear" when focusing/zooming away from origin.
+      const cameraDir = camera.position.clone().sub(controls.target).normalize()
 
       layerIdToMeshMap.current.forEach((pair) => {
         pair.box.children.forEach((child) => {

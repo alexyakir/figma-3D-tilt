@@ -41,7 +41,7 @@ export function Slider({ className, value, defaultValue, ...props }: SliderProps
           <SliderPrimitive.Thumb
             onPointerDown={() => setIsDragging(true)}
             className={cn(
-              "block h-4 w-4 rounded-full border border-primary/20 bg-background shadow cursor-grab active:cursor-grabbing",
+              "block h-4 w-4 rounded-full border border-foreground/30 bg-background shadow cursor-grab active:cursor-grabbing",
               "transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               "disabled:pointer-events-none disabled:opacity-50"
             )}

@@ -14,7 +14,7 @@ export interface TiltViewerProps {
   focusedLayerId?: string | null
   onLayerSelect?: (layerId: string | null) => void
   onSceneReady?: () => void
-  onSceneBuildProgressPercent?: (percent: number) => void
+  onSceneBuildProgressBarPercent?: (percent: number) => void
   introNonce?: number
 }
 
