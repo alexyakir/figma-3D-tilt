@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react"
+import { useRef, useEffect, useState, useCallback } from "react"
 import {
   ACESFilmicToneMapping,
   LinearSRGBColorSpace,
@@ -31,6 +31,8 @@ import { useTiltScene } from "./use-tilt-scene"
 import { useLayerSlabs } from "./use-layer-slabs"
 import { useFrontProjectionTexture } from "./use-front-projection"
 import { useLayerFocus } from "./use-layer-focus"
+import { useCameraShake } from "./use-camera-shake"
+import { useSlabShatter } from "./use-slab-shatter"
 
 export function TiltViewer({
   layers,
@@ -42,6 +44,8 @@ export function TiltViewer({
   onSceneReady,
   onSceneBuildProgressBarPercent,
   introNonce,
+  shatterTrigger = null,
+  onShatterComplete,
   autoRotateEnabled = false,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -94,6 +98,28 @@ export function TiltViewer({
     layers,
   })
 
+  const { triggerShake } = useCameraShake({
+    cameraRef,
+    controlsRef,
+  })
+
+  const onShatterCompleteStable = useCallback(
+    (figmaLayerId: string) => {
+      onShatterComplete?.(figmaLayerId)
+    },
+    [onShatterComplete]
+  )
+
+  const { shatterSlab } = useSlabShatter({
+    layerIdToMeshMap,
+    layersGroupRef,
+    cameraRef,
+    controlsRef,
+    triggerShake,
+    removeFocusOverlay,
+    onShatterComplete: onShatterCompleteStable,
+  })
+
   useTiltScene({
     canvasRef,
     guiRef,
@@ -139,6 +165,14 @@ export function TiltViewer({
   useEffect(() => {
     latestLayerSpacingScaleRef.current = layerSpacingScale
   }, [layerSpacingScale])
+
+  const shatterTriggerNonceRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!shatterTrigger) return
+    if (shatterTrigger.nonce === shatterTriggerNonceRef.current) return
+    shatterTriggerNonceRef.current = shatterTrigger.nonce
+    shatterSlab(shatterTrigger.figmaLayerId)
+  }, [shatterSlab, shatterTrigger])
 
   useEffect(() => {
     return () => {
@@ -240,18 +274,14 @@ export function TiltViewer({
       controls.update()
     }
 
-    let lastNow = performance.now()
     const EPS = 0.0005
 
-    const tick = (now: number) => {
+    const tick = () => {
       autoRotateRafIdRef.current = requestAnimationFrame(tick)
 
       const c = controlsRef.current
       const b = autoRotateBoundsRef.current
       if (!c || !b) return
-
-      const dtSec = Math.max(0, (now - lastNow) / 1000)
-      lastNow = now
 
       const az = c.getAzimuthalAngle()
       // dir = -1 => toward max (right), dir = +1 => toward min (left)
@@ -360,7 +390,6 @@ export function TiltViewer({
       viewportCoverage: VIEWPORT_COVERAGE,
     })
     const sweepRequiredEndRadius = Math.max(endRadius, rLeft, rRight)
-    const appliedSweepZoomOut = sweepRequiredEndRadius > endRadius
     endRadius = sweepRequiredEndRadius
 
     // Snap to the collapsed anchor pose immediately, then hold.

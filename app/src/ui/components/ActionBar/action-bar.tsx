@@ -8,7 +8,7 @@ import {
 } from "@/ui/components/shadcn/tooltip";
 import { LAYER_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/layer-spacing";
 import { cn } from "@/ui/utils";
-import { Box, X } from "lucide-react";
+import { Box, Sparkles, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
@@ -35,11 +35,13 @@ export function ActionBar({
   selectionIconUrl,
   selectionAbsoluteOverlayUrl,
   isNewRootSelected,
+  focusedFigmaLayerId,
   layerSpacingScale,
   sceneBuildProgressBarPercent,
   isSceneBuildProgressBarFinishing,
   onVisualize,
   onClear,
+  onShatter,
   onLayerSpacingChange,
   className,
 }: ActionBarProps) {
@@ -49,6 +51,7 @@ export function ActionBar({
   const isIdle = pluginViewState === "idle";
 
   const sliderVisible = isVisualizing;
+  const shatterVisible = isVisualizing && typeof focusedFigmaLayerId === "string" && focusedFigmaLayerId.length > 0;
   const clearVisible = isVisualizing;
   const visualizeVisible = isReady || (isVisualizing && isNewRootSelected);
 
@@ -110,6 +113,7 @@ export function ActionBar({
   // Layout presence for collapsing items from flex flow
   // Items leave layout immediately when hidden to prevent stale width measurements
   const slider = useLayoutPresence(sliderVisible);
+  const shatter = useLayoutPresence(shatterVisible);
   const clear = useLayoutPresence(clearVisible);
   const visualize = useLayoutPresence(visualizeVisible);
 
@@ -134,7 +138,7 @@ export function ActionBar({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isVisualizing, isLoading, displayName, selectionIconUrl, selectionAbsoluteOverlayUrl, visualizeVisible]);
+  }, [isVisualizing, isLoading, displayName, selectionIconUrl, selectionAbsoluteOverlayUrl, visualizeVisible, shatterVisible]);
 
   // Don't apply measured width during loading - let CSS handle it naturally
   // Also don't apply when transitioning to bottom (isVisualizing)
@@ -199,6 +203,28 @@ export function ActionBar({
             onValueChange={(v) => typeof v?.[0] === "number" && onLayerSpacingChange(sliderToScale(v[0]))}
           />
           <div className={`${compKey}-separator`} />
+        </div>
+
+        {/* Shatter button */}
+        <div
+          className={cn(`${compKey}-item`, shatterVisible && `${compKey}-item-visible`)}
+          style={{ display: shatter.inLayout ? undefined : "none" }}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  if (!focusedFigmaLayerId) return;
+                  onShatter?.(focusedFigmaLayerId);
+                }}
+              >
+                <Sparkles className={`${compKey}-icon`} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Shatter Slab</TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Clear button */}

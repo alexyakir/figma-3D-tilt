@@ -16,6 +16,8 @@ export interface TiltViewerProps {
   onSceneReady?: () => void
   onSceneBuildProgressBarPercent?: (percent: number) => void
   introNonce?: number
+  shatterTrigger?: { figmaLayerId: string; nonce: number } | null
+  onShatterComplete?: (figmaLayerId: string) => void
   /**
    * Enables a bounded back-and-forth auto-rotate that never swings "behind" the topography.
    * The bounds are centered around the current viewing azimuth at the moment this becomes true.

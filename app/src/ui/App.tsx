@@ -36,6 +36,8 @@ function App({ className }: { className?: string }) {
   const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
+  const [, setShatteredFigmaLayerIds] = useState<Set<string>>(() => new Set())
+  const [shatterTrigger, setShatterTrigger] = useState<{ figmaLayerId: string; nonce: number } | null>(null)
 
   // Refs
   const projectorImageObjectUrlRef = useRef<string | null>(null)
@@ -50,6 +52,7 @@ function App({ className }: { className?: string }) {
   const sceneBuildFlowTimeoutIdRef = useRef<number | null>(null)
   const sceneBuildFlowStartedAtMsRef = useRef<number | null>(null)
   const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
+  const shatterNonceRef = useRef(0)
 
   const SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES =
     Number.parseFloat(
@@ -251,6 +254,8 @@ function App({ className }: { className?: string }) {
           setFigmaLayers([])
           figmaLayersRef.current = []
           setFocusedLayerId(null)
+          setShatteredFigmaLayerIds(new Set())
+          setShatterTrigger(null)
           return
         }
 
@@ -278,6 +283,8 @@ function App({ className }: { className?: string }) {
         setFigmaLayers(layers)
         setVisualizedRoot({ id: visualizedRootId, name: visualizedRootName })
         setFocusedLayerId(null)
+        setShatteredFigmaLayerIds(new Set())
+        setShatterTrigger(null)
         stopAutoRotate()
         setLayerSpacingScaleImmediate(DEFAULT_LAYER_SPACING_SCALE)
         setPluginViewState("loading")
@@ -380,6 +387,8 @@ function App({ className }: { className?: string }) {
     setFigmaLayers([])
     figmaLayersRef.current = []
     setFocusedLayerId(null)
+    setShatteredFigmaLayerIds(new Set())
+    setShatterTrigger(null)
     setSceneBuildProgressBarPercent(0)
     setIsSceneBuildProgressBarFinishing(false)
     stopSceneBuildProgressBarPercentAutofill()
@@ -400,6 +409,10 @@ function App({ className }: { className?: string }) {
       if (!isRendering3D || !layerId || layerId === focusedLayerId) return
       stopAutoRotate()
 
+      // Optimistically focus immediately so UI controls (like Shatter) can appear even when
+      // the platform selection doesn't change (e.g. clicking the already-selected slab).
+      setFocusedLayerId(layerId)
+
       // Animate slider to max when a slab is clicked
       const maxScale = sliderToScale(LAYER_SPACING_SLIDER.max)
       animateLayerSpacingTo(maxScale, 600)
@@ -411,6 +424,21 @@ function App({ className }: { className?: string }) {
     },
     [animateLayerSpacingTo, focusedLayerId, isRendering3D, postToPlugin, stopAutoRotate]
   )
+
+  const handleShatter = useCallback((figmaLayerId: string) => {
+    shatterNonceRef.current += 1
+    setShatterTrigger({ figmaLayerId, nonce: shatterNonceRef.current })
+    setFocusedLayerId(null)
+  }, [])
+
+  const handleShatterComplete = useCallback((figmaLayerId: string) => {
+    setShatteredFigmaLayerIds((prev) => {
+      const next = new Set(prev)
+      next.add(figmaLayerId)
+      return next
+    })
+    setShatterTrigger(null)
+  }, [])
 
   const handleSceneReady = useCallback(() => {
     // Ensure the bar reaches 100% and paints before revealing the scene.
@@ -510,11 +538,13 @@ function App({ className }: { className?: string }) {
         selectionIconUrl={selectionIconUrl}
         selectionAbsoluteOverlayUrl={selectionAbsoluteOverlayUrl}
         isNewRootSelected={isNewRootSelected}
+        focusedFigmaLayerId={focusedLayerId}
         layerSpacingScale={layerSpacingScale}
         sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
         isSceneBuildProgressBarFinishing={isSceneBuildProgressBarFinishing}
         onVisualize={handleVisualize}
         onClear={handleClear}
+        onShatter={handleShatter}
         onLayerSpacingChange={handleLayerSpacingChange}
       />
 
@@ -531,6 +561,8 @@ function App({ className }: { className?: string }) {
             onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}
             introNonce={tiltIntroNonce}
             autoRotateEnabled={autoRotateEnabled}
+            shatterTrigger={shatterTrigger}
+            onShatterComplete={handleShatterComplete}
           />
         </div>
       )}

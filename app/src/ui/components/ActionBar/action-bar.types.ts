@@ -6,11 +6,13 @@ export interface ActionBarProps {
   selectionIconUrl: string | null
   selectionAbsoluteOverlayUrl: string | null
   isNewRootSelected: boolean
+  focusedFigmaLayerId?: string | null
   layerSpacingScale: number
   sceneBuildProgressBarPercent: number
   isSceneBuildProgressBarFinishing: boolean
   onVisualize: () => void
   onClear: () => void
+  onShatter?: (figmaLayerId: string) => void
   onLayerSpacingChange: (value: number) => void
   className?: string
 }

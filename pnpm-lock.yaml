@@ -74,6 +74,9 @@ importers:
       three:
         specifier: ^0.181.0
         version: 0.181.0
+      three-pinata:
+        specifier: ^0.1.1
+        version: 0.1.1(three@0.181.0)
     devDependencies:
       '@eslint/js':
         specifier: ^9.36.0
@@ -2531,6 +2534,11 @@ packages:
   tar@7.5.1:
     resolution: {integrity: sha512-nlGpxf+hv0v7GkWBK2V9spgactGOp0qvfWRxUMjqHyzrt3SgwE48DIv/FhqPHJYLHpgW1opq3nERbz5Anq7n1g==}
     engines: {node: '>=18'}
+
+  three-pinata@0.1.1:
+    resolution: {integrity: sha512-QzUrxrxR00JYk1SK0eQRriYjNQ1KOwMOztCPfnzV301RUYoPJzjms7f+AmiFTP7FntN2rlmiblT4U2UfyvT/VQ==}
+    peerDependencies:
+      three: 0.150.1 - 0.164.0
 
   three@0.181.0:
     resolution: {integrity: sha512-KGf6EOCOQGshXeleKxpxhbowQwAXR2dLlD93egHtZ9Qmk07Saf8sXDR+7wJb53Z1ORZiatZ4WGST9UsVxhHEbg==}
@@ -5101,6 +5109,10 @@ snapshots:
       minipass: 7.1.2
       minizlib: 3.1.0
       yallist: 5.0.0
+
+  three-pinata@0.1.1(three@0.181.0):
+    dependencies:
+      three: 0.181.0
 
   three@0.181.0: {}
 
