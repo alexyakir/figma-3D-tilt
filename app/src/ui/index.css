@@ -121,12 +121,12 @@
   --secondary: #2c2c2c;
   --secondary-foreground: #ffffff;
   --muted: #2c2c2c;
-  --muted-foreground: #757575;
+  --muted-foreground: #e6e6e6;
   --accent: #2c2c2c;
   --accent-foreground: #7cc4f8;
   --destructive: #f2b50d;
-  --border: #757575;
-  --input: #757575;
+  --border: #e6e6e6;
+  --input: #e6e6e6;
   --ring: #7cc4f8;
   --chart-1: #7cc4f8;
   --chart-2: #f2b50d;
@@ -139,7 +139,7 @@
   --sidebar-primary-foreground: #121721;
   --sidebar-accent: #2c2c2c;
   --sidebar-accent-foreground: #7cc4f8;
-  --sidebar-border: #757575;
+  --sidebar-border: #e6e6e6;
   --sidebar-ring: #7cc4f8;
   --shadow-sm: 0 1px 2px 0 color-mix(in srgb, var(--primary) 5%, transparent);
   --shadow-xl: 0px 0px .5px rgba(0, 0, 0, .18), 0px 3px 8px rgba(0, 0, 0, .1), 0px 1px 3px rgba(0, 0, 0, .1);

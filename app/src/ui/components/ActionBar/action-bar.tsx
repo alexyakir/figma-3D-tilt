@@ -240,7 +240,7 @@ export function ActionBar({
                 Shatter!
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Shatter Slab</TooltipContent>
+            <TooltipContent>🧨</TooltipContent>
           </Tooltip>
         </div>
 
