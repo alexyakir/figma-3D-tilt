@@ -21,8 +21,8 @@ export interface SceneSettings {
   surfaceThickness: number
   focusedFigmaCanvasLayerColor: string
   
-  // Projector
-  projectorEnabled: boolean
+  // Skin (front-face texture showing rendered appearance)
+  skinEnabled: boolean
   
   // Camera
   cameraFOV: number
@@ -66,8 +66,8 @@ export const defaultSettings: SceneSettings = {
   surfaceThickness: 20,
   focusedFigmaCanvasLayerColor: "#4A90E2",
   
-  // Projector
-  projectorEnabled: true,
+  // Skin (front-face texture showing rendered appearance)
+  skinEnabled: true,
   
   // Camera
   cameraFOV: 50,

@@ -13,30 +13,30 @@ import type { RefObject } from "react"
 import type { SceneSettings } from "../../utils/3d-visualization-styling"
 import type { LayerMeshPair } from "./tilt-viewer.types"
 
-interface UseFrontProjectionOptions {
-  projectorImageUrl: string | null
+interface UseSkinTextureOptions {
+  skinImageUrl: string | null
   settings: SceneSettings
   rendererRef: RefObject<WebGLRenderer | null>
-  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
-  projectorTextureLoaderRef: RefObject<TextureLoader>
-  projectorTextureRef: RefObject<Texture | null>
+  figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
+  skinTextureLoaderRef: RefObject<TextureLoader>
+  skinTextureRef: RefObject<Texture | null>
 }
 
-export function useFrontProjectionTexture({
-  projectorImageUrl,
+export function useSkinTexture({
+  skinImageUrl,
   settings,
   rendererRef,
-  layerIdToMeshMap,
-  projectorTextureLoaderRef,
-  projectorTextureRef,
-}: UseFrontProjectionOptions) {
+  figmaLayerIdToSlabMeshMap,
+  skinTextureLoaderRef,
+  skinTextureRef,
+}: UseSkinTextureOptions) {
   useEffect(() => {
-    const loader = projectorTextureLoaderRef.current
+    const loader = skinTextureLoaderRef.current
     const renderer = rendererRef.current
     let cancelled = false
 
-    const applyTextureToPlanes = (texture: Texture | null, visible: boolean) => {
-      layerIdToMeshMap.current.forEach(({ plane }) => {
+    const applyTextureToSkinMeshes = (texture: Texture | null, visible: boolean) => {
+      figmaLayerIdToSlabMeshMap.current.forEach(({ plane }) => {
         const material = plane.material as MeshBasicMaterial
         material.map = texture
         material.needsUpdate = true
@@ -45,28 +45,28 @@ export function useFrontProjectionTexture({
     }
 
     const disposeCurrent = () => {
-      if (projectorTextureRef.current) {
-        projectorTextureRef.current.dispose()
-        projectorTextureRef.current = null
+      if (skinTextureRef.current) {
+        skinTextureRef.current.dispose()
+        skinTextureRef.current = null
       }
-      applyTextureToPlanes(null, false)
+      applyTextureToSkinMeshes(null, false)
     }
 
-    if (!projectorImageUrl) {
+    if (!skinImageUrl) {
       disposeCurrent()
       return
     }
 
-    const existingTexture = projectorTextureRef.current
+    const existingTexture = skinTextureRef.current
     const existingSource =
       (existingTexture?.userData as { sourceUrl?: string } | undefined)?.sourceUrl
-    if (existingTexture && existingSource === projectorImageUrl) {
-      applyTextureToPlanes(existingTexture, settings.projectorEnabled)
+    if (existingTexture && existingSource === skinImageUrl) {
+      applyTextureToSkinMeshes(existingTexture, settings.skinEnabled)
       return
     }
 
     loader.load(
-      projectorImageUrl,
+      skinImageUrl,
       (texture) => {
         if (cancelled) {
           texture.dispose()
@@ -80,14 +80,14 @@ export function useFrontProjectionTexture({
         texture.magFilter = LinearFilter
         texture.anisotropy = renderer?.capabilities.getMaxAnisotropy?.() ?? 1
         texture.colorSpace = SRGBColorSpace
-        texture.userData = { ...(texture.userData ?? {}), sourceUrl: projectorImageUrl }
+        texture.userData = { ...(texture.userData ?? {}), sourceUrl: skinImageUrl }
 
-        projectorTextureRef.current = texture
-        applyTextureToPlanes(texture, settings.projectorEnabled)
+        skinTextureRef.current = texture
+        applyTextureToSkinMeshes(texture, settings.skinEnabled)
       },
       undefined,
       (error) => {
-        console.error("Failed to load projector texture:", error)
+        console.error("Failed to load skin texture:", error)
         disposeCurrent()
       }
     )
@@ -96,12 +96,12 @@ export function useFrontProjectionTexture({
       cancelled = true
     }
   }, [
-    projectorImageUrl,
-    settings.projectorEnabled,
-    projectorTextureLoaderRef,
-    projectorTextureRef,
+    skinImageUrl,
+    settings.skinEnabled,
+    skinTextureLoaderRef,
+    skinTextureRef,
     rendererRef,
-    layerIdToMeshMap,
+    figmaLayerIdToSlabMeshMap,
   ])
 }
 

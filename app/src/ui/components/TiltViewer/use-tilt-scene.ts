@@ -27,7 +27,7 @@ export type TiltSceneHandles = {
 interface UseTiltSceneOptions extends TiltSceneHandles {
   canvasRef: RefObject<HTMLCanvasElement | null>
   guiRef: RefObject<GUI | null>
-  projectorTextureRef: RefObject<Texture | null>
+  skinTextureRef: RefObject<Texture | null>
   removeFocusOverlay: () => void
 }
 
@@ -35,7 +35,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
   const {
     canvasRef,
     guiRef,
-    projectorTextureRef,
+    skinTextureRef,
     removeFocusOverlay,
     sceneRef,
     cameraRef,
@@ -132,8 +132,8 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
         guiRef.current = null
       }
       removeFocusOverlay()
-      projectorTextureRef.current?.dispose()
-      projectorTextureRef.current = null
+      skinTextureRef.current?.dispose()
+      skinTextureRef.current = null
       layersGroupRef.current = null
       sceneRef.current = null
       cameraRef.current = null
@@ -143,7 +143,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
   }, [
     canvasRef,
     guiRef,
-    projectorTextureRef,
+    skinTextureRef,
     removeFocusOverlay,
     sceneRef,
     cameraRef,

@@ -7,12 +7,12 @@ import type { FigmaLayer } from "../../../shared/types/figma-layer"
  * Uses its own compKey for styling - no className prop needed
  */
 export interface TiltViewerProps {
-  layers: FigmaLayer[]
+  figmaLayers: FigmaLayer[]
   selectedRootIds: string[]
-  projectorImageUrl: string | null
-  layerSpacingScale?: number
-  focusedLayerId?: string | null
-  onLayerSelect?: (layerId: string | null) => void
+  skinImageUrl: string | null
+  slabSpacingScale?: number
+  focusedFigmaLayerId?: string | null
+  onFigmaLayerSelect?: (figmaLayerId: string | null) => void
   onSceneReady?: () => void
   onSceneBuildProgressBarPercent?: (percent: number) => void
   introNonce?: number
@@ -26,10 +26,10 @@ export interface TiltViewerProps {
 }
 
 export type LayerMeshUserData = {
-  layerId: string
+  figmaLayerId: string
   /**
    * Unscaled depth in Figma layer units (layer.depth).
-   * Used so layerSpacingScale changes can update Z positions without rebuilding meshes.
+   * Used so slabSpacingScale changes can update Z positions without rebuilding meshes.
    */
   baseDepth: number
 }

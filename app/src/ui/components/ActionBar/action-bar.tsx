@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/ui/components/shadcn/tooltip";
-import { LAYER_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/layer-spacing";
+import { SLAB_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/slab-spacing";
 import { cn } from "@/ui/utils";
 import { Box, Hammer, MousePointerClick, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -34,13 +34,13 @@ export function ActionBar({
   currentIndicator,
   visualizeTargetName,
   focusedFigmaLayerId,
-  layerSpacingScale,
+  slabSpacingScale,
   sceneBuildProgressBarPercent,
   isSceneBuildProgressBarFinishing,
   onVisualize,
   onClear,
   onShatter,
-  onLayerSpacingChange,
+  onSlabSpacingChange,
   className,
 }: ActionBarProps) {
   const isVisualizing = pluginViewState === "visualizing";
@@ -197,11 +197,11 @@ export function ActionBar({
           <div className={`${compKey}-separator`} />
           <Slider
             className={`${compKey}-slider-container`}
-            min={LAYER_SPACING_SLIDER.min}
-            max={LAYER_SPACING_SLIDER.max}
-            step={LAYER_SPACING_SLIDER.step}
-            value={[scaleToSlider(layerSpacingScale)]}
-            onValueChange={(v) => typeof v?.[0] === "number" && onLayerSpacingChange(sliderToScale(v[0]))}
+            min={SLAB_SPACING_SLIDER.min}
+            max={SLAB_SPACING_SLIDER.max}
+            step={SLAB_SPACING_SLIDER.step}
+            value={[scaleToSlider(slabSpacingScale)]}
+            onValueChange={(v) => typeof v?.[0] === "number" && onSlabSpacingChange(sliderToScale(v[0]))}
           />
           <div className={`${compKey}-separator`} />
         </div>

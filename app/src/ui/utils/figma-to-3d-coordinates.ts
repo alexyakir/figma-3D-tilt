@@ -18,11 +18,11 @@ export interface SceneBounds {
  * Returns bounds ALREADY converted to Three.js coordinates (Y-flipped and centered)
  */
 export function calculateSceneBounds(
-  layers: FigmaLayer[],
+  figmaLayers: FigmaLayer[],
   options?: { depthScale?: number }
 ): SceneBounds {
   const depthScale = options?.depthScale ?? 1
-  if (layers.length === 0) {
+  if (figmaLayers.length === 0) {
     return {
       min: new Vector3(0, 0, 0),
       max: new Vector3(0, 0, 0),
@@ -41,8 +41,8 @@ export function calculateSceneBounds(
   let figmaMaxY = -Infinity
   let figmaMaxZ = -Infinity
 
-  for (const layer of layers) {
-    const bounds = layer.visibleBounds
+  for (const figmaLayer of figmaLayers) {
+    const bounds = figmaLayer.visibleBounds
     const left = bounds.x
     const right = bounds.x + bounds.width
     const top = bounds.y
@@ -52,7 +52,7 @@ export function calculateSceneBounds(
     figmaMaxX = Math.max(figmaMaxX, right)
     figmaMinY = Math.min(figmaMinY, top)
     figmaMaxY = Math.max(figmaMaxY, bottom)
-    const scaledDepth = layer.depth * depthScale
+    const scaledDepth = figmaLayer.depth * depthScale
     figmaMinZ = Math.min(figmaMinZ, scaledDepth)
     figmaMaxZ = Math.max(figmaMaxZ, scaledDepth)
   }
@@ -122,14 +122,14 @@ export function figmaToThreeJSCoordinates(
 /**
  * Gets Three.js mesh center position from Figma layer bounds
  */
-export function getLayerMeshCenter(
-  layer: FigmaLayer
+export function getFigmaLayerMeshCenter(
+  figmaLayer: FigmaLayer
 ): { x: number; y: number; z: number } {
-  const bounds = layer.visibleBounds
+  const bounds = figmaLayer.visibleBounds
   return {
     x: bounds.x + bounds.width / 2,
     y: bounds.y + bounds.height / 2,
-    z: layer.depth,
+    z: figmaLayer.depth,
   }
 }
 

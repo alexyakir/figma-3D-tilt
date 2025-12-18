@@ -1,7 +1,7 @@
 import type {
   FigmaLayerTreeNotification,
   FigmaSelectionChangedNotification,
-  ProjectorImageNotification,
+  SkinImageNotification,
 } from "../../shared/messages"
 import type { FigmaLayer } from "../../shared/types/figma-layer"
 import { extractLayerIconInfo, serializeSelection } from "./node-mapper"
@@ -87,7 +87,7 @@ export async function computeLayerTreeForUI() {
     },
   } as FigmaLayerTreeNotification)
 
-  await sendProjectorImage(rootFigmaNode)
+  await sendSkinImage(rootFigmaNode)
 }
 
 /**
@@ -99,9 +99,9 @@ export function clearVisualization() {
   clearLayerCache()
 
   figma.ui.postMessage({
-    type: "projector-image",
+    type: "skin-image",
     payload: {},
-  } as ProjectorImageNotification)
+  } as SkinImageNotification)
 }
 
 export function setTiltViewerRenderState(isRendering3D: boolean) {
@@ -143,12 +143,12 @@ export async function selectLayerById(layerId: string) {
   }
 }
 
-async function sendProjectorImage(rootFigmaNode: SceneNode | undefined) {
+async function sendSkinImage(rootFigmaNode: SceneNode | undefined) {
   if (!rootFigmaNode || !("exportAsync" in rootFigmaNode)) {
     figma.ui.postMessage({
-      type: "projector-image",
+      type: "skin-image",
       payload: {},
-    } as ProjectorImageNotification)
+    } as SkinImageNotification)
     return
   }
 
@@ -160,14 +160,14 @@ async function sendProjectorImage(rootFigmaNode: SceneNode | undefined) {
     })
 
     figma.ui.postMessage({
-      type: "projector-image",
+      type: "skin-image",
       payload: { bytes },
-    } as ProjectorImageNotification)
+    } as SkinImageNotification)
   } catch (error) {
-    console.error("Failed to export projector image:", error)
+    console.error("Failed to export skin image:", error)
     figma.ui.postMessage({
-      type: "projector-image",
+      type: "skin-image",
       payload: {},
-    } as ProjectorImageNotification)
+    } as SkinImageNotification)
   }
 }

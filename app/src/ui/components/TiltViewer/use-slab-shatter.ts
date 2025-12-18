@@ -16,7 +16,7 @@ import { fracture, FractureOptions } from "three-pinata"
 import type { LayerMeshPair } from "./tilt-viewer.types"
 
 interface UseSlabShatterParams {
-  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
+  figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   layersGroupRef: RefObject<Group | null>
   cameraRef: RefObject<PerspectiveCamera | null>
   controlsRef: RefObject<OrbitControls | null>
@@ -126,7 +126,7 @@ function clampInt(v: number, min: number, max: number) {
 }
 
 export function useSlabShatter({
-  layerIdToMeshMap,
+  figmaLayerIdToSlabMeshMap,
   layersGroupRef,
   cameraRef,
   controlsRef,
@@ -167,7 +167,7 @@ export function useSlabShatter({
       if (isAnimatingRef.current) return
 
       const layersGroup = layersGroupRef.current
-      const pair = layerIdToMeshMap.current.get(figmaLayerId)
+      const pair = figmaLayerIdToSlabMeshMap.current.get(figmaLayerId)
       if (!layersGroup || !pair) return
 
       const originalBoxMesh = pair.box
@@ -457,7 +457,7 @@ export function useSlabShatter({
     },
     [
       cleanupActiveFragments,
-      layerIdToMeshMap,
+      figmaLayerIdToSlabMeshMap,
       layersGroupRef,
       cameraRef,
       controlsRef,

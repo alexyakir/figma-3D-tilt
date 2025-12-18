@@ -21,40 +21,40 @@ import {
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { LayerMeshPair } from "./tilt-viewer.types"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
-import { LAYER_SPACING_SLIDER, sliderToScale } from "../../constants/layer-spacing"
+import { SLAB_SPACING_SLIDER, sliderToScale } from "../../constants/slab-spacing"
 import {
   calculateCameraDistanceToFitBounds,
 } from "../../utils/figma-to-3d-coordinates"
 
-interface UseLayerFocusOptions {
+interface UseSlabFocusOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
   sceneRef: RefObject<Scene | null>
   cameraRef: RefObject<PerspectiveCamera | null>
   controlsRef: RefObject<OrbitControls | null>
-  layerIdToMeshMap: RefObject<Map<string, LayerMeshPair>>
+  figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   raycasterRef: RefObject<Raycaster>
   mouseRef: RefObject<Vector2>
-  externalFocusedLayerId?: string | null
-  onFocusChange?: (layerId: string | null) => void
-  layers: FigmaLayer[]
+  externalFocusedFigmaLayerId?: string | null
+  onFocusChange?: (figmaLayerId: string | null) => void
+  figmaLayers: FigmaLayer[]
 }
 
-export function useLayerFocus({
+export function useSlabFocus({
   canvasRef,
   sceneRef,
   cameraRef,
   controlsRef,
-  layerIdToMeshMap,
+  figmaLayerIdToSlabMeshMap,
   raycasterRef,
   mouseRef,
-  externalFocusedLayerId,
+  externalFocusedFigmaLayerId,
   onFocusChange,
-  layers,
-}: UseLayerFocusOptions) {
-  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(
-    typeof externalFocusedLayerId !== "undefined" ? externalFocusedLayerId : null
+  figmaLayers,
+}: UseSlabFocusOptions) {
+  const [focusedFigmaLayerId, setFocusedFigmaLayerId] = useState<string | null>(
+    typeof externalFocusedFigmaLayerId !== "undefined" ? externalFocusedFigmaLayerId : null
   )
-  const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null)
+  const [hoveredFigmaLayerId, setHoveredFigmaLayerId] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const focusOverlayRef = useRef<Group | null>(null)
   const cameraAnimationRef = useRef<number | null>(null)
@@ -71,17 +71,17 @@ export function useLayerFocus({
   }), [primaryColor])
 
   useEffect(() => {
-    if (typeof externalFocusedLayerId === "undefined") {
+    if (typeof externalFocusedFigmaLayerId === "undefined") {
       return
     }
 
-    setFocusedLayerId(externalFocusedLayerId ?? null)
-  }, [externalFocusedLayerId])
+    setFocusedFigmaLayerId(externalFocusedFigmaLayerId ?? null)
+  }, [externalFocusedFigmaLayerId])
 
   const updateFocus = useCallback(
-    (nextLayerId: string | null) => {
-      setFocusedLayerId(nextLayerId)
-      onFocusChange?.(nextLayerId)
+    (nextFigmaLayerId: string | null) => {
+      setFocusedFigmaLayerId(nextFigmaLayerId)
+      onFocusChange?.(nextFigmaLayerId)
     },
     [onFocusChange]
   )
@@ -89,12 +89,12 @@ export function useLayerFocus({
   // --- Visual Styling Effect (Consolidated) ---
   // Updates border colors based on selection/hover state (no dimming)
   useEffect(() => {
-    layerIdToMeshMap.current.forEach((pair, layerId) => {
-      const layer = layers.find((l) => l.id === layerId)
-      if (!layer) return
+    figmaLayerIdToSlabMeshMap.current.forEach((pair, figmaLayerId) => {
+      const figmaLayer = figmaLayers.find((l) => l.id === figmaLayerId)
+      if (!figmaLayer) return
 
-      const isSelected = layerId === focusedLayerId
-      const isHovered = layerId === hoveredLayerId
+      const isSelected = figmaLayerId === focusedFigmaLayerId
+      const isHovered = figmaLayerId === hoveredFigmaLayerId
 
       // Update Border Style - Color only, no opacity dimming
       const borderMat = pair.border.material as LineBasicMaterial
@@ -107,10 +107,10 @@ export function useLayerFocus({
       borderMat.needsUpdate = true
     })
   }, [
-    focusedLayerId,
-    hoveredLayerId,
-    layers,
-    layerIdToMeshMap,
+    focusedFigmaLayerId,
+    hoveredFigmaLayerId,
+    figmaLayers,
+    figmaLayerIdToSlabMeshMap,
     colors
   ])
 
@@ -135,11 +135,11 @@ export function useLayerFocus({
     if (!scene) return
 
     removeFocusOverlay()
-    if (!focusedLayerId) {
+    if (!focusedFigmaLayerId) {
       return
     }
 
-    const meshPair = layerIdToMeshMap.current.get(focusedLayerId)
+    const meshPair = figmaLayerIdToSlabMeshMap.current.get(focusedFigmaLayerId)
     if (!meshPair) {
       return
     }
@@ -264,10 +264,10 @@ export function useLayerFocus({
     focusOverlayRef.current = group
     
   }, [
-    focusedLayerId,
+    focusedFigmaLayerId,
     removeFocusOverlay,
     sceneRef,
-    layerIdToMeshMap,
+    figmaLayerIdToSlabMeshMap,
     colors
   ])
 
@@ -284,9 +284,9 @@ export function useLayerFocus({
     }
 
     // Only animate when selecting a layer (not when deselecting)
-    if (!focusedLayerId) return
+    if (!focusedFigmaLayerId) return
 
-    const meshPair = layerIdToMeshMap.current.get(focusedLayerId)
+    const meshPair = figmaLayerIdToSlabMeshMap.current.get(focusedFigmaLayerId)
     if (!meshPair) return
 
     const mesh = meshPair.box
@@ -298,7 +298,7 @@ export function useLayerFocus({
     const slabCenter = mesh.position.clone()
 
     // Calculate slab's position at max slider scale (slider animates in parallel)
-    const maxDepthScale = sliderToScale(LAYER_SPACING_SLIDER.max)
+    const maxDepthScale = sliderToScale(SLAB_SPACING_SLIDER.max)
     const slabBaseDepth = (mesh.userData as { baseDepth?: number }).baseDepth ?? 0
     const slabMaxZ = slabBaseDepth * maxDepthScale
 
@@ -413,7 +413,7 @@ export function useLayerFocus({
       }
       controls.minDistance = savedMinDistance
     }
-  }, [focusedLayerId, cameraRef, controlsRef, layerIdToMeshMap])
+  }, [focusedFigmaLayerId, cameraRef, controlsRef, figmaLayerIdToSlabMeshMap])
 
   // Click / Drag Detection
   useEffect(() => {
@@ -448,7 +448,7 @@ export function useLayerFocus({
 
       const camera = cameraRef.current
       const raycaster = raycasterRef.current
-      const meshes = Array.from(layerIdToMeshMap.current.values()).map(
+      const meshes = Array.from(figmaLayerIdToSlabMeshMap.current.values()).map(
         (pair) => pair.box
       )
 
@@ -459,8 +459,8 @@ export function useLayerFocus({
 
       if (intersects.length > 0) {
         const intersectedMesh = intersects[0].object as Mesh
-        const layerId = intersectedMesh.userData.layerId as string
-        updateFocus(layerId)
+        const figmaLayerId = intersectedMesh.userData.figmaLayerId as string
+        updateFocus(figmaLayerId)
       } else {
         updateFocus(null)
       }
@@ -472,7 +472,7 @@ export function useLayerFocus({
       canvas.removeEventListener("pointerdown", handlePointerDown)
       canvas.removeEventListener("pointerup", handlePointerUp)
     }
-  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap, updateFocus])
+  }, [canvasRef, cameraRef, raycasterRef, mouseRef, figmaLayerIdToSlabMeshMap, updateFocus])
 
   // Hover Detection (State Only)
   useEffect(() => {
@@ -491,23 +491,23 @@ export function useLayerFocus({
       const raycaster = raycasterRef.current
       if (!camera) return
 
-      const meshes = Array.from(layerIdToMeshMap.current.values()).map(
+      const meshes = Array.from(figmaLayerIdToSlabMeshMap.current.values()).map(
         (pair) => pair.box
       )
 
       raycaster.setFromCamera(mouseRef.current, camera)
       const intersects = raycaster.intersectObjects(meshes)
 
-      const newHoveredId =
+      const newHoveredFigmaLayerId =
         intersects.length > 0
-          ? ((intersects[0].object as Mesh).userData.layerId as string)
+          ? ((intersects[0].object as Mesh).userData.figmaLayerId as string)
           : null
 
-      setHoveredLayerId(newHoveredId)
+      setHoveredFigmaLayerId(newHoveredFigmaLayerId)
     }
 
     const handlePointerLeave = () => {
-      setHoveredLayerId(null)
+      setHoveredFigmaLayerId(null)
     }
 
     canvas.addEventListener("pointermove", handlePointerMove)
@@ -516,7 +516,7 @@ export function useLayerFocus({
       canvas.removeEventListener("pointermove", handlePointerMove)
       canvas.removeEventListener("pointerleave", handlePointerLeave)
     }
-  }, [canvasRef, cameraRef, raycasterRef, mouseRef, layerIdToMeshMap, isDragging])
+  }, [canvasRef, cameraRef, raycasterRef, mouseRef, figmaLayerIdToSlabMeshMap, isDragging])
 
   // Cursor Update
   useEffect(() => {
@@ -525,16 +525,16 @@ export function useLayerFocus({
 
     if (isDragging) {
       canvas.style.cursor = "grabbing"
-    } else if (hoveredLayerId) {
+    } else if (hoveredFigmaLayerId) {
       canvas.style.cursor = "pointer"
     } else {
       canvas.style.cursor = "grab"
     }
-  }, [hoveredLayerId, isDragging, canvasRef])
+  }, [hoveredFigmaLayerId, isDragging, canvasRef])
 
   return {
-    focusedLayerId,
-    setFocusedLayerId,
+    focusedFigmaLayerId,
+    setFocusedFigmaLayerId,
     removeFocusOverlay,
   }
 }

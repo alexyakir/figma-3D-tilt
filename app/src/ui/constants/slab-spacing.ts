@@ -11,7 +11,7 @@ import { defaultSettings } from "@/ui/utils/3d-visualization-styling"
  * - 50%: Topography view with zero gaps (slabs touching)
  * - 100%: Expanded view with maximum spacing
  */
-export const LAYER_SPACING_SLIDER = {
+export const SLAB_SPACING_SLIDER = {
   min: 0,
   max: 100,
   step: 1,
@@ -43,7 +43,7 @@ const MAX_SCALE = TOUCHING_SCALE * 4
  * - [50%, 100%] → [TOUCHING_SCALE, MAX_SCALE]: Touching to expanded
  */
 export function sliderToScale(sliderValue: number): number {
-  const midpoint = (LAYER_SPACING_SLIDER.max + LAYER_SPACING_SLIDER.min) / 2
+  const midpoint = (SLAB_SPACING_SLIDER.max + SLAB_SPACING_SLIDER.min) / 2
   
   if (sliderValue <= midpoint) {
     // 0-50% maps to 0-TOUCHING_SCALE (linear)
@@ -51,7 +51,7 @@ export function sliderToScale(sliderValue: number): number {
   }
   
   // 50-100% maps to TOUCHING_SCALE-MAX_SCALE (linear)
-  const t = (sliderValue - midpoint) / (LAYER_SPACING_SLIDER.max - midpoint)
+  const t = (sliderValue - midpoint) / (SLAB_SPACING_SLIDER.max - midpoint)
   return TOUCHING_SCALE + t * (MAX_SCALE - TOUCHING_SCALE)
 }
 
@@ -60,7 +60,7 @@ export function sliderToScale(sliderValue: number): number {
  * Inverse of sliderToScale.
  */
 export function scaleToSlider(scale: number): number {
-  const midpoint = (LAYER_SPACING_SLIDER.max + LAYER_SPACING_SLIDER.min) / 2
+  const midpoint = (SLAB_SPACING_SLIDER.max + SLAB_SPACING_SLIDER.min) / 2
   
   if (scale <= TOUCHING_SCALE) {
     // 0-TOUCHING_SCALE maps to 0-50%
@@ -69,8 +69,8 @@ export function scaleToSlider(scale: number): number {
   
   // TOUCHING_SCALE-MAX_SCALE maps to 50-100%
   const t = (scale - TOUCHING_SCALE) / (MAX_SCALE - TOUCHING_SCALE)
-  return midpoint + t * (LAYER_SPACING_SLIDER.max - midpoint)
+  return midpoint + t * (SLAB_SPACING_SLIDER.max - midpoint)
 }
 
-export const DEFAULT_LAYER_SPACING_SCALE = sliderToScale(LAYER_SPACING_SLIDER.defaultValue)
+export const DEFAULT_SLAB_SPACING_SCALE = sliderToScale(SLAB_SPACING_SLIDER.defaultValue)
 

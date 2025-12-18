@@ -5,7 +5,7 @@ import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
 import type { PluginNotification, PluginRequest } from "../shared/messages"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
 import "./app.scss"
-import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER, sliderToScale } from "./constants/layer-spacing"
+import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER, sliderToScale } from "./constants/slab-spacing"
 
 // Scene build progress bar constants (read from CSS variables defined in action-bar.scss)
 const getCSSNumber = (prop: string, fallback: number) =>
@@ -42,26 +42,26 @@ function App({ className }: { className?: string }) {
 
   // Layer data for TiltViewer
   const [figmaLayers, setFigmaLayers] = useState<FigmaLayer[]>([])
-  const [projectorImageUrl, setProjectorImageUrl] = useState<string | null>(null)
-  const [layerSpacingScale, setLayerSpacingScale] = useState<number>(
-    DEFAULT_LAYER_SPACING_SCALE
+  const [skinImageUrl, setSkinImageUrl] = useState<string | null>(null)
+  const [slabSpacingScale, setSlabSpacingScale] = useState<number>(
+    DEFAULT_SLAB_SPACING_SCALE
   )
   const [sceneBuildProgressBarPercent, setSceneBuildProgressBarPercent] = useState<number>(0)
   const [isSceneBuildProgressBarFinishing, setIsSceneBuildProgressBarFinishing] = useState(false)
-  const [focusedLayerId, setFocusedLayerId] = useState<string | null>(null)
+  const [focusedFigmaLayerId, setFocusedFigmaLayerId] = useState<string | null>(null)
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
   const [, setShatteredFigmaLayerIds] = useState<Set<string>>(() => new Set())
   const [shatterTrigger, setShatterTrigger] = useState<{ figmaLayerId: string; nonce: number } | null>(null)
 
   // Refs
-  const projectorImageObjectUrlRef = useRef<string | null>(null)
+  const skinImageObjectUrlRef = useRef<string | null>(null)
   const figmaLayersRef = useRef<FigmaLayer[]>([])
-  const focusedLayerIdRef = useRef<string | null>(null)
+  const focusedFigmaLayerIdRef = useRef<string | null>(null)
   const lastRenderStateSentRef = useRef<boolean | null>(null)
-  const layerSpacingRafIdRef = useRef<number | null>(null)
-  const pendingLayerSpacingScaleRef = useRef<number>(DEFAULT_LAYER_SPACING_SCALE)
-  const layerSpacingIntroRafIdRef = useRef<number | null>(null)
+  const slabSpacingRafIdRef = useRef<number | null>(null)
+  const pendingSlabSpacingScaleRef = useRef<number>(DEFAULT_SLAB_SPACING_SCALE)
+  const slabSpacingIntroRafIdRef = useRef<number | null>(null)
   const introStartTimeoutIdRef = useRef<number | null>(null)
   const progressTrickleRafIdRef = useRef<number | null>(null)
   const hasStartedRealSceneBuildRef = useRef<boolean>(false)
@@ -78,19 +78,19 @@ function App({ className }: { className?: string }) {
     parent.postMessage({ pluginMessage }, "*")
   }, [])
 
-  const setLayerSpacingScaleImmediate = useCallback((value: number) => {
-    if (layerSpacingRafIdRef.current !== null) {
-      cancelAnimationFrame(layerSpacingRafIdRef.current)
-      layerSpacingRafIdRef.current = null
+  const setSlabSpacingScaleImmediate = useCallback((value: number) => {
+    if (slabSpacingRafIdRef.current !== null) {
+      cancelAnimationFrame(slabSpacingRafIdRef.current)
+      slabSpacingRafIdRef.current = null
     }
-    pendingLayerSpacingScaleRef.current = value
-    setLayerSpacingScale(value)
+    pendingSlabSpacingScaleRef.current = value
+    setSlabSpacingScale(value)
   }, [])
 
-  const cancelLayerSpacingIntro = useCallback(() => {
-    if (layerSpacingIntroRafIdRef.current === null) return
-    cancelAnimationFrame(layerSpacingIntroRafIdRef.current)
-    layerSpacingIntroRafIdRef.current = null
+  const cancelSlabSpacingIntro = useCallback(() => {
+    if (slabSpacingIntroRafIdRef.current === null) return
+    cancelAnimationFrame(slabSpacingIntroRafIdRef.current)
+    slabSpacingIntroRafIdRef.current = null
   }, [])
 
   const clearIntroStartTimeout = useCallback(() => {
@@ -110,11 +110,11 @@ function App({ className }: { className?: string }) {
     setAutoRotateEnabled(false)
   }, [clearAutoRotateStartTimeout])
 
-  const animateLayerSpacingTo = useCallback(
+  const animateSlabSpacingTo = useCallback(
     (to: number, durationMs: number) => {
-      cancelLayerSpacingIntro()
+      cancelSlabSpacingIntro()
 
-      const from = pendingLayerSpacingScaleRef.current
+      const from = pendingSlabSpacingScaleRef.current
       const startedAt = performance.now()
       const easeInOut = (t: number) =>
         t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
@@ -122,34 +122,34 @@ function App({ className }: { className?: string }) {
       const tick = (now: number) => {
         const t = Math.min(1, (now - startedAt) / durationMs)
         const e = easeInOut(t)
-        setLayerSpacingScaleImmediate(from + (to - from) * e)
+        setSlabSpacingScaleImmediate(from + (to - from) * e)
 
         if (t < 1) {
-          layerSpacingIntroRafIdRef.current = requestAnimationFrame(tick)
+          slabSpacingIntroRafIdRef.current = requestAnimationFrame(tick)
         } else {
-          layerSpacingIntroRafIdRef.current = null
+          slabSpacingIntroRafIdRef.current = null
         }
       }
 
-      layerSpacingIntroRafIdRef.current = requestAnimationFrame(tick)
+      slabSpacingIntroRafIdRef.current = requestAnimationFrame(tick)
     },
-    [cancelLayerSpacingIntro, setLayerSpacingScaleImmediate]
+    [cancelSlabSpacingIntro, setSlabSpacingScaleImmediate]
   )
 
-  const handleLayerSpacingChange = useCallback((value: number) => {
+  const handleSlabSpacingChange = useCallback((value: number) => {
     // User took control; stop any scripted intro animation.
     clearIntroStartTimeout()
-    cancelLayerSpacingIntro()
+    cancelSlabSpacingIntro()
     stopAutoRotate()
 
-    pendingLayerSpacingScaleRef.current = value
-    if (layerSpacingRafIdRef.current !== null) return
+    pendingSlabSpacingScaleRef.current = value
+    if (slabSpacingRafIdRef.current !== null) return
 
-    layerSpacingRafIdRef.current = requestAnimationFrame(() => {
-      layerSpacingRafIdRef.current = null
-      setLayerSpacingScale(pendingLayerSpacingScaleRef.current)
+    slabSpacingRafIdRef.current = requestAnimationFrame(() => {
+      slabSpacingRafIdRef.current = null
+      setSlabSpacingScale(pendingSlabSpacingScaleRef.current)
     })
-  }, [cancelLayerSpacingIntro, clearIntroStartTimeout, stopAutoRotate])
+  }, [cancelSlabSpacingIntro, clearIntroStartTimeout, stopAutoRotate])
 
   const stopSceneBuildProgressBarPercentAutofill = useCallback(() => {
     if (progressTrickleRafIdRef.current !== null) {
@@ -210,24 +210,24 @@ function App({ className }: { className?: string }) {
       const msg = (event.data as { pluginMessage?: PluginNotification }).pluginMessage
       if (!msg) return
 
-      // Handle projector image
-      if (msg.type === "projector-image") {
+      // Handle skin image (front-face texture showing rendered appearance)
+      if (msg.type === "skin-image") {
         const payload = msg.payload ?? {}
 
-        if (projectorImageObjectUrlRef.current) {
-          URL.revokeObjectURL(projectorImageObjectUrlRef.current)
-          projectorImageObjectUrlRef.current = null
+        if (skinImageObjectUrlRef.current) {
+          URL.revokeObjectURL(skinImageObjectUrlRef.current)
+          skinImageObjectUrlRef.current = null
         }
 
         if (payload.bytes) {
           const blob = new Blob([new Uint8Array(payload.bytes)], { type: "image/png" })
           const objectUrl = URL.createObjectURL(blob)
-          projectorImageObjectUrlRef.current = objectUrl
-          setProjectorImageUrl(objectUrl)
+          skinImageObjectUrlRef.current = objectUrl
+          setSkinImageUrl(objectUrl)
         } else if (payload.url) {
-          setProjectorImageUrl(payload.url)
+          setSkinImageUrl(payload.url)
         } else {
-          setProjectorImageUrl(null)
+          setSkinImageUrl(null)
         }
         return
       }
@@ -245,7 +245,7 @@ function App({ className }: { className?: string }) {
           setVisualizedRoot(null)
           setFigmaLayers([])
           figmaLayersRef.current = []
-          setFocusedLayerId(null)
+          setFocusedFigmaLayerId(null)
           setShatteredFigmaLayerIds(new Set())
           setShatterTrigger(null)
           return
@@ -256,7 +256,7 @@ function App({ className }: { className?: string }) {
         // selection update to avoid feedback loops)
         if (pluginViewState === "visualizing" && visualizedRoot && rootId) {
           const layerIds = new Set(figmaLayersRef.current.map((l) => l.id))
-          if (layerIds.has(rootId) && rootId !== focusedLayerIdRef.current) {
+          if (layerIds.has(rootId) && rootId !== focusedFigmaLayerIdRef.current) {
             applyFocusBehaviorRef.current(rootId)
             return
           }
@@ -271,16 +271,16 @@ function App({ className }: { className?: string }) {
 
       // Handle layer tree notification (heavy, after compute)
       if (msg.type === "figma-layer-tree") {
-        const { figmaLayers: layers, visualizedRootId, visualizedRootName } = msg.payload
+        const { figmaLayers: receivedFigmaLayers, visualizedRootId, visualizedRootName } = msg.payload
 
-        figmaLayersRef.current = layers
-        setFigmaLayers(layers)
+        figmaLayersRef.current = receivedFigmaLayers
+        setFigmaLayers(receivedFigmaLayers)
         setVisualizedRoot({ id: visualizedRootId, name: visualizedRootName })
-        setFocusedLayerId(null)
+        setFocusedFigmaLayerId(null)
         setShatteredFigmaLayerIds(new Set())
         setShatterTrigger(null)
         stopAutoRotate()
-        setLayerSpacingScaleImmediate(DEFAULT_LAYER_SPACING_SCALE)
+        setSlabSpacingScaleImmediate(DEFAULT_SLAB_SPACING_SCALE)
         setPluginViewState("loading")
         return
       }
@@ -288,18 +288,18 @@ function App({ className }: { className?: string }) {
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [pluginViewState, setLayerSpacingScaleImmediate, stopAutoRotate, visualizedRoot])
+  }, [pluginViewState, setSlabSpacingScaleImmediate, stopAutoRotate, visualizedRoot])
 
   // Cleanup object URLs on unmount
   useEffect(() => {
     return () => {
-      if (projectorImageObjectUrlRef.current) {
-        URL.revokeObjectURL(projectorImageObjectUrlRef.current)
-        projectorImageObjectUrlRef.current = null
+      if (skinImageObjectUrlRef.current) {
+        URL.revokeObjectURL(skinImageObjectUrlRef.current)
+        skinImageObjectUrlRef.current = null
       }
-      if (layerSpacingRafIdRef.current !== null) {
-        cancelAnimationFrame(layerSpacingRafIdRef.current)
-        layerSpacingRafIdRef.current = null
+      if (slabSpacingRafIdRef.current !== null) {
+        cancelAnimationFrame(slabSpacingRafIdRef.current)
+        slabSpacingRafIdRef.current = null
       }
       clearAutoRotateStartTimeout()
       stopSceneBuildProgressBarPercentAutofill()
@@ -350,7 +350,7 @@ function App({ className }: { className?: string }) {
   // Handlers
   const handleVisualize = useCallback(() => {
     clearIntroStartTimeout()
-    cancelLayerSpacingIntro()
+    cancelSlabSpacingIntro()
     stopAutoRotate()
     // Immediately show progress movement while waiting for platform compute + UI build.
     clearSceneBuildFlowTimeout()
@@ -364,7 +364,7 @@ function App({ className }: { className?: string }) {
     setPluginViewState("loading")
     postToPlugin({ type: "compute-layers" })
   }, [
-    cancelLayerSpacingIntro,
+    cancelSlabSpacingIntro,
     clearIntroStartTimeout,
     clearSceneBuildFlowTimeout,
     postToPlugin,
@@ -374,13 +374,13 @@ function App({ className }: { className?: string }) {
 
   const handleClear = useCallback(() => {
     clearIntroStartTimeout()
-    cancelLayerSpacingIntro()
+    cancelSlabSpacingIntro()
     stopAutoRotate()
     postToPlugin({ type: "clear-scene" })
     setVisualizedRoot(null)
     setFigmaLayers([])
     figmaLayersRef.current = []
-    setFocusedLayerId(null)
+    setFocusedFigmaLayerId(null)
     setShatteredFigmaLayerIds(new Set())
     setShatterTrigger(null)
     setSceneBuildProgressBarPercent(0)
@@ -389,7 +389,7 @@ function App({ className }: { className?: string }) {
     clearSceneBuildFlowTimeout()
     setPluginViewState(figmaSelectionInfo.count > 0 ? "ready" : "idle")
   }, [
-    cancelLayerSpacingIntro,
+    cancelSlabSpacingIntro,
     clearIntroStartTimeout,
     clearSceneBuildFlowTimeout,
     figmaSelectionInfo.count,
@@ -403,43 +403,43 @@ function App({ className }: { className?: string }) {
    * Ensures consistent UX regardless of input source.
    */
   const applyFocusBehavior = useCallback(
-    (layerId: string) => {
+    (figmaLayerId: string) => {
       stopAutoRotate()
-      setFocusedLayerId(layerId)
+      setFocusedFigmaLayerId(figmaLayerId)
 
       // Animate slider to max when focusing a layer
-      const maxScale = sliderToScale(LAYER_SPACING_SLIDER.max)
-      animateLayerSpacingTo(maxScale, 600)
+      const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
+      animateSlabSpacingTo(maxScale, 600)
     },
-    [animateLayerSpacingTo, stopAutoRotate]
+    [animateSlabSpacingTo, stopAutoRotate]
   )
 
   // Keep refs in sync for stable access in message handler
   applyFocusBehaviorRef.current = applyFocusBehavior
-  focusedLayerIdRef.current = focusedLayerId
+  focusedFigmaLayerIdRef.current = focusedFigmaLayerId
 
   /**
    * Slab click handler: applies focus behavior AND syncs selection to Figma.
    */
-  const handleLayerSelect = useCallback(
-    (layerId: string | null) => {
-      if (!isRendering3D || !layerId || layerId === focusedLayerId) return
+  const handleFigmaLayerSelect = useCallback(
+    (figmaLayerId: string | null) => {
+      if (!isRendering3D || !figmaLayerId || figmaLayerId === focusedFigmaLayerId) return
 
-      applyFocusBehavior(layerId)
+      applyFocusBehavior(figmaLayerId)
 
       // Sync selection to Figma canvas (slab clicks are user intent from plugin)
       postToPlugin({
         type: "select-layer",
-        payload: { layerId },
+        payload: { layerId: figmaLayerId },
       })
     },
-    [applyFocusBehavior, focusedLayerId, isRendering3D, postToPlugin]
+    [applyFocusBehavior, focusedFigmaLayerId, isRendering3D, postToPlugin]
   )
 
   const handleShatter = useCallback((figmaLayerId: string) => {
     shatterNonceRef.current += 1
     setShatterTrigger({ figmaLayerId, nonce: shatterNonceRef.current })
-    setFocusedLayerId(null)
+    setFocusedFigmaLayerId(null)
   }, [])
 
   const handleShatterComplete = useCallback((figmaLayerId: string) => {
@@ -475,13 +475,13 @@ function App({ className }: { className?: string }) {
         const INTRO_EXPAND_MS = 1400
 
         // Slider midpoint (50%) = touching topography
-        const sliderMidpoint = (LAYER_SPACING_SLIDER.min + LAYER_SPACING_SLIDER.max) / 2
+        const sliderMidpoint = (SLAB_SPACING_SLIDER.min + SLAB_SPACING_SLIDER.max) / 2
         const halfSpacing = sliderToScale(sliderMidpoint)
         setTiltIntroNonce((n) => n + 1)
 
         clearIntroStartTimeout()
         introStartTimeoutIdRef.current = window.setTimeout(() => {
-          animateLayerSpacingTo(halfSpacing, INTRO_EXPAND_MS)
+          animateSlabSpacingTo(halfSpacing, INTRO_EXPAND_MS)
           introStartTimeoutIdRef.current = null
 
           // Auto-rotate should kick in only after the scripted intro slider animation reaches 50%.
@@ -495,7 +495,7 @@ function App({ className }: { className?: string }) {
       sceneBuildFlowTimeoutIdRef.current = null
     }, totalDelayMs)
   }, [
-    animateLayerSpacingTo,
+    animateSlabSpacingTo,
     clearAutoRotateStartTimeout,
     clearIntroStartTimeout,
     clearSceneBuildFlowTimeout,
@@ -563,25 +563,25 @@ function App({ className }: { className?: string }) {
         pluginViewState={pluginViewState}
         currentIndicator={currentIndicator}
         visualizeTargetName={visualizeTargetName}
-        focusedFigmaLayerId={focusedLayerId}
-        layerSpacingScale={layerSpacingScale}
+        focusedFigmaLayerId={focusedFigmaLayerId}
+        slabSpacingScale={slabSpacingScale}
         sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
         isSceneBuildProgressBarFinishing={isSceneBuildProgressBarFinishing}
         onVisualize={handleVisualize}
         onClear={handleClear}
         onShatter={handleShatter}
-        onLayerSpacingChange={handleLayerSpacingChange}
+        onSlabSpacingChange={handleSlabSpacingChange}
       />
 
       {shouldRender3D && (
         <div className={pluginViewState === "loading" ? "pointer-events-none opacity-0" : ""}>
           <TiltViewer
-            layers={figmaLayers}
+            figmaLayers={figmaLayers}
             selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
-            projectorImageUrl={projectorImageUrl}
-            layerSpacingScale={layerSpacingScale}
-            focusedLayerId={focusedLayerId}
-            onLayerSelect={handleLayerSelect}
+            skinImageUrl={skinImageUrl}
+            slabSpacingScale={slabSpacingScale}
+            focusedFigmaLayerId={focusedFigmaLayerId}
+            onFigmaLayerSelect={handleFigmaLayerSelect}
             onSceneReady={handleSceneReady}
             onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}
             introNonce={tiltIntroNonce}

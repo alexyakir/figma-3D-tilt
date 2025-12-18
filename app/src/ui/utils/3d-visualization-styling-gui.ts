@@ -27,8 +27,8 @@ export function createDevGUI(
   materials.add(settings, "surfaceThickness", 0, 100, 0.5).onChange(() => onChange(settings))
   materials.addColor(settings, "focusedFigmaCanvasLayerColor").name("Focused Highlight Color").onChange(() => onChange(settings))
 
-  const projection = gui.addFolder("Front Projection")
-  projection.add(settings, "projectorEnabled").name("Enabled").onChange(() => onChange(settings))
+  const skin = gui.addFolder("Skin Texture")
+  skin.add(settings, "skinEnabled").name("Enabled").onChange(() => onChange(settings))
 
   // Camera folder
   const camera = gui.addFolder("Camera")
@@ -68,7 +68,7 @@ export function createDevGUI(
 
   // Collapse all folders by default
   materials.close()
-  projection.close()
+  skin.close()
   camera.close()
   controls.close()
   renderer.close()

@@ -30,10 +30,10 @@ export type FigmaLayerTreeNotification = {
 }
 
 /**
- * Projector image data for the front-face skin texture.
+ * Skin image data for the front-face texture that shows what each Figma node looks like.
  */
-export type ProjectorImageNotification = {
-  type: "projector-image"
+export type SkinImageNotification = {
+  type: "skin-image"
   payload: {
     bytes?: Uint8Array
     url?: string
@@ -45,7 +45,7 @@ export type ProjectorImageNotification = {
 export type PluginNotification =
   | FigmaSelectionChangedNotification
   | FigmaLayerTreeNotification
-  | ProjectorImageNotification
+  | SkinImageNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 

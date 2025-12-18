@@ -28,19 +28,19 @@ import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
 import { useTiltScene } from "./use-tilt-scene"
-import { useLayerSlabs } from "./use-layer-slabs"
-import { useFrontProjectionTexture } from "./use-front-projection"
-import { useLayerFocus } from "./use-layer-focus"
+import { useFigmaLayerSlabs } from "./use-figma-layer-slabs"
+import { useSkinTexture } from "./use-skin-texture"
+import { useSlabFocus } from "./use-slab-focus"
 import { useCameraShake } from "./use-camera-shake"
 import { useSlabShatter } from "./use-slab-shatter"
 
 export function TiltViewer({
-  layers,
+  figmaLayers,
   selectedRootIds,
-  projectorImageUrl,
-  layerSpacingScale = 0,
-  focusedLayerId = null,
-  onLayerSelect,
+  skinImageUrl,
+  slabSpacingScale = 0,
+  focusedFigmaLayerId = null,
+  onFigmaLayerSelect,
   onSceneReady,
   onSceneBuildProgressBarPercent,
   introNonce,
@@ -53,13 +53,13 @@ export function TiltViewer({
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const rendererRef = useRef<WebGLRenderer | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
-  const layerIdToMeshMap = useRef<Map<string, LayerMeshPair>>(new Map())
+  const figmaLayerIdToSlabMeshMap = useRef<Map<string, LayerMeshPair>>(new Map())
   const raycasterRef = useRef<Raycaster>(new Raycaster())
   const mouseRef = useRef<Vector2>(new Vector2())
   const guiRef = useRef<GUI | null>(null)
   const introRafIdRef = useRef<number | null>(null)
-  const latestLayersRef = useRef(layers)
-  const latestLayerSpacingScaleRef = useRef(layerSpacingScale)
+  const latestFigmaLayersRef = useRef(figmaLayers)
+  const latestSlabSpacingScaleRef = useRef(slabSpacingScale)
 
   const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
@@ -71,8 +71,8 @@ export function TiltViewer({
   const autoRotatePrevAzimuthLimitsRef = useRef<{ min: number; max: number } | null>(null)
 
   const layersGroupRef = useRef<Group | null>(null)
-  const projectorTextureLoaderRef = useRef(new TextureLoader())
-  const projectorTextureRef = useRef<Texture | null>(null)
+  const skinTextureLoaderRef = useRef(new TextureLoader())
+  const skinTextureRef = useRef<Texture | null>(null)
 
   const { updateSpatialReference, clearSpatialReference } = useSpatialReferenceGrid(
     sceneRef
@@ -85,17 +85,17 @@ export function TiltViewer({
     return `${count} root layers selected`
   }
 
-  const { removeFocusOverlay } = useLayerFocus({
+  const { removeFocusOverlay } = useSlabFocus({
     canvasRef,
     sceneRef,
     cameraRef,
     controlsRef,
-    layerIdToMeshMap,
+    figmaLayerIdToSlabMeshMap,
     raycasterRef,
     mouseRef,
-    externalFocusedLayerId: focusedLayerId ?? null,
-    onFocusChange: onLayerSelect,
-    layers,
+    externalFocusedFigmaLayerId: focusedFigmaLayerId ?? null,
+    onFocusChange: onFigmaLayerSelect,
+    figmaLayers,
   })
 
   const { triggerShake } = useCameraShake({
@@ -111,7 +111,7 @@ export function TiltViewer({
   )
 
   const { shatterSlab } = useSlabShatter({
-    layerIdToMeshMap,
+    figmaLayerIdToSlabMeshMap,
     layersGroupRef,
     cameraRef,
     controlsRef,
@@ -123,7 +123,7 @@ export function TiltViewer({
   useTiltScene({
     canvasRef,
     guiRef,
-    projectorTextureRef,
+    skinTextureRef,
     removeFocusOverlay,
     sceneRef,
     cameraRef,
@@ -132,12 +132,12 @@ export function TiltViewer({
     layersGroupRef,
   })
 
-  useLayerSlabs({
-    layers,
+  useFigmaLayerSlabs({
+    figmaLayers,
     settings,
-    layerSpacingScale,
-    layerIdToMeshMap,
-    projectorTextureRef,
+    slabSpacingScale,
+    figmaLayerIdToSlabMeshMap,
+    skinTextureRef,
     controlsRef,
     cameraRef,
     layersGroupRef,
@@ -149,22 +149,22 @@ export function TiltViewer({
     onSceneBuildProgressBarPercent,
   })
 
-  useFrontProjectionTexture({
-    projectorImageUrl,
+  useSkinTexture({
+    skinImageUrl,
     settings,
     rendererRef,
-    layerIdToMeshMap,
-    projectorTextureLoaderRef,
-    projectorTextureRef,
+    figmaLayerIdToSlabMeshMap,
+    skinTextureLoaderRef,
+    skinTextureRef,
   })
 
   useEffect(() => {
-    latestLayersRef.current = layers
-  }, [layers])
+    latestFigmaLayersRef.current = figmaLayers
+  }, [figmaLayers])
 
   useEffect(() => {
-    latestLayerSpacingScaleRef.current = layerSpacingScale
-  }, [layerSpacingScale])
+    latestSlabSpacingScaleRef.current = slabSpacingScale
+  }, [slabSpacingScale])
 
   const shatterTriggerNonceRef = useRef<number | null>(null)
   useEffect(() => {
@@ -236,8 +236,8 @@ export function TiltViewer({
     const currentDir = camera.position.clone().sub(target).normalize()
     const currentRadius = camera.position.distanceTo(target)
     const minDepthScale = 0.01
-    const boundsAtCurrentSpacing = calculateSceneBounds(latestLayersRef.current, {
-      depthScale: Math.max(latestLayerSpacingScaleRef.current, minDepthScale),
+    const boundsAtCurrentSpacing = calculateSceneBounds(latestFigmaLayersRef.current, {
+      depthScale: Math.max(latestSlabSpacingScaleRef.current, minDepthScale),
     })
 
     const leftDir = currentDir.clone().applyAxisAngle(new Vector3(0, 1, 0), -halfSweep)
@@ -327,13 +327,13 @@ export function TiltViewer({
     const minDepthScale = 0.01
     const VIEWPORT_COVERAGE = 0.9
 
-    const latestLayers = latestLayersRef.current
-    const currentSpacing = latestLayerSpacingScaleRef.current
+    const latestFigmaLayers = latestFigmaLayersRef.current
+    const currentSpacing = latestSlabSpacingScaleRef.current
 
-    const collapsedBounds = calculateSceneBounds(latestLayers, {
+    const collapsedBounds = calculateSceneBounds(latestFigmaLayers, {
       depthScale: Math.max(currentSpacing, minDepthScale),
     })
-    const expandedBounds = calculateSceneBounds(latestLayers, { depthScale: HALF_SPACING_SCALE })
+    const expandedBounds = calculateSceneBounds(latestFigmaLayers, { depthScale: HALF_SPACING_SCALE })
 
     // Anchor framing: front-ish, slightly right, slightly above (keeps the scene readable).
     const width = collapsedBounds.max.x - collapsedBounds.min.x
