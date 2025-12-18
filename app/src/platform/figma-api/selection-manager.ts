@@ -72,7 +72,7 @@ export async function computeLayerTreeForUI() {
     return
   }
 
-  const rootNode = selection[0]
+  const rootFigmaNode = selection[0]
   const { layers } = serializeSelection(selection)
 
   updateLayerCache(layers)
@@ -82,12 +82,12 @@ export async function computeLayerTreeForUI() {
     type: "figma-layer-tree",
     payload: {
       figmaLayers: layers,
-      visualizedRootId: rootNode.id,
-      visualizedRootName: rootNode.name,
+      visualizedRootId: rootFigmaNode.id,
+      visualizedRootName: rootFigmaNode.name,
     },
   } as FigmaLayerTreeNotification)
 
-  await sendProjectorImage(rootNode)
+  await sendProjectorImage(rootFigmaNode)
 }
 
 /**
@@ -143,8 +143,8 @@ export async function selectLayerById(layerId: string) {
   }
 }
 
-async function sendProjectorImage(rootNode: SceneNode | undefined) {
-  if (!rootNode || !("exportAsync" in rootNode)) {
+async function sendProjectorImage(rootFigmaNode: SceneNode | undefined) {
+  if (!rootFigmaNode || !("exportAsync" in rootFigmaNode)) {
     figma.ui.postMessage({
       type: "projector-image",
       payload: {},
@@ -153,7 +153,7 @@ async function sendProjectorImage(rootNode: SceneNode | undefined) {
   }
 
   try {
-    const bytes = await rootNode.exportAsync({
+    const bytes = await rootFigmaNode.exportAsync({
       format: "PNG",
       useAbsoluteBounds: true,
       constraint: { type: "SCALE", value: 2 },

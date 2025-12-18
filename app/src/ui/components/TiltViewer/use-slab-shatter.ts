@@ -316,30 +316,6 @@ export function useSlabShatter({
       const viewRight = camera ? new Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize() : null
       const viewUp = camera ? new Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize() : null
 
-      // #region agent log H1/H4
-      fetch("http://127.0.0.1:7242/ingest/0b26d727-a80e-4fd7-a60c-7d906af513c4", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: "debug-session",
-          runId: "post-fix",
-          hypothesisId: "H1_H4",
-          location: "use-slab-shatter.ts:shatterSlab:start",
-          message: "shatterSlab start + camera vectors",
-          data: {
-            figmaLayerId,
-            slabWorldCenter: { x: originalWorldCenter.x, y: originalWorldCenter.y, z: originalWorldCenter.z },
-            cameraPos: camera ? { x: camera.position.x, y: camera.position.y, z: camera.position.z } : null,
-            controlsTarget: controls ? { x: controls.target.x, y: controls.target.y, z: controls.target.z } : null,
-            cameraDir: cameraDir ? { x: cameraDir.x, y: cameraDir.y, z: cameraDir.z } : null,
-            cameraDistanceToTarget,
-            slabGeometryParams,
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {})
-      // #endregion agent log
-
       const cameraDistanceSpeedScale = getCameraDistanceSpeedScale(cameraDistanceToTarget)
       const gridSpeedDampener = isGridShatter ? 0.78 : 1
       const gravityScale = isGridShatter ? 1.35 : 1

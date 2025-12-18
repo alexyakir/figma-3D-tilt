@@ -7,6 +7,21 @@ import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer
 import "./app.scss"
 import { DEFAULT_LAYER_SPACING_SCALE, LAYER_SPACING_SLIDER, sliderToScale } from "./constants/layer-spacing"
 
+// Scene build progress bar constants (read from CSS variables defined in action-bar.scss)
+const getCSSNumber = (prop: string, fallback: number) =>
+  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(prop).trim()) || fallback
+
+const SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES = getCSSNumber(
+  "--figma-3d-tilt-scene-build-progress-bar-percent-max-before-real-updates",
+  20
+)
+const SCENE_BUILD_PROGRESS_BAR_AUTOFILL_START_PERCENT = getCSSNumber(
+  "--figma-3d-tilt-scene-build-progress-bar-autofill-start-percent",
+  4
+)
+const SCENE_BUILD_MIN_VISIBLE_MS = getCSSNumber("--figma-3d-tilt-scene-build-min-visible-ms", 450)
+const SCENE_BUILD_FINISH_HOLD_MS = getCSSNumber("--figma-3d-tilt-scene-build-finish-hold-ms", 200)
+
 function App({ className }: { className?: string }) {
   // State machine
   const [pluginViewState, setPluginViewState] = useState<PluginViewState>("idle")
@@ -55,31 +70,6 @@ function App({ className }: { className?: string }) {
   const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
   const shatterNonceRef = useRef(0)
   const applyFocusBehaviorRef = useRef<(layerId: string) => void>(() => {})
-
-  const SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES =
-    Number.parseFloat(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--figma-3d-tilt-scene-build-progress-bar-percent-max-before-real-updates")
-        .trim()
-    ) || 20
-  const SCENE_BUILD_PROGRESS_BAR_AUTOFILL_START_PERCENT =
-    Number.parseFloat(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--figma-3d-tilt-scene-build-progress-bar-autofill-start-percent")
-        .trim()
-    ) || 2
-  const SCENE_BUILD_MIN_VISIBLE_MS =
-    Number.parseFloat(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--figma-3d-tilt-scene-build-min-visible-ms")
-        .trim()
-    ) || 450
-  const SCENE_BUILD_FINISH_HOLD_MS =
-    Number.parseFloat(
-      getComputedStyle(document.documentElement)
-        .getPropertyValue("--figma-3d-tilt-scene-build-finish-hold-ms")
-        .trim()
-    ) || 200
 
   const postToPlugin = useCallback((pluginMessage: PluginRequest) => {
     if (typeof parent === "undefined" || parent === window) {
