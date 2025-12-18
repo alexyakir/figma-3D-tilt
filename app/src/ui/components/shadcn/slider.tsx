@@ -4,11 +4,11 @@ import { cn } from "@/ui/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/shadcn/tooltip"
 
 export type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
-  /** Formats the raw slider value for tooltip display. Defaults to showing the raw number. */
-  formatDisplayValue?: (value: number) => string
+  /** Content to show in tooltip while dragging. No tooltip if omitted. */
+  tooltipContent?: string | ((value: number) => string)
 }
 
-export function Slider({ className, value, defaultValue, formatDisplayValue, ...props }: SliderProps) {
+export function Slider({ className, value, defaultValue, tooltipContent, ...props }: SliderProps) {
   const [isDragging, setIsDragging] = React.useState(false)
 
   const rawValue = Array.isArray(value)
@@ -16,10 +16,6 @@ export function Slider({ className, value, defaultValue, formatDisplayValue, ...
     : Array.isArray(defaultValue)
       ? defaultValue[0]
       : undefined
-  
-  const displayValue = typeof rawValue === "number"
-    ? (formatDisplayValue ? formatDisplayValue(rawValue) : String(rawValue))
-    : "—"
 
   React.useEffect(() => {
     if (!isDragging) return
@@ -28,6 +24,21 @@ export function Slider({ className, value, defaultValue, formatDisplayValue, ...
     window.addEventListener("pointerup", handlePointerUp)
     return () => window.removeEventListener("pointerup", handlePointerUp)
   }, [isDragging])
+
+  const resolvedTooltip = tooltipContent && typeof rawValue === "number"
+    ? (typeof tooltipContent === "function" ? tooltipContent(rawValue) : tooltipContent)
+    : null
+
+  const thumb = (
+    <SliderPrimitive.Thumb
+      onPointerDown={tooltipContent ? () => setIsDragging(true) : undefined}
+      className={cn(
+        "block h-4 w-4 rounded-full border border-foreground/30 bg-background shadow cursor-grab active:cursor-grabbing",
+        "transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "disabled:pointer-events-none disabled:opacity-50"
+      )}
+    />
+  )
 
   return (
     <SliderPrimitive.Root
@@ -43,21 +54,12 @@ export function Slider({ className, value, defaultValue, formatDisplayValue, ...
       <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-muted">
         <SliderPrimitive.Range className="absolute h-full bg-primary" />
       </SliderPrimitive.Track>
-      <Tooltip open={isDragging || undefined}>
-        <TooltipTrigger asChild>
-          <SliderPrimitive.Thumb
-            onPointerDown={() => setIsDragging(true)}
-            className={cn(
-              "block h-4 w-4 rounded-full border border-foreground/30 bg-background shadow cursor-grab active:cursor-grabbing",
-              "transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-              "disabled:pointer-events-none disabled:opacity-50"
-            )}
-          />
-        </TooltipTrigger>
-        <TooltipContent>
-          Slab Spacing: {displayValue}
-        </TooltipContent>
-      </Tooltip>
+      {resolvedTooltip ? (
+        <Tooltip open={isDragging || undefined}>
+          <TooltipTrigger asChild>{thumb}</TooltipTrigger>
+          <TooltipContent>{resolvedTooltip}</TooltipContent>
+        </Tooltip>
+      ) : thumb}
     </SliderPrimitive.Root>
   )
 }
