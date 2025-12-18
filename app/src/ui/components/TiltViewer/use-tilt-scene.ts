@@ -3,7 +3,6 @@ import type { RefObject } from "react"
 import type GUI from "lil-gui"
 import {
   ACESFilmicToneMapping,
-  Color,
   Group,
   NoToneMapping,
   PerspectiveCamera,
@@ -68,7 +67,6 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     renderer.toneMapping =
       defaultSettings.toneMapping === "aces" ? ACESFilmicToneMapping : NoToneMapping
     renderer.toneMappingExposure = defaultSettings.toneMappingExposure
-    scene.background = new Color(defaultSettings.backgroundColor)
 
     const layersGroup = new Group()
     scene.add(layersGroup)

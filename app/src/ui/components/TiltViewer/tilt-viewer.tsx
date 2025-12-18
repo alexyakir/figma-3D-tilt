@@ -6,7 +6,6 @@ import {
   Scene,
   PerspectiveCamera,
   WebGLRenderer,
-  Color,
   Raycaster,
   Vector2,
   Group,
@@ -486,13 +485,6 @@ export function TiltViewer({
     const controls = controlsRef.current
     const renderer = rendererRef.current
     if (!scene || !camera || !controls) return
-
-    // Update background
-    if (scene.background instanceof Color) {
-      scene.background.set(settings.backgroundColor)
-    } else {
-      scene.background = new Color(settings.backgroundColor)
-    }
 
     if (renderer) {
       renderer.toneMapping =

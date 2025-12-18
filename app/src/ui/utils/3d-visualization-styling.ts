@@ -38,11 +38,12 @@ export interface SceneSettings {
   autoRotate: boolean
   autoRotateSpeed: number
   
-  // Background
+  // Renderer
   toneMapping: ToneMappingMode
   toneMappingExposure: number
   outputColorSpace: OutputColorSpaceMode
-  backgroundColor: string
+  
+  // Fog
   fogEnabled: boolean
   fogColor: string
   fogNear: number
@@ -83,11 +84,12 @@ export const defaultSettings: SceneSettings = {
   autoRotate: false,
   autoRotateSpeed: 1.8,
   
-  // Background
+  // Renderer
   toneMapping: "none",
   toneMappingExposure: 1,
   outputColorSpace: "srgb",
-  backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--background-secondary'),
+  
+  // Fog
   fogEnabled: false,
   fogColor: "#0000FF",
   fogNear: 10,

@@ -54,7 +54,6 @@ export function createDevGUI(
 
   // Background folder
   const background = gui.addFolder("Background")
-  background.addColor(settings, "backgroundColor").onChange(() => onChange(settings))
   background.add(settings, "fogEnabled").onChange(() => onChange(settings))
   background.addColor(settings, "fogColor").onChange(() => onChange(settings))
   background.add(settings, "fogNear", 1, 500, 10).onChange(() => onChange(settings))
