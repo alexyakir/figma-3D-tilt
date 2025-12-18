@@ -202,6 +202,11 @@ export function ActionBar({
             step={SLAB_SPACING_SLIDER.step}
             value={[scaleToSlider(slabSpacingScale)]}
             onValueChange={(v) => typeof v?.[0] === "number" && onSlabSpacingChange(sliderToScale(v[0]))}
+            formatDisplayValue={(v) => {
+              const offset = v - 50
+              if (offset === 0) return "0"
+              return offset > 0 ? `+${offset}` : String(offset)
+            }}
           />
           <div className={`${compKey}-separator`} />
         </div>

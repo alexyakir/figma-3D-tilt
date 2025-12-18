@@ -16,7 +16,7 @@ export const SLAB_SPACING_SLIDER = {
   max: 100,
   step: 1,
   defaultValue: 0,
-  label: "Layer spacing",
+  label: "Slab spacing",
 }
 
 /**

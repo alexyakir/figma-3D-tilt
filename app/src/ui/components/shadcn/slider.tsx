@@ -3,16 +3,23 @@ import * as SliderPrimitive from "@radix-ui/react-slider"
 import { cn } from "@/ui/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/shadcn/tooltip"
 
-export type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
+export type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
+  /** Formats the raw slider value for tooltip display. Defaults to showing the raw number. */
+  formatDisplayValue?: (value: number) => string
+}
 
-export function Slider({ className, value, defaultValue, ...props }: SliderProps) {
+export function Slider({ className, value, defaultValue, formatDisplayValue, ...props }: SliderProps) {
   const [isDragging, setIsDragging] = React.useState(false)
 
-  const displayValue = Array.isArray(value)
+  const rawValue = Array.isArray(value)
     ? value[0]
     : Array.isArray(defaultValue)
       ? defaultValue[0]
       : undefined
+  
+  const displayValue = typeof rawValue === "number"
+    ? (formatDisplayValue ? formatDisplayValue(rawValue) : String(rawValue))
+    : "—"
 
   React.useEffect(() => {
     if (!isDragging) return
@@ -48,7 +55,7 @@ export function Slider({ className, value, defaultValue, ...props }: SliderProps
           />
         </TooltipTrigger>
         <TooltipContent>
-          <p>Layer Spacing: {typeof displayValue === "number" ? displayValue : "—"}</p>
+          Slab Spacing: {displayValue}
         </TooltipContent>
       </Tooltip>
     </SliderPrimitive.Root>
