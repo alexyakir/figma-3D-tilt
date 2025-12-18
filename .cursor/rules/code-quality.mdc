@@ -42,3 +42,4 @@ Maintain quality continuously. Each feature ships production-ready.
 
 - Prefer small, reviewable diffs and preserve behavior unless the feature requires change.
 - Validate with the linter/build/tests that cover the code you touched.
+- React hooks: avoid “temporal dead zone” footguns by defining callbacks before first use in dependency arrays, or by using function declarations for shared helpers.

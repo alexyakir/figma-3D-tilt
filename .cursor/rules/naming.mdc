@@ -50,6 +50,7 @@ Use consistent prefixes so the reader never has to guess which environment a val
 Never use “selected/selection/focused/focus” without context.
 
 - **Figma selection**: what the user selects in Figma’s UI (canvas/Layers panel). Name it `figmaSelection`, `figmaSelectedNodes`, etc.
+- **Rendered root**: the root Figma layer currently being visualized in 3D. Name it `renderedRootFigmaLayerId`, `renderedRootFigmaLayerName`, etc. Do not call this “selection”.
 - **Plugin selection**: what the user selects inside the plugin UI (a deliberate, usually persistent choice). Name it `selectedFigmaNodeId`, `selectedFigmaNodeIds`, `onSelectedFigmaNodeIdChange`, etc.
 - **Focus / highlight**: transient attention (hovered, active target, keyboard focus, etc.). Name it `focusedFigmaNodeId`, `highlightedFigmaNodeId`, etc. Don’t call this “selected” unless it truly behaves like selection.
 

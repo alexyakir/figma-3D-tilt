@@ -13,4 +13,5 @@ Smart components orchestrate. Dumb components render.
 
 - Dumb/view components should not own application flow decisions.
 - The smart/orchestration layer should not own visualization details.
+- When two inputs should produce the same UX result (e.g. Figma selection vs in-viewer click), route both through one orchestration path to keep behavior aligned.
 - Prefer “mount/unmount the view” over passing “shouldRender”-style flags into a view component.

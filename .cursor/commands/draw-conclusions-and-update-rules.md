@@ -1,15 +1,16 @@
 Draw Conclusions and Update Rules
 
-You are running inside Cursor. Your job is to keep the repo’s existing `.cursor/rules/*.mdc` aligned with what we’ve actually learned in the most recent AI chats from this Cursor session.
+You are running inside Cursor. Your job is to keep the repo's existing `.cursor/rules/*.mdc` aligned with what we've actually learned from AI chats.
 
 #### Goal
-Review the most recent AI chats available in the current Cursor session context, extract the shared principles and stable decisions, identify contradictions and recurring mistakes, and then update `.cursor/rules/` so the rules stay current, consistent, and useful.
+Extract shared principles, stable decisions, and recurring mistakes from AI chats, then update `.cursor/rules/` so the rules stay current, consistent, and useful.
 
 #### Inputs you must scan (every time)
-- The most recent AI chats available in this Cursor session context (not just the current message).
-- All current `.cursor/rules/*.mdc`.
+1. **The current chat** (primary source): The conversation this command was invoked from. This is typically a just-completed productive session the user wants to preserve.
+2. **Recent prior chats** (if available in context): Other AI chats from this Cursor session that add supporting evidence.
+3. **All current `.cursor/rules/*.mdc`**: The existing rules to reconcile against.
 
-If prior chats from the session are not available in the current context, stop and ask the user to paste the missing chat excerpts you need. Do not proceed with partial evidence.
+The current chat is always available—proceed with at least that. Prior chats add context but are not required. If only the current chat is available, extract what you can from it.
 
 #### Hard constraints
 - No new files of any kind. Only modify existing `.cursor/rules/*.mdc`.
@@ -17,13 +18,14 @@ If prior chats from the session are not available in the current context, stop a
 - Prefer general, durable guidance over one-off details.
 - Keep the rule set shorter over time, not longer: merge, compress, and delete redundancy.
 
-#### What to extract from chats
-- Principles: repeated “how we do things here”.
+#### What to extract from chats (current + prior)
+- Principles: repeated "how we do things here".
 - Decisions: stable choices that should guide future work.
-- Heuristics: decision tests (“if X, do Y; otherwise Z”).
+- Heuristics: decision tests ("if X, do Y; otherwise Z").
 - Mistakes/failure modes: patterns that led to regressions or confusion.
 - Contradictions: between chats, or between chats and the current rules.
 - Obsolete guidance: rules that no longer match how we want to work.
+- User corrections: anything the user explicitly corrected or pushed back on—these are high-signal.
 
 #### How to update rules (required behavior)
 1. Read all `.cursor/rules/*.mdc`.
@@ -42,15 +44,17 @@ If prior chats from the session are not available in the current context, stop a
    - Ensure the set is internally consistent and stays useful long-term.
 
 #### Output requirements (in this order)
-1. Current conclusions from recent chats (condensed): 5–12 bullets.
-2. Contradictions and obsolete rules found:
+1. **Conclusions from this session** (condensed): 5–12 bullets summarizing what was learned from the current chat (and prior chats if available).
+2. **Contradictions and obsolete rules found**:
    - What conflicted or became irrelevant
    - What will be removed or rewritten
    - What the final direction is (briefly)
-3. Planned edits to `.cursor/rules/`:
-   - For each file: which sections will change and whether it’s add/rewrite/delete (plain language).
+3. **Planned edits to `.cursor/rules/`**:
+   - For each file: which sections will change and whether it's add/rewrite/delete (plain language).
 4. Apply the edits directly (no new files).
-5. Sync check: confirm the resulting rules are shorter or equal in total size, deduped, and non-contradictory.
+5. **Sync check**: confirm the resulting rules are shorter or equal in total size, deduped, and non-contradictory.
+
+If no conclusions are rule-worthy (e.g., the chat was just a simple bug fix with no generalizable lessons), say so and skip the edits.
 
 Begin now.
 

@@ -33,10 +33,6 @@ Be explicit. Define clear contracts.
 
 **Always accept `className`** for composability. Don’t force parent components to wrap children just to apply styling.
 
-## Props Design (continued)
-
-Be explicit. Define clear contracts.
-
 Avoid overly broad “accept everything” prop patterns that weaken the component’s contract.
 
 **Categories**:

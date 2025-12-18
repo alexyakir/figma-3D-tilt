@@ -43,6 +43,14 @@ We use precise language to distinguish between **Figma concepts** and **our 3D r
 | **Elevation level** | A discrete Z-position in our stepped topography. Multiple slabs can share the same elevation. |
 | **Scene** | The complete 3D environment containing all slabs for the selected frame |
 
+### UI Semantics
+
+| Term | Meaning |
+|------|---------|
+| **Rendered root** | The root Figma layer currently being visualized in 3D. The ActionBar’s root indicator reflects this, not the current Figma selection. |
+| **Figma selection** | Whatever the user has selected in Figma right now. The Visualize CTA may reference this to clarify what will be visualized next. |
+| **Focused slab** | The slab currently highlighted/zoomed in the 3D viewer. This should not relabel the rendered root indicator. |
+
 ---
 
 ## Slab + Skin Architecture
