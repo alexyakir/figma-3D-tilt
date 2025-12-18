@@ -256,7 +256,7 @@ export function ActionBar({
         >
           <Button size="sm" onClick={onVisualize}>
             <Box className={`${compKey}-icon`} />
-            {visualizeTargetName ? `Visualize ${visualizeTargetName}` : "Visualize"}
+            <span className={cn(`max-w-[160px] truncate`)}>{visualizeTargetName ? `Visualize ${visualizeTargetName}` : "Visualize"}</span>
           </Button>
         </div>
       </div>
