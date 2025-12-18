@@ -243,10 +243,9 @@ export function ActionBar({
                 }}
               >
                 <Hammer className={`${compKey}-icon`} />
-                Shatter!
               </Button>
             </TooltipTrigger>
-            <TooltipContent>🧨</TooltipContent>
+            <TooltipContent>Shatter Slab</TooltipContent>
           </Tooltip>
         </div>
 
