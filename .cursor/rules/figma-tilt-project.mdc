@@ -13,7 +13,6 @@ Think of it like an X-ray for your design file. You're not looking at the final 
 Figma's Layers panel is a flat list of nodes. The canvas is a flat view. When designs get complex, it's hard to understand:
 
 - How deep the nesting goes
-- Which Figma nodes actually overlap
 - Where redundant wrappers hide
 - What sits on top of what
 
