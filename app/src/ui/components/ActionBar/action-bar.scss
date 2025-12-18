@@ -26,10 +26,13 @@
   padding-right: var(--figma-3d-tilt-action-bar-padding-right);
   border-radius: var(--radius-xl);
   height: var(--figma-3d-tilt-action-bar-height);
+  max-width: calc(100% - (var(--figma-3d-tilt-action-bar-screen-inset) * 2));
+  overflow: hidden;
   z-index: 50;
   background: var(--background);
   box-shadow: var(--elevation-200-canvas);
-
+  left: 50%;
+  transform: translateX(-50%);
   transition-property: top, left, width, transform, box-shadow, background-color, border-color;
   transition-duration: var(--figma-3d-tilt-action-bar-motion-duration);
   transition-timing-function: var(--figma-3d-tilt-action-bar-motion-easing);
@@ -117,7 +120,14 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  padding-right: 8px;
+  padding-right: 8px;  
+}
+
+.action-bar-selected-layer-name {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .action-bar-figma-layer-icon-container {
@@ -154,12 +164,8 @@
 }
 
 .action-bar-bottom {
-  top: calc(
-    100% - var(--figma-3d-tilt-action-bar-screen-inset) - var(--figma-3d-tilt-action-bar-height)
-  );
-  left: var(--figma-3d-tilt-action-bar-screen-inset);
+  bottom: var(--figma-3d-tilt-action-bar-screen-inset);
   width: calc(100% - (var(--figma-3d-tilt-action-bar-screen-inset) * 2));
-  transform: translate(0, 0);
 }
 
 .action-bar-separator {

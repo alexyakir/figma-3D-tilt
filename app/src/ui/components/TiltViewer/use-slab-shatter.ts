@@ -347,7 +347,7 @@ export function useSlabShatter({
       fragments.forEach((m) => layersGroup.add(m))
       layersGroup.updateMatrixWorld(true)
 
-      let debugFragmentIdx = 0
+      let _fragmentIdx = 0
       const fragmentStates: FragmentState[] = fragments.map((mesh) => {
         const bbox = new Box3().setFromObject(mesh)
         const fragWorldCenter = new Vector3()
@@ -403,7 +403,7 @@ export function useSlabShatter({
           velocity.y -= 120
         }
 
-        debugFragmentIdx += 1
+        _fragmentIdx += 1
         const tumbleScale = clamp(40 / Math.max(1e-3, fragDiag), 0.25, 1.1)
         const tumbleMax = TUMBLE_SPEED_MAX_RAD_PER_SEC * tumbleScale
         const angularVelocity = new Vector3(

@@ -8,8 +8,8 @@ import {
 } from "@/ui/components/shadcn/tooltip";
 import { LAYER_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/layer-spacing";
 import { cn } from "@/ui/utils";
-import { Box, Hammer, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Box, Hammer, MousePointerClick, X } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
@@ -31,10 +31,8 @@ function useLayoutPresence(visible: boolean) {
 
 export function ActionBar({
   pluginViewState,
-  selectionName,
-  selectionIconUrl,
-  selectionAbsoluteOverlayUrl,
-  isNewRootSelected,
+  currentIndicator,
+  visualizeTargetName,
   focusedFigmaLayerId,
   layerSpacingScale,
   sceneBuildProgressBarPercent,
@@ -53,9 +51,12 @@ export function ActionBar({
   const sliderVisible = isVisualizing;
   const shatterVisible = isVisualizing && typeof focusedFigmaLayerId === "string" && focusedFigmaLayerId.length > 0;
   const clearVisible = isVisualizing;
-  const visualizeVisible = isReady || (isVisualizing && isNewRootSelected);
+  const visualizeVisible = isReady || (isVisualizing && visualizeTargetName !== null);
 
-  const displayName = isIdle ? "No Selection" : selectionName ?? "Selection";
+  const displayName = useMemo(
+    () => isIdle ? <div className={cn(`ml-[10px] flex items-center gap-2`)}><MousePointerClick />Select Figma layer</div> : currentIndicator?.name ?? "Selection",
+    [isIdle, currentIndicator?.name]
+  );
 
   // Track bar transition state for CSS-driven item timing
   const [inTransition, setInTransition] = useState(false);
@@ -138,7 +139,7 @@ export function ActionBar({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isVisualizing, isLoading, displayName, selectionIconUrl, selectionAbsoluteOverlayUrl, visualizeVisible, shatterVisible]);
+  }, [isVisualizing, isLoading, displayName, currentIndicator?.iconUrl, currentIndicator?.absoluteOverlayUrl, visualizeVisible, visualizeTargetName, shatterVisible]);
 
   // Don't apply measured width during loading - let CSS handle it naturally
   // Also don't apply when transitioning to bottom (isVisualizing)
@@ -177,15 +178,15 @@ export function ActionBar({
       <div className={`${compKey}-content`} ref={contentRef}>
         {/* Always visible */}
         <div className={`${compKey}-selected-layer-info`}>
-          {selectionIconUrl && (
+          {currentIndicator?.iconUrl && (
             <div className={`${compKey}-figma-layer-icon-container`}>
-              <img src={selectionIconUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon`} />
-              {selectionAbsoluteOverlayUrl && (
-                <img src={selectionAbsoluteOverlayUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon-overlay`} />
+              <img src={currentIndicator.iconUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon`} />
+              {currentIndicator.absoluteOverlayUrl && (
+                <img src={currentIndicator.absoluteOverlayUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon-overlay`} />
               )}
             </div>
           )}
-          {displayName}
+          <span className={`${compKey}-selected-layer-name`}>{displayName}</span>
         </div>
 
         {/* Slider group */}
@@ -251,7 +252,7 @@ export function ActionBar({
         >
           <Button size="sm" onClick={onVisualize}>
             <Box className={`${compKey}-icon`} />
-            Visualize
+            {visualizeTargetName ? `Visualize ${visualizeTargetName}` : "Visualize"}
           </Button>
         </div>
       </div>

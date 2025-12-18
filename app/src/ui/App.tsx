@@ -42,6 +42,7 @@ function App({ className }: { className?: string }) {
   // Refs
   const projectorImageObjectUrlRef = useRef<string | null>(null)
   const figmaLayersRef = useRef<FigmaLayer[]>([])
+  const focusedLayerIdRef = useRef<string | null>(null)
   const lastRenderStateSentRef = useRef<boolean | null>(null)
   const layerSpacingRafIdRef = useRef<number | null>(null)
   const pendingLayerSpacingScaleRef = useRef<number>(DEFAULT_LAYER_SPACING_SCALE)
@@ -53,6 +54,7 @@ function App({ className }: { className?: string }) {
   const sceneBuildFlowStartedAtMsRef = useRef<number | null>(null)
   const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
   const shatterNonceRef = useRef(0)
+  const applyFocusBehaviorRef = useRef<(layerId: string) => void>(() => {})
 
   const SCENE_BUILD_PROGRESS_BAR_PERCENT_MAX_BEFORE_REAL_UPDATES =
     Number.parseFloat(
@@ -259,11 +261,13 @@ function App({ className }: { className?: string }) {
           return
         }
 
-        // If visualizing and selection is within current structure, update focus
+        // If visualizing and selection is within current structure, treat as same
+        // user intent as a slab click (focus behavior without triggering platform
+        // selection update to avoid feedback loops)
         if (pluginViewState === "visualizing" && visualizedRoot && rootId) {
           const layerIds = new Set(figmaLayersRef.current.map((l) => l.id))
-          if (layerIds.has(rootId)) {
-            setFocusedLayerId(rootId)
+          if (layerIds.has(rootId) && rootId !== focusedLayerIdRef.current) {
+            applyFocusBehaviorRef.current(rootId)
             return
           }
         }
@@ -404,25 +408,42 @@ function App({ className }: { className?: string }) {
     stopAutoRotate,
   ])
 
+  /**
+   * Shared focus behavior for both slab clicks and in-structure Figma selection.
+   * Ensures consistent UX regardless of input source.
+   */
+  const applyFocusBehavior = useCallback(
+    (layerId: string) => {
+      stopAutoRotate()
+      setFocusedLayerId(layerId)
+
+      // Animate slider to max when focusing a layer
+      const maxScale = sliderToScale(LAYER_SPACING_SLIDER.max)
+      animateLayerSpacingTo(maxScale, 600)
+    },
+    [animateLayerSpacingTo, stopAutoRotate]
+  )
+
+  // Keep refs in sync for stable access in message handler
+  applyFocusBehaviorRef.current = applyFocusBehavior
+  focusedLayerIdRef.current = focusedLayerId
+
+  /**
+   * Slab click handler: applies focus behavior AND syncs selection to Figma.
+   */
   const handleLayerSelect = useCallback(
     (layerId: string | null) => {
       if (!isRendering3D || !layerId || layerId === focusedLayerId) return
-      stopAutoRotate()
 
-      // Optimistically focus immediately so UI controls (like Shatter) can appear even when
-      // the platform selection doesn't change (e.g. clicking the already-selected slab).
-      setFocusedLayerId(layerId)
+      applyFocusBehavior(layerId)
 
-      // Animate slider to max when a slab is clicked
-      const maxScale = sliderToScale(LAYER_SPACING_SLIDER.max)
-      animateLayerSpacingTo(maxScale, 600)
-
+      // Sync selection to Figma canvas (slab clicks are user intent from plugin)
       postToPlugin({
         type: "select-layer",
         payload: { layerId },
       })
     },
-    [animateLayerSpacingTo, focusedLayerId, isRendering3D, postToPlugin, stopAutoRotate]
+    [applyFocusBehavior, focusedLayerId, isRendering3D, postToPlugin]
   )
 
   const handleShatter = useCallback((figmaLayerId: string) => {
@@ -505,39 +526,53 @@ function App({ className }: { className?: string }) {
   }, [stopSceneBuildProgressBarPercentAutofill])
 
   // Derive display values
-  const isNewRootSelected =
+
+  // Check if current Figma selection is outside the visualized structure
+  const isOutOfStructureSelection =
     pluginViewState === "visualizing" &&
     visualizedRoot !== null &&
     figmaSelectionInfo.rootId !== null &&
     figmaSelectionInfo.rootId !== visualizedRoot.id &&
     !figmaLayersRef.current.some((l) => l.id === figmaSelectionInfo.rootId)
 
-  const selectionName = isNewRootSelected
-    ? figmaSelectionInfo.rootName
-    : visualizedRoot?.name ?? figmaSelectionInfo.rootName
+  // currentIndicator: what's shown as the bar's identity
+  // - Centered mode: current Figma selection
+  // - Bottom mode (visualizing): visualized root (stable during focus changes)
+  const currentIndicator = (() => {
+    if (pluginViewState === "visualizing" && visualizedRoot) {
+      const visualizedRootLayer = figmaLayersRef.current.find((l) => l.id === visualizedRoot.id)
+      const icons = visualizedRootLayer ? getFigmaLayerIcons(visualizedRootLayer) : null
+      return {
+        name: visualizedRoot.name,
+        iconUrl: icons?.base ?? null,
+        absoluteOverlayUrl: icons?.absoluteOverlay ?? null,
+      }
+    }
+    if (figmaSelectionInfo.rootId) {
+      const figmaSelectionLayer = figmaLayersRef.current.find((l) => l.id === figmaSelectionInfo.rootId)
+      const iconInfo = figmaSelectionLayer ?? figmaSelectionInfo.rootIconInfo
+      const icons = iconInfo ? getFigmaLayerIcons(iconInfo) : null
+      return {
+        name: figmaSelectionInfo.rootName,
+        iconUrl: icons?.base ?? null,
+        absoluteOverlayUrl: icons?.absoluteOverlay ?? null,
+      }
+    }
+    return null
+  })()
 
-  const selectedRootLayer =
-    figmaSelectionInfo.rootId === null
-      ? null
-      : (figmaLayersRef.current.find((l) => l.id === figmaSelectionInfo.rootId) ?? null)
-
-  const selectionIcons = selectedRootLayer
-    ? getFigmaLayerIcons(selectedRootLayer)
-    : figmaSelectionInfo.rootIconInfo
-      ? getFigmaLayerIcons(figmaSelectionInfo.rootIconInfo)
-      : null
-
-  const selectionIconUrl = selectionIcons?.base ?? null
-  const selectionAbsoluteOverlayUrl = selectionIcons?.absoluteOverlay ?? null
+  // visualizeTargetName: when visualizing with out-of-structure selection,
+  // this is the name shown in the Visualize button
+  const visualizeTargetName = isOutOfStructureSelection
+    ? (figmaSelectionInfo.rootName || "Selection")
+    : null
 
   return (
     <div className={className}>
       <ActionBar
         pluginViewState={pluginViewState}
-        selectionName={selectionName}
-        selectionIconUrl={selectionIconUrl}
-        selectionAbsoluteOverlayUrl={selectionAbsoluteOverlayUrl}
-        isNewRootSelected={isNewRootSelected}
+        currentIndicator={currentIndicator}
+        visualizeTargetName={visualizeTargetName}
         focusedFigmaLayerId={focusedLayerId}
         layerSpacingScale={layerSpacingScale}
         sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
