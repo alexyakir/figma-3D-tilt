@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react"
 import { TiltViewer } from "./components/TiltViewer"
 import { ActionBar, type PluginViewState } from "./components/ActionBar"
 import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
@@ -6,6 +6,16 @@ import type { PluginNotification, PluginRequest } from "../shared/messages"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
 import "./app.scss"
 import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER, sliderToScale } from "./constants/slab-spacing"
+
+// Dark mode detection using system preference
+const darkModeQuery = "(prefers-color-scheme: dark)"
+const subscribeToDarkMode = (callback: () => void) => {
+  const mql = window.matchMedia(darkModeQuery)
+  mql.addEventListener("change", callback)
+  return () => mql.removeEventListener("change", callback)
+}
+const getSystemPrefersDark = () => window.matchMedia(darkModeQuery).matches
+const useSystemPrefersDark = () => useSyncExternalStore(subscribeToDarkMode, getSystemPrefersDark, () => false)
 
 // Scene build progress bar constants (read from CSS variables defined in action-bar.scss)
 const getCSSNumber = (prop: string, fallback: number) =>
@@ -23,6 +33,15 @@ const SCENE_BUILD_MIN_VISIBLE_MS = getCSSNumber("--figma-3d-tilt-scene-build-min
 const SCENE_BUILD_FINISH_HOLD_MS = getCSSNumber("--figma-3d-tilt-scene-build-finish-hold-ms", 200)
 
 function App({ className }: { className?: string }) {
+  const prefersDark = useSystemPrefersDark()
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", prefersDark)
+    return () => {
+      document.documentElement.classList.remove("dark")
+    }
+  }, [prefersDark])
+
   // State machine
   const [pluginViewState, setPluginViewState] = useState<PluginViewState>("idle")
 
@@ -558,7 +577,7 @@ function App({ className }: { className?: string }) {
     : null
 
   return (
-    <div className={className}>
+    <div className={className ?? ""}>
       <ActionBar
         pluginViewState={pluginViewState}
         currentIndicator={currentIndicator}
