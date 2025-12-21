@@ -6,15 +6,21 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/ui/components/shadcn/tooltip";
-import { SLAB_SPACING_SLIDER, scaleToSlider, sliderToScale } from "@/ui/constants/slab-spacing";
+import {
+  SLAB_SPACING_SLIDER,
+  scaleToSlider,
+  sliderToScale,
+} from "@/ui/constants/slab-spacing";
 import { cn } from "@/ui/utils";
-import { Box, Hammer, MousePointerClick, X } from "lucide-react";
+import { Hammer, X } from "lucide-react";
+import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
+import iconVisualize3DUrl from "@/ui/assets/icons/icon-visualize-3d.svg";
 
-/** 
+/**
  * Tracks display:none timing for items that need to collapse from layout after fading.
  * Items are removed from layout immediately when hidden to prevent width measurement issues.
  * The CSS transition delay handles the visual fade timing.
@@ -49,12 +55,24 @@ export function ActionBar({
   const isIdle = pluginViewState === "idle";
 
   const sliderVisible = isVisualizing;
-  const shatterVisible = isVisualizing && typeof focusedFigmaLayerId === "string" && focusedFigmaLayerId.length > 0;
+  const shatterVisible =
+    isVisualizing &&
+    typeof focusedFigmaLayerId === "string" &&
+    focusedFigmaLayerId.length > 0;
   const clearVisible = isVisualizing;
-  const visualizeVisible = isReady || (isVisualizing && visualizeTargetName !== null);
+  const visualizeVisible =
+    isReady || (isVisualizing && visualizeTargetName !== null);
 
   const displayName = useMemo(
-    () => isIdle ? <div className={cn(`ml-[10px] flex items-center gap-2`)}><MousePointerClick />Select Figma layer</div> : currentIndicator?.name ?? "Selection",
+    () =>
+      isIdle ? (
+        <div className={cn(`flex items-center gap-1 mr-[10px]`)}>
+          <img src={iconClickUrl} alt="Click" className={cn(`h-[32px] w-[32px] translate-y-[-1px]`)} />
+          Select Figma layer
+        </div>
+      ) : (
+        currentIndicator?.name ?? "Selection"
+      ),
     [isIdle, currentIndicator?.name]
   );
 
@@ -68,22 +86,22 @@ export function ActionBar({
 
   // Track loading state changes to reset barWidth
   const prevLoadingRef = useRef(isLoading);
-  
+
   useLayoutEffect(() => {
     const wasVisualizing = prevVisualizingRef.current;
     const wasLoading = prevLoadingRef.current;
-    
+
     // Reset barWidth when entering loading state (ready → loading)
     if (isLoading && !wasLoading) {
       setBarWidth(null);
       prevBarWidthRef.current = null;
     }
     prevLoadingRef.current = isLoading;
-    
+
     if (isVisualizing !== wasVisualizing) {
       prevVisualizingRef.current = isVisualizing;
       setInTransition(true);
-      
+
       // When transitioning FROM bottom TO centered, reset barWidth
       // This prevents measuring stale items (slider/clear) that are leaving layout
       if (wasVisualizing && !isVisualizing) {
@@ -97,7 +115,10 @@ export function ActionBar({
   useLayoutEffect(() => {
     if (isVisualizing) return; // Only track in centered mode
     if (barWidth === null) return; // Skip initial render
-    if (prevBarWidthRef.current !== null && barWidth !== prevBarWidthRef.current) {
+    if (
+      prevBarWidthRef.current !== null &&
+      barWidth !== prevBarWidthRef.current
+    ) {
       setInTransition(true);
     }
     prevBarWidthRef.current = barWidth;
@@ -127,7 +148,8 @@ export function ActionBar({
     const el = contentRef.current;
     const measure = () => {
       const children = Array.from(el.children).filter(
-        (c): c is HTMLElement => c instanceof HTMLElement && getComputedStyle(c).display !== "none"
+        (c): c is HTMLElement =>
+          c instanceof HTMLElement && getComputedStyle(c).display !== "none"
       );
       const gap = Number.parseFloat(getComputedStyle(el).columnGap || "0");
       const contentWidth = children.reduce((sum, c) => sum + c.scrollWidth, 0);
@@ -139,16 +161,33 @@ export function ActionBar({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isVisualizing, isLoading, displayName, currentIndicator?.iconUrl, currentIndicator?.absoluteOverlayUrl, visualizeVisible, visualizeTargetName, shatterVisible]);
+  }, [
+    isVisualizing,
+    isLoading,
+    displayName,
+    currentIndicator?.iconUrl,
+    currentIndicator?.absoluteOverlayUrl,
+    visualizeVisible,
+    visualizeTargetName,
+    shatterVisible,
+  ]);
 
   // Don't apply measured width during loading - let CSS handle it naturally
   // Also don't apply when transitioning to bottom (isVisualizing)
-  const style = !isVisualizing && !isLoading && barWidth ? { width: `${barWidth}px` } : undefined;
+  const style =
+    !isVisualizing && !isLoading && barWidth
+      ? { width: `${barWidth}px` }
+      : undefined;
 
   if (isLoading) {
     return (
       <div
-        className={cn(compKey, `${compKey}-centered`, `${compKey}-loading`, className)}
+        className={cn(
+          compKey,
+          `${compKey}-centered`,
+          `${compKey}-loading`,
+          className
+        )}
         style={style}
       >
         <div className={`${compKey}-content`} ref={contentRef}>
@@ -156,7 +195,8 @@ export function ActionBar({
             value={sceneBuildProgressBarPercent}
             className={cn(
               `${compKey}-progress-bar`,
-              isSceneBuildProgressBarFinishing && `${compKey}-progress-bar-finishing`
+              isSceneBuildProgressBarFinishing &&
+                `${compKey}-progress-bar-finishing`
             )}
           />
         </div>
@@ -180,41 +220,33 @@ export function ActionBar({
         <div className={`${compKey}-selected-layer-info`}>
           {currentIndicator?.iconUrl && (
             <div className={`${compKey}-figma-layer-icon-container`}>
-              <img src={currentIndicator.iconUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon`} />
+              <img
+                src={currentIndicator.iconUrl}
+                alt=""
+                aria-hidden
+                className={`${compKey}-figma-layer-icon`}
+              />
               {currentIndicator.absoluteOverlayUrl && (
-                <img src={currentIndicator.absoluteOverlayUrl} alt="" aria-hidden className={`${compKey}-figma-layer-icon-overlay`} />
+                <img
+                  src={currentIndicator.absoluteOverlayUrl}
+                  alt=""
+                  aria-hidden
+                  className={`${compKey}-figma-layer-icon-overlay`}
+                />
               )}
             </div>
           )}
-          <span className={`${compKey}-selected-layer-name`}>{displayName}</span>
+          <span className={`${compKey}-selected-layer-name`}>
+            {displayName}
+          </span>
         </div>
-
-        {/* Slider group */}
-        <div
-          className={cn(`${compKey}-item`, `${compKey}-item-slider`, sliderVisible && `${compKey}-item-visible`)}
-          style={{ display: slider.inLayout ? undefined : "none" }}
-        >
-          <div className={`${compKey}-separator`} />
-          <Slider
-            className={`${compKey}-slider-container`}
-            min={SLAB_SPACING_SLIDER.min}
-            max={SLAB_SPACING_SLIDER.max}
-            step={SLAB_SPACING_SLIDER.step}
-            value={[scaleToSlider(slabSpacingScale)]}
-            onValueChange={(v) => typeof v?.[0] === "number" && onSlabSpacingChange(sliderToScale(v[0]))}
-            tooltipContent={(v) => {
-              const offset = Math.round(v - 50)
-              const value = offset === 0 ? "0" : offset > 0 ? `+${offset}` : String(offset)
-              return `Slab Spacing: ${value}`
-            }}
-          />
-          <div className={`${compKey}-separator`} />
-        </div>
-
 
         {/* Clear button */}
         <div
-          className={cn(`${compKey}-item`, clearVisible && `${compKey}-item-visible`)}
+          className={cn(
+            `${compKey}-item`,
+            clearVisible && `${compKey}-item-visible`
+          )}
           style={{ display: clear.inLayout ? undefined : "none" }}
         >
           <Tooltip>
@@ -227,16 +259,49 @@ export function ActionBar({
           </Tooltip>
         </div>
 
+        {/* Slider group */}
+        <div
+          className={cn(
+            `${compKey}-item`,
+            `${compKey}-item-slider`,
+            sliderVisible && `${compKey}-item-visible`
+          )}
+          style={{ display: slider.inLayout ? undefined : "none" }}
+        >
+          <div className={`${compKey}-separator`} />
+          <Slider
+            className={`${compKey}-slider-container`}
+            min={SLAB_SPACING_SLIDER.min}
+            max={SLAB_SPACING_SLIDER.max}
+            step={SLAB_SPACING_SLIDER.step}
+            value={[scaleToSlider(slabSpacingScale)]}
+            onValueChange={(v) =>
+              typeof v?.[0] === "number" &&
+              onSlabSpacingChange(sliderToScale(v[0]))
+            }
+            tooltipContent={(v) => {
+              const offset = Math.round(v - 50);
+              const value =
+                offset === 0 ? "0" : offset > 0 ? `+${offset}` : String(offset);
+              return `Slab Spacing: ${value}`;
+            }}
+          />
+        </div>
+
         {/* Shatter button */}
         <div
-          className={cn(`${compKey}-item`, shatterVisible && `${compKey}-item-visible`)}
+          className={cn(
+            `${compKey}-item`,
+            shatterVisible && `${compKey}-item-visible`
+          )}
           style={{ display: shatter.inLayout ? undefined : "none" }}
         >
+          <div className={`${compKey}-separator mr-[8px]`} />
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 size="sm"
-                variant="secondary"
+                variant="ghost"
                 onClick={() => {
                   if (!focusedFigmaLayerId) return;
                   onShatter?.(focusedFigmaLayerId);
@@ -251,12 +316,19 @@ export function ActionBar({
 
         {/* Visualize button */}
         <div
-          className={cn(`${compKey}-item`, visualizeVisible && `${compKey}-item-visible`)}
+          className={cn(
+            `${compKey}-item`,
+            visualizeVisible && `${compKey}-item-visible`
+          )}
           style={{ display: visualize.inLayout ? undefined : "none" }}
         >
-          <Button size="sm" onClick={onVisualize}>
-            <Box className={`${compKey}-icon`} />
-            <span className={cn(`max-w-[160px] truncate`)}>{visualizeTargetName ? `Visualize ${visualizeTargetName}` : "Visualize"}</span>
+          <Button size="sm" onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
+            <img src={iconVisualize3DUrl} alt="Visualize 3D" className={`${compKey}-icon`} />
+            <span className={cn(`max-w-[160px] truncate`)}>
+              {visualizeTargetName
+                ? `Visualize ${visualizeTargetName}`
+                : "Visualize"}
+            </span>
           </Button>
         </div>
       </div>
