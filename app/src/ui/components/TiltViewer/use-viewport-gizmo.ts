@@ -60,7 +60,7 @@ export function useViewportGizmo({
       resolution: 256,
       font: {
         family: readCssVar("--font-sans", "Inter, sans-serif"),
-        weight: 300,
+        weight: 600,
       },
       background: { enabled: false },
       corners: { enabled: true, opacity: .1, hover: { color: readCssVar("--primary"), opacity: 1 } },
