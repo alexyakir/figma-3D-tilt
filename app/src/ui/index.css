@@ -69,11 +69,11 @@
   --border: #e6e9ec;
   --input: #e2e7ea;
   --ring: #0d99ff;
-  --chart-1: #0d99ff;
-  --chart-2: #f2b50d;
-  --chart-3: #f3c11b;
-  --chart-4: #198f51;
-  --chart-5: #f316b0;
+  --chart-1: #00B6FF;   /* Blue */
+  --chart-2: #24CB71;   /* Green */
+  --chart-3: #874FFF;   /* Purple */
+  --chart-4: #FF7237;   /* Red */
+  --chart-5: #FF3737;   /* Orange */
   --sidebar: #fff;
   --sidebar-foreground: #000000;
   --sidebar-primary: #0d99ff;
@@ -125,11 +125,11 @@
   --border: #444444;
   --input: #273140;
   --ring: #0d99ff;
-  --chart-1: #0d99ff;
-  --chart-2: #f2b50d;
-  --chart-3: #f3c11b;
-  --chart-4: #198f51;
-  --chart-5: #f316b0;
+  --chart-1: #00B6FF;
+  --chart-2: #24CB71;
+  --chart-3: #874FFF;
+  --chart-4: #FF7237;
+  --chart-5: #FF3737;
   --sidebar: #2c2c2c;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #0d99ff;

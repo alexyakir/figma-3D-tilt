@@ -28,6 +28,7 @@ interface UseTiltSceneOptions extends TiltSceneHandles {
   guiRef: RefObject<GUI | null>
   skinTextureRef: RefObject<Texture | null>
   removeFocusOverlay: () => void
+  onAfterRender?: () => void
 }
 
 export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
@@ -36,6 +37,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     guiRef,
     skinTextureRef,
     removeFocusOverlay,
+    onAfterRender,
     sceneRef,
     cameraRef,
     rendererRef,
@@ -92,6 +94,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
       animationFrameId = requestAnimationFrame(animate)
       controls.update()
       renderer.render(scene, camera)
+      onAfterRender?.()
     }
     animate()
 
@@ -143,6 +146,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     guiRef,
     skinTextureRef,
     removeFocusOverlay,
+    onAfterRender,
     sceneRef,
     cameraRef,
     rendererRef,

@@ -17,6 +17,7 @@ import {
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type GUI from "lil-gui"
 import type { TiltViewerProps, LayerMeshPair } from "./tilt-viewer.types"
+import type { ViewportGizmo } from "three-viewport-gizmo"
 import {
   defaultSettings,
   type SceneSettings,
@@ -32,6 +33,7 @@ import { useSkinTexture } from "./use-skin-texture"
 import { useSlabFocus } from "./use-slab-focus"
 import { useCameraShake } from "./use-camera-shake"
 import { useSlabShatter } from "./use-slab-shatter"
+import { useViewportGizmo } from "./use-viewport-gizmo"
 
 export function TiltViewer({
   figmaLayers,
@@ -48,6 +50,7 @@ export function TiltViewer({
   autoRotateEnabled = false,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const viewerContainerRef = useRef<HTMLDivElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const rendererRef = useRef<WebGLRenderer | null>(null)
@@ -72,17 +75,14 @@ export function TiltViewer({
   const layersGroupRef = useRef<Group | null>(null)
   const skinTextureLoaderRef = useRef(new TextureLoader())
   const skinTextureRef = useRef<Texture | null>(null)
+  const viewportGizmoRef = useRef<ViewportGizmo | null>(null)
 
   const { updateSpatialReference, clearSpatialReference } = useSpatialReferenceGrid(
     sceneRef
   )
-
-  const getRootSummary = () => {
-    const count = selectedRootIds.length
-    if (count === 0) return "Awaiting selection"
-    if (count === 1) return "1 root layer selected"
-    return `${count} root layers selected`
-  }
+  const renderViewportGizmo = useCallback(() => {
+    viewportGizmoRef.current?.render()
+  }, [viewportGizmoRef])
 
   const { removeFocusOverlay } = useSlabFocus({
     canvasRef,
@@ -129,6 +129,15 @@ export function TiltViewer({
     rendererRef,
     controlsRef,
     layersGroupRef,
+    onAfterRender: renderViewportGizmo,
+  })
+
+  useViewportGizmo({
+    viewportGizmoRef,
+    containerRef: viewerContainerRef,
+    cameraRef,
+    rendererRef,
+    controlsRef,
   })
 
   useFigmaLayerSlabs({
@@ -448,7 +457,7 @@ export function TiltViewer({
 
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {
-    
+
     let cancelled = false
 
     async function loadDevGui() {
@@ -516,15 +525,8 @@ export function TiltViewer({
   }, [settings, updateSpatialReference, gridBottomYPosition, autoRotateEnabled])
 
   return (
-    <div className={compKey}>
+    <div className={compKey} ref={viewerContainerRef}>
       <canvas className={`${compKey}-3d-viewport`} ref={canvasRef} />
-      <div className={
-        selectedRootIds.length > 1
-          ? `${compKey}-selection-info ${compKey}-selection-info-multiple`
-          : `${compKey}-selection-info`
-      }>
-        <span className={`${compKey}-selection-info-label`}>{getRootSummary()}</span>
-      </div>
     </div>
   )
 }

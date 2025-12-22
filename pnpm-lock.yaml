@@ -77,6 +77,9 @@ importers:
       three-pinata:
         specifier: ^0.1.1
         version: 0.1.1(three@0.181.0)
+      three-viewport-gizmo:
+        specifier: ^2.2.0
+        version: 2.2.0(three@0.181.0)
     devDependencies:
       '@eslint/js':
         specifier: ^9.36.0
@@ -2539,6 +2542,11 @@ packages:
     resolution: {integrity: sha512-QzUrxrxR00JYk1SK0eQRriYjNQ1KOwMOztCPfnzV301RUYoPJzjms7f+AmiFTP7FntN2rlmiblT4U2UfyvT/VQ==}
     peerDependencies:
       three: 0.150.1 - 0.164.0
+
+  three-viewport-gizmo@2.2.0:
+    resolution: {integrity: sha512-Jo9Liur1rUmdKk75FZumLU/+hbF+RtJHi1qsKZpntjKlCYScK6tjbYoqvJ9M+IJphrlQJF5oReFW7Sambh0N4Q==}
+    peerDependencies:
+      three: '>=0.162.0 <1.0.0'
 
   three@0.181.0:
     resolution: {integrity: sha512-KGf6EOCOQGshXeleKxpxhbowQwAXR2dLlD93egHtZ9Qmk07Saf8sXDR+7wJb53Z1ORZiatZ4WGST9UsVxhHEbg==}
@@ -5111,6 +5119,10 @@ snapshots:
       yallist: 5.0.0
 
   three-pinata@0.1.1(three@0.181.0):
+    dependencies:
+      three: 0.181.0
+
+  three-viewport-gizmo@2.2.0(three@0.181.0):
     dependencies:
       three: 0.181.0
 

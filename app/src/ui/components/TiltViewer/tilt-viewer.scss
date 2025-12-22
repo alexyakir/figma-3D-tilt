@@ -21,27 +21,11 @@
     }
   }
 
-  &-selection-info {
-    position: absolute;
-    top: 0.75rem;
-    left: 0.75rem;
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.5rem;
-    border-radius: 9999px;
-    background: rgba(44, 44, 44, 0.85);
-    color: #fff;
-    font-size: 0.75rem;
-    letter-spacing: 0.02em;
-    pointer-events: none;
-    transition: background-color 0.2s ease;
+  &-orientation-cube {
+    cursor: grab;
 
-    &-multiple {
-      background: rgba(74, 144, 226, 0.85);
-    }
-
-    &-label {
-      line-height: 1;
+    &:active {
+      cursor: grabbing;
     }
   }
 }

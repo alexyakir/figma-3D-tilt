@@ -80,7 +80,7 @@ export const defaultSettings: SceneSettings = {
   zoomSpeed: 1.0,
   minZoomDistance: 0.15,
   maxZoomDistance: 5.0,
-  panEnabled: false,
+  panEnabled: true,
   autoRotate: false,
   autoRotateSpeed: 1.8,
   
