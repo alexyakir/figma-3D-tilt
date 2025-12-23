@@ -6,5 +6,9 @@ $compKey: "figma-3d-tilt";
   height: 100%;
   background-color: var(--muted);
   background-image: radial-gradient(circle, color-mix(in srgb, var(--muted), black 15%) .5px, transparent .5px);
+  .dark & {
+    background-color: var(--muted);
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--muted), white 12%) .5px, transparent .5px);
+  }
   background-size: 8px 8px;
 }

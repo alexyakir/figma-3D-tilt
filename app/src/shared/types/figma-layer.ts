@@ -25,6 +25,8 @@ export interface SerializedColor {
   a: number
 }
 
+export type FigmaFillKind = "none" | "solid" | "image" | "mixed" | "other"
+
 export interface FigmaLayer {
   /** Unique identifier assigned by Figma to this layer */
   id: string
@@ -121,6 +123,24 @@ export interface FigmaLayer {
    * Null if the layer has no solid fills or relies on images/gradients/effects.
    */
   baseColor: SerializedColor | null
+
+  figmaFillKind: FigmaFillKind
+
+  figmaSolidFillColor: SerializedColor | null
+
+  clipsContent: boolean
+
+  autoLayoutPaddingTop: number | null
+  autoLayoutPaddingRight: number | null
+  autoLayoutPaddingBottom: number | null
+  autoLayoutPaddingLeft: number | null
+  autoLayoutItemSpacing: number | null
+  autoLayoutPrimaryAxisAlignItems: "MIN" | "CENTER" | "MAX" | "SPACE_BETWEEN" | null
+  autoLayoutCounterAxisAlignItems: "MIN" | "CENTER" | "MAX" | "BASELINE" | null
+  autoLayoutPrimaryAxisSizingMode: "AUTO" | "FIXED" | null
+  autoLayoutCounterAxisSizingMode: "AUTO" | "FIXED" | null
+  autoLayoutChildGrow: number | null
+  autoLayoutChildAlign: "INHERIT" | "STRETCH" | "MIN" | "CENTER" | "MAX" | null
 
   // ─── Icon Mapping Properties ───────────────────────────────────────────────
 

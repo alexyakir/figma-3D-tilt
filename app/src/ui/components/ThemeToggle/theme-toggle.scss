@@ -1,0 +1,17 @@
+$compKey: "theme-toggle";
+
+.#{$compKey} {
+  position: fixed;
+  z-index: 50;
+  background: var(--card);
+  padding: 6px;
+  border-radius: calc(var(--radius-xl) * 2);
+  box-shadow: var(--elevation-200-canvas);
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+

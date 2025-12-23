@@ -1,43 +1,42 @@
-import { useRef, useEffect, useState, useCallback } from "react"
+import type GUI from "lil-gui"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   ACESFilmicToneMapping,
+  Group,
   LinearSRGBColorSpace,
   NoToneMapping,
-  Scene,
   PerspectiveCamera,
-  WebGLRenderer,
   Raycaster,
-  Vector2,
-  Group,
-  TextureLoader,
-  Texture,
+  Scene,
   SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector2,
   Vector3,
+  WebGLRenderer,
 } from "three"
-import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
-import type GUI from "lil-gui"
-import type { TiltViewerProps, LayerMeshPair } from "./tilt-viewer.types"
 import type { ViewportGizmo } from "three-viewport-gizmo"
+import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import {
+  cloneSceneSettings,
   defaultSettings,
   type SceneSettings,
-  cloneSceneSettings,
 } from "../../utils/3d-visualization-styling"
 import { calculateCameraDistanceToFitBounds, calculateSceneBounds } from "../../utils/figma-to-3d-coordinates"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
-import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
-import { useTiltScene } from "./use-tilt-scene"
+import type { LayerMeshPair, TiltViewerProps } from "./tilt-viewer.types"
+import { useCameraShake } from "./use-camera-shake"
 import { useFigmaLayerSlabs } from "./use-figma-layer-slabs"
 import { useSkinTexture } from "./use-skin-texture"
 import { useSlabFocus } from "./use-slab-focus"
-import { useCameraShake } from "./use-camera-shake"
 import { useSlabShatter } from "./use-slab-shatter"
+import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
+import { useTiltScene } from "./use-tilt-scene"
 import { useViewportGizmo } from "./use-viewport-gizmo"
 
 export function TiltViewer({
   figmaLayers,
-  selectedRootIds,
   skinImageUrl,
   slabSpacingScale = 0,
   focusedFigmaLayerId = null,

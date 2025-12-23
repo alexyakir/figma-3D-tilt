@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import type { RefObject } from "react"
 import type { PerspectiveCamera, WebGLRenderer } from "three"
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
@@ -20,6 +20,15 @@ export function useViewportGizmo({
   rendererRef,
   controlsRef,
 }: UseViewportGizmoOptions) {
+  const hasDarkClass = useSyncExternalStore(
+    (callback) => {
+      const observer = new MutationObserver(callback)
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+      return () => observer.disconnect()
+    },
+    () => document.documentElement.classList.contains("dark")
+  )
+
   useEffect(() => {
     const container = containerRef.current
     const camera = cameraRef.current
@@ -63,8 +72,8 @@ export function useViewportGizmo({
         weight: 600,
       },
       background: { enabled: false },
-      corners: { enabled: true, opacity: .1, hover: { color: readCssVar("--primary"), opacity: 1 } },
-      edges: { enabled: true, opacity: .1, hover: { color: readCssVar("--primary"), opacity: 1 } },
+      corners: { enabled: true, opacity: 0, hover: { color: readCssVar("--primary"), opacity: 1 } },
+      edges: { enabled: true, opacity: 0, hover: { color: readCssVar("--primary"), opacity: 1 } },
       x: { ...faceStyle, label: "Right" },
       y: { ...faceStyle, label: "Top" },
       z: { ...faceStyle, label: "Front" },
@@ -90,5 +99,5 @@ export function useViewportGizmo({
       gizmo.dispose()
       viewportGizmoRef.current = null
     }
-  }, [viewportGizmoRef, containerRef, cameraRef, rendererRef, controlsRef])
+  }, [viewportGizmoRef, containerRef, cameraRef, rendererRef, controlsRef, hasDarkClass])
 }

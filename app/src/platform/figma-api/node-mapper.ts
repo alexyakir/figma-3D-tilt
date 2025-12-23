@@ -114,32 +114,76 @@ function nodeClipsContent(figmaNode: SceneNode): boolean {
   return "clipsContent" in figmaNode && figmaNode.clipsContent === true
 }
 
-function extractBaseColor(figmaNode: SceneNode): SerializedColor | null {
+function extractFigmaFillData(figmaNode: SceneNode): {
+  baseColor: SerializedColor | null
+  figmaFillKind: FigmaLayer["figmaFillKind"]
+  figmaSolidFillColor: SerializedColor | null
+} {
   if (!nodeSupportsFills(figmaNode)) {
-    return null
+    return { baseColor: null, figmaFillKind: "none", figmaSolidFillColor: null }
   }
 
   const fills = figmaNode.fills
   if (!Array.isArray(fills)) {
-    return null
+    return { baseColor: null, figmaFillKind: "none", figmaSolidFillColor: null }
   }
+
+  let baseColor: SerializedColor | null = null
+  let visibleSolidFillColor: SerializedColor | null = null
+  let visibleSolidFillCount = 0
+  let hasVisibleImageFill = false
+  let hasVisibleOtherFill = false
 
   for (let index = fills.length - 1; index >= 0; index -= 1) {
     const paint = fills[index]
-    if (paint.type !== "SOLID" || paint.visible === false || !paint.color) {
+    if (paint.visible === false) {
       continue
     }
 
-    const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
-    return {
-      r: paint.color.r,
-      g: paint.color.g,
-      b: paint.color.b,
-      a: opacity,
+    if (paint.type === "SOLID" && paint.color) {
+      const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
+      const solidColor = {
+        r: paint.color.r,
+        g: paint.color.g,
+        b: paint.color.b,
+        a: opacity,
+      }
+
+      if (!baseColor) {
+        baseColor = solidColor
+      }
+
+      visibleSolidFillCount += 1
+      visibleSolidFillColor = visibleSolidFillCount === 1 ? solidColor : null
+      continue
+    }
+
+    if (paint.type === "IMAGE") {
+      hasVisibleImageFill = true
+      continue
+    }
+
+    hasVisibleOtherFill = true
+  }
+
+  const hasVisibleSolidFill = visibleSolidFillCount > 0
+  let figmaFillKind: FigmaLayer["figmaFillKind"] = "none"
+
+  if (hasVisibleSolidFill || hasVisibleImageFill || hasVisibleOtherFill) {
+    if (hasVisibleSolidFill && !hasVisibleImageFill && !hasVisibleOtherFill && visibleSolidFillCount === 1) {
+      figmaFillKind = "solid"
+    } else if (!hasVisibleSolidFill && hasVisibleImageFill && !hasVisibleOtherFill) {
+      figmaFillKind = "image"
+    } else if (!hasVisibleSolidFill && !hasVisibleImageFill && hasVisibleOtherFill) {
+      figmaFillKind = "other"
+    } else {
+      figmaFillKind = "mixed"
     }
   }
 
-  return null
+  const figmaSolidFillColor = figmaFillKind === "solid" ? visibleSolidFillColor : null
+
+  return { baseColor, figmaFillKind, figmaSolidFillColor }
 }
 
 // ─── Icon Mapping Property Extractors ────────────────────────────────────────
@@ -270,6 +314,18 @@ function serializeLayer(
   // Extract layout positioning
   const layoutPositioning: "AUTO" | "ABSOLUTE" = isAbsolutePositioned(figmaNode) ? "ABSOLUTE" : "AUTO"
 
+  const { baseColor, figmaFillKind, figmaSolidFillColor } = extractFigmaFillData(figmaNode)
+  const layoutMode = extractLayoutMode(figmaNode)
+  const layoutWrap = extractLayoutWrap(figmaNode)
+  const counterAxisAlign = extractCounterAxisAlign(figmaNode)
+  const isMask = extractIsMask(figmaNode)
+  const hasImageFill = extractHasImageFill(figmaNode)
+  const autoLayoutFrameNode = layoutMode !== null ? (figmaNode as FrameNode) : null
+  const autoLayoutChildGrow =
+    "layoutGrow" in figmaNode ? (figmaNode as SceneNode & AutoLayoutChildrenMixin).layoutGrow : null
+  const autoLayoutChildAlign =
+    "layoutAlign" in figmaNode ? (figmaNode as SceneNode & AutoLayoutChildrenMixin).layoutAlign : null
+
   return {
     id: figmaNode.id,
     name: figmaNode.name,
@@ -285,14 +341,28 @@ function serializeLayer(
     layoutPositioning,
     floatingAncestorId,
     depth: depth,
-    baseColor: extractBaseColor(figmaNode),
+    baseColor,
+    figmaFillKind,
+    figmaSolidFillColor,
+    clipsContent: nodeClipsContent(figmaNode),
+    autoLayoutPaddingTop: autoLayoutFrameNode ? autoLayoutFrameNode.paddingTop : null,
+    autoLayoutPaddingRight: autoLayoutFrameNode ? autoLayoutFrameNode.paddingRight : null,
+    autoLayoutPaddingBottom: autoLayoutFrameNode ? autoLayoutFrameNode.paddingBottom : null,
+    autoLayoutPaddingLeft: autoLayoutFrameNode ? autoLayoutFrameNode.paddingLeft : null,
+    autoLayoutItemSpacing: autoLayoutFrameNode ? autoLayoutFrameNode.itemSpacing : null,
+    autoLayoutPrimaryAxisAlignItems: autoLayoutFrameNode ? autoLayoutFrameNode.primaryAxisAlignItems : null,
+    autoLayoutCounterAxisAlignItems: autoLayoutFrameNode ? autoLayoutFrameNode.counterAxisAlignItems : null,
+    autoLayoutPrimaryAxisSizingMode: autoLayoutFrameNode ? autoLayoutFrameNode.primaryAxisSizingMode : null,
+    autoLayoutCounterAxisSizingMode: autoLayoutFrameNode ? autoLayoutFrameNode.counterAxisSizingMode : null,
+    autoLayoutChildGrow,
+    autoLayoutChildAlign,
     // Icon mapping properties
     booleanOperation: extractBooleanOperation(figmaNode),
-    layoutMode: extractLayoutMode(figmaNode),
-    layoutWrap: extractLayoutWrap(figmaNode),
-    counterAxisAlign: extractCounterAxisAlign(figmaNode),
-    isMask: extractIsMask(figmaNode),
-    hasImageFill: extractHasImageFill(figmaNode),
+    layoutMode,
+    layoutWrap,
+    counterAxisAlign,
+    isMask,
+    hasImageFill,
     parentType,
   }
 }

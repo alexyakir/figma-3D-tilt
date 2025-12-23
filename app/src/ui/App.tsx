@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react"
 import { TiltViewer } from "./components/TiltViewer"
 import { ActionBar, type PluginViewState } from "./components/ActionBar"
+import { ThemeToggle } from "./components/ThemeToggle"
 import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
 import type { PluginNotification, PluginRequest } from "../shared/messages"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
@@ -578,6 +579,7 @@ function App({ className }: { className?: string }) {
 
   return (
     <div className={className ?? ""}>
+      <ThemeToggle />
       <ActionBar
         pluginViewState={pluginViewState}
         currentIndicator={currentIndicator}
