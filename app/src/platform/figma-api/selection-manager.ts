@@ -6,15 +6,15 @@ import type {
 import type { FigmaLayer } from "../../shared/types/figma-layer"
 import { extractLayerIconInfo, serializeSelection } from "./node-mapper"
 
-let cachedLayerIds = new Set<string>()
+let cachedFigmaLayerIds = new Set<string>()
 let tiltViewerActive = false
 
-function updateLayerCache(layers: FigmaLayer[]) {
-  cachedLayerIds = new Set(layers.map((layer) => layer.id))
+function updateFigmaLayerCache(figmaLayers: FigmaLayer[]) {
+  cachedFigmaLayerIds = new Set(figmaLayers.map((figmaLayer) => figmaLayer.id))
 }
 
-function clearLayerCache() {
-  cachedLayerIds.clear()
+function clearFigmaLayerCache() {
+  cachedFigmaLayerIds.clear()
 }
 
 function isSceneNode(node: BaseNode | SceneNode | null): node is SceneNode {
@@ -75,7 +75,7 @@ export async function computeLayerTreeForUI() {
   const rootFigmaNode = selection[0]
   const { layers } = serializeSelection(selection)
 
-  updateLayerCache(layers)
+  updateFigmaLayerCache(layers)
   tiltViewerActive = true
 
   figma.ui.postMessage({
@@ -96,7 +96,7 @@ export async function computeLayerTreeForUI() {
  */
 export function clearVisualization() {
   tiltViewerActive = false
-  clearLayerCache()
+  clearFigmaLayerCache()
 
   figma.ui.postMessage({
     type: "skin-image",
@@ -110,34 +110,75 @@ export function setTiltViewerRenderState(isRendering3D: boolean) {
     return
   }
 
-  if (cachedLayerIds.size === 0) {
+  if (cachedFigmaLayerIds.size === 0) {
     console.warn(
       "Tilt viewer activated without cached layer data. Selection sync will be limited until a selection is serialized."
     )
   }
 }
 
-export async function selectLayerById(layerId: string) {
+export async function selectFigmaLayerById(figmaLayerId: string) {
   if (!tiltViewerActive) {
     console.warn("Ignoring select-layer request because 3D rendering is not active.")
     return
   }
 
-  if (!cachedLayerIds.has(layerId)) {
-    console.warn("Layer", layerId, "is not part of the current 3D structure.")
+  if (!cachedFigmaLayerIds.has(figmaLayerId)) {
+    console.warn("Layer", figmaLayerId, "is not part of the current 3D structure.")
     return
   }
 
-  const node = figma.getNodeById(layerId)
-  if (!isSceneNode(node)) {
-    console.warn("Layer", layerId, "is no longer available in the document.")
+  const figmaSceneNode = figma.getNodeById(figmaLayerId)
+  if (!isSceneNode(figmaSceneNode)) {
+    console.warn("Layer", figmaLayerId, "is no longer available in the document.")
     return
   }
 
-  figma.currentPage.selection = [node]
+  figma.currentPage.selection = [figmaSceneNode]
 
   try {
-    figma.viewport.scrollAndZoomIntoView([node])
+    figma.viewport.scrollAndZoomIntoView([figmaSceneNode])
+  } catch (error) {
+    console.warn("Failed to scroll selection into view:", error)
+  }
+}
+
+export async function selectFigmaLayersById(figmaLayerIds: string[]) {
+  if (!tiltViewerActive) {
+    console.warn("Ignoring select-layers request because 3D rendering is not active.")
+    return
+  }
+
+  if (figmaLayerIds.length === 0) {
+    return
+  }
+
+  const uniqueFigmaLayerIds = Array.from(new Set(figmaLayerIds))
+  const selectedFigmaSceneNodes: SceneNode[] = []
+
+  for (const figmaLayerId of uniqueFigmaLayerIds) {
+    if (!cachedFigmaLayerIds.has(figmaLayerId)) {
+      console.warn("Layer", figmaLayerId, "is not part of the current 3D structure.")
+      continue
+    }
+
+    const figmaSceneNode = figma.getNodeById(figmaLayerId)
+    if (!isSceneNode(figmaSceneNode)) {
+      console.warn("Layer", figmaLayerId, "is no longer available in the document.")
+      continue
+    }
+
+    selectedFigmaSceneNodes.push(figmaSceneNode)
+  }
+
+  if (selectedFigmaSceneNodes.length === 0) {
+    return
+  }
+
+  figma.currentPage.selection = selectedFigmaSceneNodes
+
+  try {
+    figma.viewport.scrollAndZoomIntoView(selectedFigmaSceneNodes)
   } catch (error) {
     console.warn("Failed to scroll selection into view:", error)
   }

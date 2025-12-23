@@ -43,3 +43,8 @@ Maintain quality continuously. Each feature ships production-ready.
 - Prefer small, reviewable diffs and preserve behavior unless the feature requires change.
 - Validate with the linter/build/tests that cover the code you touched.
 - React hooks: avoid “temporal dead zone” footguns by defining callbacks before first use in dependency arrays, or by using function declarations for shared helpers.
+
+## HTML / JSX semantics
+
+- Use semantic and structurally correct elements: block containers (`div`, `section`, `nav`, etc.) for layout; `span` only for inline content.
+- Don’t use `span` as a generic wrapper or layout container. If it owns spacing, layout, or acts as a flex/grid parent, it must be a block element instead.

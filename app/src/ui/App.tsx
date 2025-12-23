@@ -3,6 +3,7 @@ import { TiltViewer } from "./components/TiltViewer"
 import { ActionBar, type PluginViewState } from "./components/ActionBar"
 import { ThemeToggle } from "./components/ThemeToggle"
 import { getFigmaLayerIcons } from "./utils/figma-layer-icon"
+import { identifyRedundantFigmaLayers } from "./utils/figma-layer-redundancy"
 import type { PluginNotification, PluginRequest } from "../shared/messages"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../shared/types/figma-layer"
 import "./app.scss"
@@ -68,7 +69,7 @@ function App({ className }: { className?: string }) {
   )
   const [sceneBuildProgressBarPercent, setSceneBuildProgressBarPercent] = useState<number>(0)
   const [isSceneBuildProgressBarFinishing, setIsSceneBuildProgressBarFinishing] = useState(false)
-  const [focusedFigmaLayerId, setFocusedFigmaLayerId] = useState<string | null>(null)
+  const [focusedFigmaLayerIds, setFocusedFigmaLayerIds] = useState<string[]>([])
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
   const [, setShatteredFigmaLayerIds] = useState<Set<string>>(() => new Set())
@@ -77,7 +78,7 @@ function App({ className }: { className?: string }) {
   // Refs
   const skinImageObjectUrlRef = useRef<string | null>(null)
   const figmaLayersRef = useRef<FigmaLayer[]>([])
-  const focusedFigmaLayerIdRef = useRef<string | null>(null)
+  const focusedFigmaLayerIdsRef = useRef<string[]>([])
   const lastRenderStateSentRef = useRef<boolean | null>(null)
   const slabSpacingRafIdRef = useRef<number | null>(null)
   const pendingSlabSpacingScaleRef = useRef<number>(DEFAULT_SLAB_SPACING_SCALE)
@@ -89,7 +90,8 @@ function App({ className }: { className?: string }) {
   const sceneBuildFlowStartedAtMsRef = useRef<number | null>(null)
   const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
   const shatterNonceRef = useRef(0)
-  const applyFocusBehaviorRef = useRef<(layerId: string) => void>(() => {})
+  const applyFocusBehaviorRef = useRef<(figmaLayerId: string) => void>(() => {})
+  const pendingFigmaMultiSelectRef = useRef<{ figmaLayerIds: Set<string>; count: number } | null>(null)
 
   const postToPlugin = useCallback((pluginMessage: PluginRequest) => {
     if (typeof parent === "undefined" || parent === window) {
@@ -265,9 +267,10 @@ function App({ className }: { className?: string }) {
           setVisualizedRoot(null)
           setFigmaLayers([])
           figmaLayersRef.current = []
-          setFocusedFigmaLayerId(null)
+          setFocusedFigmaLayerIds([])
           setShatteredFigmaLayerIds(new Set())
           setShatterTrigger(null)
+          pendingFigmaMultiSelectRef.current = null
           return
         }
 
@@ -275,8 +278,21 @@ function App({ className }: { className?: string }) {
         // user intent as a slab click (focus behavior without triggering platform
         // selection update to avoid feedback loops)
         if (pluginViewState === "visualizing" && visualizedRoot && rootId) {
-          const layerIds = new Set(figmaLayersRef.current.map((l) => l.id))
-          if (layerIds.has(rootId) && rootId !== focusedFigmaLayerIdRef.current) {
+          const pendingFigmaMultiSelect = pendingFigmaMultiSelectRef.current
+          if (pendingFigmaMultiSelect && pendingFigmaMultiSelect.figmaLayerIds.has(rootId)) {
+            pendingFigmaMultiSelectRef.current = null
+            if (count <= pendingFigmaMultiSelect.count) {
+              return
+            }
+          }
+
+          const figmaLayerIds = new Set(figmaLayersRef.current.map((figmaLayer) => figmaLayer.id))
+          const focusedSingleFigmaLayerId =
+            focusedFigmaLayerIdsRef.current.length === 1
+              ? focusedFigmaLayerIdsRef.current[0]
+              : null
+
+          if (count === 1 && figmaLayerIds.has(rootId) && rootId !== focusedSingleFigmaLayerId) {
             applyFocusBehaviorRef.current(rootId)
             return
           }
@@ -296,9 +312,10 @@ function App({ className }: { className?: string }) {
         figmaLayersRef.current = receivedFigmaLayers
         setFigmaLayers(receivedFigmaLayers)
         setVisualizedRoot({ id: visualizedRootId, name: visualizedRootName })
-        setFocusedFigmaLayerId(null)
+        setFocusedFigmaLayerIds([])
         setShatteredFigmaLayerIds(new Set())
         setShatterTrigger(null)
+        pendingFigmaMultiSelectRef.current = null
         stopAutoRotate()
         setSlabSpacingScaleImmediate(DEFAULT_SLAB_SPACING_SCALE)
         setPluginViewState("loading")
@@ -400,9 +417,10 @@ function App({ className }: { className?: string }) {
     setVisualizedRoot(null)
     setFigmaLayers([])
     figmaLayersRef.current = []
-    setFocusedFigmaLayerId(null)
+    setFocusedFigmaLayerIds([])
     setShatteredFigmaLayerIds(new Set())
     setShatterTrigger(null)
+    pendingFigmaMultiSelectRef.current = null
     setSceneBuildProgressBarPercent(0)
     setIsSceneBuildProgressBarFinishing(false)
     stopSceneBuildProgressBarPercentAutofill()
@@ -425,7 +443,7 @@ function App({ className }: { className?: string }) {
   const applyFocusBehavior = useCallback(
     (figmaLayerId: string) => {
       stopAutoRotate()
-      setFocusedFigmaLayerId(figmaLayerId)
+      setFocusedFigmaLayerIds([figmaLayerId])
 
       // Animate slider to max when focusing a layer
       const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
@@ -436,30 +454,110 @@ function App({ className }: { className?: string }) {
 
   // Keep refs in sync for stable access in message handler
   applyFocusBehaviorRef.current = applyFocusBehavior
-  focusedFigmaLayerIdRef.current = focusedFigmaLayerId
+  focusedFigmaLayerIdsRef.current = focusedFigmaLayerIds
 
   /**
    * Slab click handler: applies focus behavior AND syncs selection to Figma.
    */
   const handleFigmaLayerSelect = useCallback(
-    (figmaLayerId: string | null) => {
-      if (!isRendering3D || !figmaLayerId || figmaLayerId === focusedFigmaLayerId) return
+    (selection: { figmaLayerId: string | null; mode: "replace" | "toggle" }) => {
+      if (!isRendering3D) return
 
-      applyFocusBehavior(figmaLayerId)
+      const { figmaLayerId, mode } = selection
 
-      // Sync selection to Figma canvas (slab clicks are user intent from plugin)
+      if (!figmaLayerId) {
+        setFocusedFigmaLayerIds([])
+        return
+      }
+
+      const currentFigmaLayerIds = focusedFigmaLayerIdsRef.current
+      const alreadySelected = currentFigmaLayerIds.includes(figmaLayerId)
+
+      const nextFigmaLayerIds =
+        mode === "toggle"
+          ? alreadySelected
+            ? currentFigmaLayerIds.filter((id) => id !== figmaLayerId)
+            : [...currentFigmaLayerIds, figmaLayerId]
+          : [figmaLayerId]
+
+      if (nextFigmaLayerIds.length === 0) {
+        setFocusedFigmaLayerIds([])
+        return
+      }
+
+      if (mode === "replace") {
+        const focusedSingleFigmaLayerId =
+          currentFigmaLayerIds.length === 1 ? currentFigmaLayerIds[0] : null
+        if (figmaLayerId === focusedSingleFigmaLayerId) return
+        applyFocusBehavior(figmaLayerId)
+
+        // Sync selection to Figma canvas (slab clicks are user intent from plugin)
+        postToPlugin({
+          type: "select-layer",
+          payload: { figmaLayerId },
+        })
+        return
+      }
+
+      stopAutoRotate()
+      setFocusedFigmaLayerIds(nextFigmaLayerIds)
+
+      if (nextFigmaLayerIds.length > 1) {
+        const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
+        animateSlabSpacingTo(maxScale, 600)
+      }
+
+      pendingFigmaMultiSelectRef.current = {
+        figmaLayerIds: new Set(nextFigmaLayerIds),
+        count: nextFigmaLayerIds.length,
+      }
+
       postToPlugin({
-        type: "select-layer",
-        payload: { layerId: figmaLayerId },
+        type: "select-layers",
+        payload: { figmaLayerIds: nextFigmaLayerIds },
       })
     },
-    [applyFocusBehavior, focusedFigmaLayerId, isRendering3D, postToPlugin]
+    [animateSlabSpacingTo, applyFocusBehavior, isRendering3D, postToPlugin, stopAutoRotate]
   )
+
+  const handleSelectRedundantLayers = useCallback(() => {
+    if (!isRendering3D || figmaLayersRef.current.length === 0) {
+      return
+    }
+
+    stopAutoRotate()
+
+    const findings = identifyRedundantFigmaLayers(figmaLayersRef.current)
+    const redundantFigmaLayerIds = Array.from(
+      new Set(findings.map((finding) => finding.redundantFigmaLayerId))
+    )
+
+    if (redundantFigmaLayerIds.length === 0) {
+      setFocusedFigmaLayerIds([])
+      pendingFigmaMultiSelectRef.current = null
+      return
+    }
+
+    setFocusedFigmaLayerIds(redundantFigmaLayerIds)
+
+    const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
+    animateSlabSpacingTo(maxScale, 600)
+
+    pendingFigmaMultiSelectRef.current = {
+      figmaLayerIds: new Set(redundantFigmaLayerIds),
+      count: redundantFigmaLayerIds.length,
+    }
+
+    postToPlugin({
+      type: "select-layers",
+      payload: { figmaLayerIds: redundantFigmaLayerIds },
+    })
+  }, [animateSlabSpacingTo, isRendering3D, postToPlugin, stopAutoRotate])
 
   const handleShatter = useCallback((figmaLayerId: string) => {
     shatterNonceRef.current += 1
     setShatterTrigger({ figmaLayerId, nonce: shatterNonceRef.current })
-    setFocusedFigmaLayerId(null)
+    setFocusedFigmaLayerIds([])
   }, [])
 
   const handleShatterComplete = useCallback((figmaLayerId: string) => {
@@ -536,6 +634,7 @@ function App({ className }: { className?: string }) {
   }, [stopSceneBuildProgressBarPercentAutofill])
 
   // Derive display values
+  const focusedFigmaLayerId = focusedFigmaLayerIds.length === 1 ? focusedFigmaLayerIds[0] : null
 
   // Check if current Figma selection is outside the visualized structure
   const isOutOfStructureSelection =
@@ -591,6 +690,7 @@ function App({ className }: { className?: string }) {
         onVisualize={handleVisualize}
         onClear={handleClear}
         onShatter={handleShatter}
+        onSelectRedundantLayers={handleSelectRedundantLayers}
         onSlabSpacingChange={handleSlabSpacingChange}
       />
 
@@ -601,7 +701,7 @@ function App({ className }: { className?: string }) {
             selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
             skinImageUrl={skinImageUrl}
             slabSpacingScale={slabSpacingScale}
-            focusedFigmaLayerId={focusedFigmaLayerId}
+            focusedFigmaLayerIds={focusedFigmaLayerIds}
             onFigmaLayerSelect={handleFigmaLayerSelect}
             onSceneReady={handleSceneReady}
             onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}

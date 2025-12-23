@@ -12,7 +12,7 @@ import {
   sliderToScale,
 } from "@/ui/constants/slab-spacing";
 import { cn } from "@/ui/utils";
-import { Hammer, X } from "lucide-react";
+import { Hammer, Layers, X } from "lucide-react";
 import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
@@ -46,6 +46,7 @@ export function ActionBar({
   onVisualize,
   onClear,
   onShatter,
+  onSelectRedundantLayers,
   onSlabSpacingChange,
   className,
 }: ActionBarProps) {
@@ -55,6 +56,7 @@ export function ActionBar({
   const isIdle = pluginViewState === "idle";
 
   const sliderVisible = isVisualizing;
+  const redundantVisible = isVisualizing && typeof onSelectRedundantLayers === "function";
   const shatterVisible =
     isVisualizing &&
     typeof focusedFigmaLayerId === "string" &&
@@ -67,7 +69,7 @@ export function ActionBar({
     () =>
       isIdle ? (
         <div className={cn(`flex items-center gap-1 mr-[10px]`)}>
-          <img src={iconClickUrl} alt="Click" className={cn(`h-[32px] w-[32px] translate-y-[-1px]`)} />
+          <img src={iconClickUrl} alt="Click" className={cn(`h-[32px] w-[32px] translate-y-[-1px] dark:filter dark:invert`)} />
           Select Figma layer
         </div>
       ) : (
@@ -135,6 +137,7 @@ export function ActionBar({
   // Layout presence for collapsing items from flex flow
   // Items leave layout immediately when hidden to prevent stale width measurements
   const slider = useLayoutPresence(sliderVisible);
+  const redundant = useLayoutPresence(redundantVisible);
   const shatter = useLayoutPresence(shatterVisible);
   const clear = useLayoutPresence(clearVisible);
   const visualize = useLayoutPresence(visualizeVisible);
@@ -236,9 +239,9 @@ export function ActionBar({
               )}
             </div>
           )}
-          <span className={`${compKey}-selected-layer-name`}>
+          <div className={`${compKey}-selected-layer-name`}>
             {displayName}
-          </span>
+          </div>
         </div>
 
         {/* Clear button */}
@@ -268,7 +271,6 @@ export function ActionBar({
           )}
           style={{ display: slider.inLayout ? undefined : "none" }}
         >
-          <div className={`${compKey}-separator`} />
           <Slider
             className={`${compKey}-slider-container`}
             min={SLAB_SPACING_SLIDER.min}
@@ -288,6 +290,24 @@ export function ActionBar({
           />
         </div>
 
+        {/* Redundant layers button */}
+        <div
+          className={cn(
+            `${compKey}-item`,
+            redundantVisible && `${compKey}-item-visible`
+          )}
+          style={{ display: redundant.inLayout ? undefined : "none" }}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" variant="ghost" onClick={onSelectRedundantLayers}>
+                <Layers className={`${compKey}-icon`} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Select Redundant Layers</TooltipContent>
+          </Tooltip>
+        </div>
+
         {/* Shatter button */}
         <div
           className={cn(
@@ -296,7 +316,6 @@ export function ActionBar({
           )}
           style={{ display: shatter.inLayout ? undefined : "none" }}
         >
-          <div className={`${compKey}-separator mr-[8px]`} />
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

@@ -71,7 +71,16 @@ export type FigmaComputeLayersRequest = {
  */
 export type FigmaSelectLayerRequest = {
   type: "select-layer"
-  payload: { layerId: string }
+  payload: { figmaLayerId: string }
+}
+
+/**
+ * Focus multiple layers in Figma canvas.
+ * Only valid when TiltViewer is active and layers are within cached structure.
+ */
+export type FigmaSelectLayersRequest = {
+  type: "select-layers"
+  payload: { figmaLayerIds: string[] }
 }
 
 /**
@@ -94,5 +103,6 @@ export type PluginRequest =
   | UiReadyRequest
   | FigmaComputeLayersRequest
   | FigmaSelectLayerRequest
+  | FigmaSelectLayersRequest
   | PluginViewerStateRequest
   | FigmaClearSceneRequest

@@ -94,6 +94,10 @@
 .action-bar-item-slider {
   flex: 1;
   min-width: 100px;
+  border-left: 1px solid var(--border);
+  &:not(:last-child) {
+    border-right: 1px solid var(--border);
+  }
 }
 
 .action-bar-loading {

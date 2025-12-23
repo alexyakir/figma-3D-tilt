@@ -5,7 +5,8 @@ import {
   computeLayerTreeForUI,
   handleUiReady,
   initializeSelectionListener,
-  selectLayerById,
+  selectFigmaLayerById,
+  selectFigmaLayersById,
   setTiltViewerRenderState,
 } from "./figma-api/selection-manager"
 
@@ -34,7 +35,12 @@ figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
   }
 
   if (pluginMessage.type === "select-layer") {
-    await selectLayerById(pluginMessage.payload.layerId)
+    await selectFigmaLayerById(pluginMessage.payload.figmaLayerId)
+    return
+  }
+
+  if (pluginMessage.type === "select-layers") {
+    await selectFigmaLayersById(pluginMessage.payload.figmaLayerIds)
     return
   }
 

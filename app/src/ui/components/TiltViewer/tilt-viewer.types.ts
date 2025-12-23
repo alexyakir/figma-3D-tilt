@@ -11,8 +11,8 @@ export interface TiltViewerProps {
   selectedRootIds: string[]
   skinImageUrl: string | null
   slabSpacingScale?: number
-  focusedFigmaLayerId?: string | null
-  onFigmaLayerSelect?: (figmaLayerId: string | null) => void
+  focusedFigmaLayerIds?: string[]
+  onFigmaLayerSelect?: (selection: { figmaLayerId: string | null; mode: "replace" | "toggle" }) => void
   onSceneReady?: () => void
   onSceneBuildProgressBarPercent?: (percent: number) => void
   introNonce?: number
