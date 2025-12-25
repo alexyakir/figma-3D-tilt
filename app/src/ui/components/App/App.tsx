@@ -105,7 +105,7 @@ function App({ className }: { className?: string }) {
   const isRendering3D = pluginViewState === "visualizing"
 
   const {
-    focusedFigmaLayerIds,
+    focusedSlabIds,
     handleFigmaLayerSelect,
     handleSelectRedundantLayers,
     applyFocusBehavior,
@@ -188,12 +188,12 @@ function App({ className }: { className?: string }) {
           }
 
           const figmaLayerIds = new Set(figmaLayersRef.current.map((figmaLayer) => figmaLayer.id))
-          const focusedSingleFigmaLayerId =
-            focusedFigmaLayerIds.length === 1
-              ? focusedFigmaLayerIds[0]
+          const focusedSingleSlabId =
+            focusedSlabIds.length === 1
+              ? focusedSlabIds[0]
               : null
 
-          if (count === 1 && figmaLayerIds.has(rootId) && rootId !== focusedSingleFigmaLayerId) {
+          if (count === 1 && figmaLayerIds.has(rootId) && rootId !== focusedSingleSlabId) {
             applyFocusBehavior(rootId)
             return
           }
@@ -223,7 +223,7 @@ function App({ className }: { className?: string }) {
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [pluginViewState, setSlabSpacingScaleImmediate, stopAutoRotate, visualizedRoot, applyFocusBehavior, focusedFigmaLayerIds, pendingFigmaMultiSelectRef, resetSelection])
+  }, [pluginViewState, setSlabSpacingScaleImmediate, stopAutoRotate, visualizedRoot, applyFocusBehavior, focusedSlabIds, pendingFigmaMultiSelectRef, resetSelection])
 
   // Cleanup object URLs on unmount
   useEffect(() => {
@@ -346,7 +346,7 @@ function App({ className }: { className?: string }) {
   ])
 
   // Derive display values
-  const focusedFigmaLayerId = focusedFigmaLayerIds.length === 1 ? focusedFigmaLayerIds[0] : null
+  const focusedSlabId = focusedSlabIds.length === 1 ? focusedSlabIds[0] : null
 
   // Check if current Figma selection is outside the visualized structure
   const isOutOfStructureSelection =
@@ -391,7 +391,7 @@ function App({ className }: { className?: string }) {
         pluginViewState={pluginViewState}
         currentIndicator={currentIndicator}
         visualizeTargetName={visualizeTargetName}
-        focusedFigmaLayerId={focusedFigmaLayerId}
+        focusedSlabId={focusedSlabId}
         slabSpacingScale={slabSpacingScale}
         sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
         isSceneBuildProgressBarFinishing={isSceneBuildProgressBarFinishing}
@@ -409,7 +409,7 @@ function App({ className }: { className?: string }) {
             selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
             skinImageUrl={skinImageUrl}
             slabSpacingScale={slabSpacingScale}
-            focusedFigmaLayerIds={focusedFigmaLayerIds}
+            focusedSlabIds={focusedSlabIds}
             onFigmaLayerSelect={handleFigmaLayerSelect}
             onSceneReady={handleSceneReady}
             onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}

@@ -19,8 +19,8 @@ export function useFigmaSelectionSync({
   onStopAutoRotate,
   postToPlugin
 }: UseFigmaSelectionSyncProps) {
-  const [focusedFigmaLayerIds, setFocusedFigmaLayerIds] = useState<string[]>([])
-  const focusedFigmaLayerIdsRef = useRef<string[]>([])
+  const [focusedSlabIds, setFocusedSlabIds] = useState<string[]>([])
+  const focusedSlabIdsRef = useRef<string[]>([])
   const pendingFigmaMultiSelectRef = useRef<{ figmaLayerIds: Set<string>; count: number } | null>(null)
 
   // Shatter state
@@ -29,7 +29,7 @@ export function useFigmaSelectionSync({
   const shatterNonceRef = useRef(0)
 
   // Keep ref in sync
-  focusedFigmaLayerIdsRef.current = focusedFigmaLayerIds
+  focusedSlabIdsRef.current = focusedSlabIds
 
   /**
    * Shared focus behavior for both slab clicks and in-structure Figma selection.
@@ -38,7 +38,7 @@ export function useFigmaSelectionSync({
   const applyFocusBehavior = useCallback(
     (figmaLayerId: string) => {
       onStopAutoRotate()
-      setFocusedFigmaLayerIds([figmaLayerId])
+      setFocusedSlabIds([figmaLayerId])
 
       // Animate slider to max when focusing a layer
       const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
@@ -54,11 +54,11 @@ export function useFigmaSelectionSync({
       const { figmaLayerId, mode } = selection
 
       if (!figmaLayerId) {
-        setFocusedFigmaLayerIds([])
+        setFocusedSlabIds([])
         return
       }
 
-      const currentFigmaLayerIds = focusedFigmaLayerIdsRef.current
+      const currentFigmaLayerIds = focusedSlabIdsRef.current
       const alreadySelected = currentFigmaLayerIds.includes(figmaLayerId)
 
       const nextFigmaLayerIds =
@@ -69,7 +69,7 @@ export function useFigmaSelectionSync({
           : [figmaLayerId]
 
       if (nextFigmaLayerIds.length === 0) {
-        setFocusedFigmaLayerIds([])
+        setFocusedSlabIds([])
         return
       }
 
@@ -88,7 +88,7 @@ export function useFigmaSelectionSync({
       }
 
       onStopAutoRotate()
-      setFocusedFigmaLayerIds(nextFigmaLayerIds)
+      setFocusedSlabIds(nextFigmaLayerIds)
 
       if (nextFigmaLayerIds.length > 1) {
         const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
@@ -121,12 +121,12 @@ export function useFigmaSelectionSync({
     )
 
     if (redundantFigmaLayerIds.length === 0) {
-      setFocusedFigmaLayerIds([])
+      setFocusedSlabIds([])
       pendingFigmaMultiSelectRef.current = null
       return
     }
 
-    setFocusedFigmaLayerIds(redundantFigmaLayerIds)
+    setFocusedSlabIds(redundantFigmaLayerIds)
 
     const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
     onAnimateSlabSpacingTo(maxScale, 600)
@@ -145,7 +145,7 @@ export function useFigmaSelectionSync({
   const handleShatter = useCallback((figmaLayerId: string) => {
     shatterNonceRef.current += 1
     setShatterTrigger({ figmaLayerId, nonce: shatterNonceRef.current })
-    setFocusedFigmaLayerIds([])
+    setFocusedSlabIds([])
   }, [])
 
   const handleShatterComplete = useCallback((figmaLayerId: string) => {
@@ -158,15 +158,15 @@ export function useFigmaSelectionSync({
   }, [])
 
   const resetSelection = useCallback(() => {
-    setFocusedFigmaLayerIds([])
+    setFocusedSlabIds([])
     setShatteredFigmaLayerIds(new Set())
     setShatterTrigger(null)
     pendingFigmaMultiSelectRef.current = null
   }, [])
 
   return {
-    focusedFigmaLayerIds,
-    setFocusedFigmaLayerIds,
+    focusedSlabIds,
+    setFocusedSlabIds,
     handleFigmaLayerSelect,
     handleSelectRedundantLayers,
     applyFocusBehavior,

@@ -36,7 +36,7 @@ interface UseSlabFocusOptions {
   figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   raycasterRef: RefObject<Raycaster>
   mouseRef: RefObject<Vector2>
-  externalFocusedFigmaLayerIds?: string[] | null
+  externalFocusedSlabIds?: string[] | null
   onFocusChange?: (selection: { figmaLayerId: string | null; mode: "replace" | "toggle" }) => void
   figmaLayers: FigmaLayer[]
 }
@@ -207,20 +207,20 @@ export function useSlabFocus({
   figmaLayerIdToSlabMeshMap,
   raycasterRef,
   mouseRef,
-  externalFocusedFigmaLayerIds,
+  externalFocusedSlabIds,
   onFocusChange,
   figmaLayers,
 }: UseSlabFocusOptions) {
-  const [focusedFigmaLayerIds, setFocusedFigmaLayerIds] = useState<string[]>(
-    typeof externalFocusedFigmaLayerIds !== "undefined" ? externalFocusedFigmaLayerIds ?? [] : []
+  const [focusedSlabIds, setFocusedSlabIds] = useState<string[]>(
+    typeof externalFocusedSlabIds !== "undefined" ? externalFocusedSlabIds ?? [] : []
   )
-  const [hoveredFigmaLayerId, setHoveredFigmaLayerId] = useState<string | null>(null)
+  const [hoveredSlabId, setHoveredSlabId] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const focusOverlayMapRef = useRef<Map<string, Group>>(new Map())
   const cameraAnimationRef = useRef<number | null>(null)
-  const focusedFigmaLayerIdSet = useMemo(() => new Set(focusedFigmaLayerIds), [focusedFigmaLayerIds])
-  const singleFocusedFigmaLayerId =
-    focusedFigmaLayerIds.length === 1 ? focusedFigmaLayerIds[0] : null
+  const focusedSlabIdSet = useMemo(() => new Set(focusedSlabIds), [focusedSlabIds])
+  const singleFocusedSlabId =
+    focusedSlabIds.length === 1 ? focusedSlabIds[0] : null
 
   const primaryColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--primary")
@@ -233,40 +233,40 @@ export function useSlabFocus({
   }), [primaryColor])
 
   useEffect(() => {
-    if (typeof externalFocusedFigmaLayerIds === "undefined") {
+    if (typeof externalFocusedSlabIds === "undefined") {
       return
     }
 
-    const nextFigmaLayerIds = externalFocusedFigmaLayerIds ?? []
-    setFocusedFigmaLayerIds((prev) => {
-      if (prev.length !== nextFigmaLayerIds.length) {
-        return nextFigmaLayerIds
+    const nextSlabIds = externalFocusedSlabIds ?? []
+    setFocusedSlabIds((prev) => {
+      if (prev.length !== nextSlabIds.length) {
+        return nextSlabIds
       }
-      if (prev.every((figmaLayerId, index) => figmaLayerId === nextFigmaLayerIds[index])) {
+      if (prev.every((slabId, index) => slabId === nextSlabIds[index])) {
         return prev
       }
-      return nextFigmaLayerIds
+      return nextSlabIds
     })
-  }, [externalFocusedFigmaLayerIds])
+  }, [externalFocusedSlabIds])
 
   const updateFocus = useCallback(
-    (nextFigmaLayerId: string | null, mode: "replace" | "toggle" = "replace") => {
-      setFocusedFigmaLayerIds((prev) => {
-        if (!nextFigmaLayerId) {
+    (nextSlabId: string | null, mode: "replace" | "toggle" = "replace") => {
+      setFocusedSlabIds((prev) => {
+        if (!nextSlabId) {
           return []
         }
 
         if (mode === "toggle") {
-          const alreadySelected = prev.includes(nextFigmaLayerId)
+          const alreadySelected = prev.includes(nextSlabId)
           if (alreadySelected) {
-            return prev.filter((id) => id !== nextFigmaLayerId)
+            return prev.filter((id) => id !== nextSlabId)
           }
-          return [...prev, nextFigmaLayerId]
+          return [...prev, nextSlabId]
         }
 
-        return [nextFigmaLayerId]
+        return [nextSlabId]
       })
-      onFocusChange?.({ figmaLayerId: nextFigmaLayerId, mode })
+      onFocusChange?.({ figmaLayerId: nextSlabId, mode })
     },
     [onFocusChange]
   )
@@ -278,8 +278,8 @@ export function useSlabFocus({
       const figmaLayer = figmaLayers.find((l) => l.id === figmaLayerId)
       if (!figmaLayer) return
 
-      const isSelected = focusedFigmaLayerIdSet.has(figmaLayerId)
-      const isHovered = figmaLayerId === hoveredFigmaLayerId
+      const isSelected = focusedSlabIdSet.has(figmaLayerId)
+      const isHovered = figmaLayerId === hoveredSlabId
 
       // Update Border Style - Color only, no opacity dimming
       const borderMat = pair.border.material as LineBasicMaterial
@@ -292,8 +292,8 @@ export function useSlabFocus({
       borderMat.needsUpdate = true
     })
   }, [
-    focusedFigmaLayerIdSet,
-    hoveredFigmaLayerId,
+    focusedSlabIdSet,
+    hoveredSlabId,
     figmaLayers,
     figmaLayerIdToSlabMeshMap,
     colors
@@ -319,7 +319,7 @@ export function useSlabFocus({
     if (!sceneRef.current) return
 
     removeFocusOverlay()
-    if (focusedFigmaLayerIds.length === 0) {
+    if (focusedSlabIds.length === 0) {
       return
     }
 
@@ -379,8 +379,8 @@ export function useSlabFocus({
       return geo
     }
 
-    for (const selectedFigmaLayerId of focusedFigmaLayerIds) {
-      const meshPair = figmaLayerIdToSlabMeshMap.current.get(selectedFigmaLayerId)
+    for (const selectedSlabId of focusedSlabIds) {
+      const meshPair = figmaLayerIdToSlabMeshMap.current.get(selectedSlabId)
       if (!meshPair) {
         continue
       }
@@ -444,10 +444,10 @@ export function useSlabFocus({
       })
 
       mesh.add(group)
-      focusOverlayMapRef.current.set(selectedFigmaLayerId, group)
+      focusOverlayMapRef.current.set(selectedSlabId, group)
     }
   }, [
-    focusedFigmaLayerIds,
+    focusedSlabIds,
     removeFocusOverlay,
     sceneRef,
     figmaLayerIdToSlabMeshMap,
@@ -467,16 +467,16 @@ export function useSlabFocus({
     }
 
     // Only animate when selecting a layer (not when deselecting)
-    if (focusedFigmaLayerIds.length === 0) return
+    if (focusedSlabIds.length === 0) return
 
     let newTarget: Vector3 | null = null
     let newCameraPos: Vector3 | null = null
 
-    if (focusedFigmaLayerIds.length > 1) {
+    if (focusedSlabIds.length > 1) {
       const maxDepthScale = sliderToScale(SLAB_SPACING_SLIDER.max)
       const sceneBounds = calculateSceneBounds(figmaLayers, { depthScale: maxDepthScale })
       const selectedLayers = figmaLayers.filter((layer) =>
-        focusedFigmaLayerIdSet.has(layer.id)
+        focusedSlabIdSet.has(layer.id)
       )
       if (selectedLayers.length === 0) return
 
@@ -549,9 +549,9 @@ export function useSlabFocus({
       const safeDistance = Math.max(fitDistance, 1)
       newCameraPos = newTarget.clone().add(selectionDir.clone().multiplyScalar(safeDistance))
     } else {
-      if (!singleFocusedFigmaLayerId) return
+      if (!singleFocusedSlabId) return
 
-      const focusedSlabMeshPair = figmaLayerIdToSlabMeshMap.current.get(singleFocusedFigmaLayerId)
+      const focusedSlabMeshPair = figmaLayerIdToSlabMeshMap.current.get(singleFocusedSlabId)
       if (!focusedSlabMeshPair) return
 
       const focusedSlabBoxMesh = focusedSlabMeshPair.box
@@ -573,7 +573,7 @@ export function useSlabFocus({
 
       const otherSlabAabbs: ThreeJSSlabAabb[] = []
       figmaLayerIdToSlabMeshMap.current.forEach((pair, figmaLayerId) => {
-        if (figmaLayerId === singleFocusedFigmaLayerId) return
+        if (figmaLayerId === singleFocusedSlabId) return
         const otherSlabAabb = getThreeJSSlabAabbFromMesh(pair.box, maxDepthScale)
         if (otherSlabAabb) {
           otherSlabAabbs.push(otherSlabAabb)
@@ -730,9 +730,9 @@ export function useSlabFocus({
       controls.minDistance = savedMinDistance
     }
   }, [
-    focusedFigmaLayerIds,
-    focusedFigmaLayerIdSet,
-    singleFocusedFigmaLayerId,
+    focusedSlabIds,
+    focusedSlabIdSet,
+    singleFocusedSlabId,
     cameraRef,
     controlsRef,
     figmaLayerIdToSlabMeshMap,
@@ -786,7 +786,7 @@ export function useSlabFocus({
         if (event.shiftKey) {
           const unselectedIntersection = intersects.find((intersect) => {
             const figmaLayerId = (intersect.object as Mesh).userData.figmaLayerId as string
-            return !focusedFigmaLayerIdSet.has(figmaLayerId)
+            return !focusedSlabIdSet.has(figmaLayerId)
           })
           if (unselectedIntersection) {
             selectedIntersection = unselectedIntersection
@@ -814,7 +814,7 @@ export function useSlabFocus({
     mouseRef,
     figmaLayerIdToSlabMeshMap,
     updateFocus,
-    focusedFigmaLayerIdSet,
+    focusedSlabIdSet,
   ])
 
   // Hover Detection (State Only)
@@ -841,16 +841,16 @@ export function useSlabFocus({
       raycaster.setFromCamera(mouseRef.current, camera)
       const intersects = raycaster.intersectObjects(meshes)
 
-      const newHoveredFigmaLayerId =
+      const newHoveredSlabId =
         intersects.length > 0
           ? ((intersects[0].object as Mesh).userData.figmaLayerId as string)
           : null
 
-      setHoveredFigmaLayerId(newHoveredFigmaLayerId)
+      setHoveredSlabId(newHoveredSlabId)
     }
 
     const handlePointerLeave = () => {
-      setHoveredFigmaLayerId(null)
+      setHoveredSlabId(null)
     }
 
     canvas.addEventListener("pointermove", handlePointerMove)
@@ -868,16 +868,16 @@ export function useSlabFocus({
 
     if (isDragging) {
       canvas.style.cursor = "grabbing"
-    } else if (hoveredFigmaLayerId) {
+    } else if (hoveredSlabId) {
       canvas.style.cursor = "pointer"
     } else {
       canvas.style.cursor = "grab"
     }
-  }, [hoveredFigmaLayerId, isDragging, canvasRef])
+  }, [hoveredSlabId, isDragging, canvasRef])
 
   return {
-    focusedFigmaLayerIds,
-    setFocusedFigmaLayerIds,
+    focusedSlabIds,
+    setFocusedSlabIds,
     removeFocusOverlay,
   }
 }

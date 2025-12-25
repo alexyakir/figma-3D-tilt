@@ -66,7 +66,7 @@ export type FigmaComputeLayersRequest = {
 }
 
 /**
- * Focus a specific layer in Figma canvas.
+ * Select a specific layer in Figma canvas.
  * Only valid when TiltViewer is active and layer is within cached structure.
  */
 export type FigmaSelectLayerRequest = {
@@ -75,7 +75,7 @@ export type FigmaSelectLayerRequest = {
 }
 
 /**
- * Focus multiple layers in Figma canvas.
+ * Select multiple layers in Figma canvas.
  * Only valid when TiltViewer is active and layers are within cached structure.
  */
 export type FigmaSelectLayersRequest = {

@@ -39,7 +39,7 @@ export function ActionBar({
   pluginViewState,
   currentIndicator,
   visualizeTargetName,
-  focusedFigmaLayerId,
+  focusedSlabId,
   slabSpacingScale,
   sceneBuildProgressBarPercent,
   isSceneBuildProgressBarFinishing,
@@ -59,8 +59,8 @@ export function ActionBar({
   const redundantVisible = isVisualizing && typeof onSelectRedundantLayers === "function";
   const shatterVisible =
     isVisualizing &&
-    typeof focusedFigmaLayerId === "string" &&
-    focusedFigmaLayerId.length > 0;
+    typeof focusedSlabId === "string" &&
+    focusedSlabId.length > 0;
   const clearVisible = isVisualizing;
   const visualizeVisible =
     isReady || (isVisualizing && visualizeTargetName !== null);
@@ -322,8 +322,8 @@ export function ActionBar({
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  if (!focusedFigmaLayerId) return;
-                  onShatter?.(focusedFigmaLayerId);
+                  if (!focusedSlabId) return;
+                  onShatter?.(focusedSlabId);
                 }}
               >
                 <Hammer className={`${compKey}-icon`} />

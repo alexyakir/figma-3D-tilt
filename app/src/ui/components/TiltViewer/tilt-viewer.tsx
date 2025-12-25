@@ -39,7 +39,7 @@ export function TiltViewer({
   figmaLayers,
   skinImageUrl,
   slabSpacingScale = 0,
-  focusedFigmaLayerIds = [],
+  focusedSlabIds = [],
   onFigmaLayerSelect,
   onSceneReady,
   onSceneBuildProgressBarPercent,
@@ -91,7 +91,7 @@ export function TiltViewer({
     figmaLayerIdToSlabMeshMap,
     raycasterRef,
     mouseRef,
-    externalFocusedFigmaLayerIds: focusedFigmaLayerIds,
+    externalFocusedSlabIds: focusedSlabIds,
     onFocusChange: onFigmaLayerSelect,
     figmaLayers,
   })

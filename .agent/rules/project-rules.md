@@ -24,12 +24,8 @@ Think of this as an **X-ray for design files**. It's diagnostic, not decorative.
 # Coding Standards & Standards
 
 ## Naming (Non-Negotiable)
-- **Context-First**: Include origin in the name (`figmaApiNode`, `threeJSMesh`, `uiState`).
-- **No Naked "Layer"**: Use `figmaLayerName` or `slabLayer`. Never `layer` alone.
-- **Selection vs Focus**:
-  - `selectedFigmaLayer`: What is selected in Figma.
-  - `selectedSlab`: The slab currently focused/selected in the 3D view.
-  - `currentTopography`: The layer hierarchy currently visualized in 3D.
+- **Two Worlds**: Figma-world and Plugin-world are conceptually separate. Actions and objects from one world shouldn't bleed into the other's naming. Figma has *selections*, the plugin has *focus*. Figma has *layers*, the plugin has *slabs*.
+- **Disambiguate Shared Vocabulary**: Terms like "layer", "node", "selection" exist in both worlds. Always prefix to clarify origin: `figmaLayer`, `slabNode`, `uiSelection`.
 
 ## Styling (compKey Pattern)
 - **compKey Format**: `${compKey}-element-modifier` (single dashes only).
@@ -58,8 +54,7 @@ Plugin (Platform) and UI run in separate environments with no shared memory.
    - **Smart (Orchestrators)**: Manage "what" to see (loading states, view switching, data fetching).
    - **Dumb (Views)**: Manage "how" it looks (3D scene, UI chrome, animations).
 3. **Stateless Default**: Push state up. Keep local state only for immediate UX feedback (e.g., hover/drag).
-4. **Root Component**: `App.tsx` behaves like any other component. It should follow the Self-Contained pattern.
-5. **Flat DOM**: Avoid unnecessary wrapper divs. Pass `className` to components instead of wrapping them. Every wrapper must justify its existence.
+4. **Flat DOM**: Avoid unnecessary wrapper divs. Example: Try to pass `className` to components instead of wrapping them just to provide the className. Every wrapper must justify its existence.
 
 ## Utilities vs Hooks
 - **Feature Hooks**: Business logic specific to a component (e.g., `useSlabSpacing`) MUST be co-located with that component.
