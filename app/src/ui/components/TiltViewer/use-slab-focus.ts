@@ -21,7 +21,7 @@ import {
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { LayerMeshPair, LayerMeshUserData } from "./tilt-viewer.types"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
-import { SLAB_SPACING_SLIDER, sliderToScale } from "../../constants/slab-spacing"
+import { SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
 import {
   calculateCameraDistanceToFitBounds,
   calculateSceneBounds,
@@ -77,8 +77,8 @@ function getThreeJSSlabAabbFromMesh(
   const slabUserData = slabBoxMesh.userData as Partial<LayerMeshUserData>
   const slabCenterZ =
     typeof slabDepthScale === "number" &&
-    Number.isFinite(slabDepthScale) &&
-    typeof slabUserData.baseDepth === "number"
+      Number.isFinite(slabDepthScale) &&
+      typeof slabUserData.baseDepth === "number"
       ? slabUserData.baseDepth * slabDepthScale
       : slabBoxMesh.position.z
 
@@ -225,7 +225,7 @@ export function useSlabFocus({
   const primaryColor = getComputedStyle(document.documentElement)
     .getPropertyValue("--primary")
     .trim()
-  
+
   // Memoize colors to avoid recreation
   const colors = useMemo(() => ({
     primary: new Color(primaryColor),
@@ -308,7 +308,7 @@ export function useSlabFocus({
       group.traverse((child) => {
         if (child instanceof Mesh || child instanceof LineSegments) {
           child.geometry.dispose()
-          ;(child.material as MeshBasicMaterial | LineBasicMaterial).dispose()
+            ; (child.material as MeshBasicMaterial | LineBasicMaterial).dispose()
         }
       })
     })
@@ -349,27 +349,27 @@ export function useSlabFocus({
       // Triangles (CCW winding for outward-facing normals)
       const indices = new Uint16Array([
         // Outer +X face (x=S): quad 0,4,6,3
-        0, 4, 6,  0, 6, 3,
+        0, 4, 6, 0, 6, 3,
         // Outer +Y face (y=S): quad 1,5,6,3
-        1, 5, 6,  1, 6, 3,
+        1, 5, 6, 1, 6, 3,
         // Outer +Z face (z=S): quad 2,4,6,5
-        2, 5, 6,  2, 6, 4,
+        2, 5, 6, 2, 6, 4,
 
         // L-shaped face at z=0: 6 vertices forming L
         // Outer part: 0,3,10 and 3,1,8 and 8,10,3
-        0, 10, 7,  0, 3, 10,  3, 8, 10,  3, 1, 8,
+        0, 10, 7, 0, 3, 10, 3, 8, 10, 3, 1, 8,
         // L-shaped face at y=0: 6 vertices forming L
-        0, 7, 11,  0, 11, 4,  4, 11, 9,  4, 9, 2,
+        0, 7, 11, 0, 11, 4, 4, 11, 9, 4, 9, 2,
         // L-shaped face at x=0: 6 vertices forming L
-        1, 12, 8,  1, 5, 12,  5, 9, 12,  5, 2, 9,
+        1, 12, 8, 1, 5, 12, 5, 9, 12, 5, 2, 9,
 
         // Inner faces (walls of the bite cavity)
         // Inner face at x=B: quad 7,11,13,10
-        7, 10, 13,  7, 13, 11,
+        7, 10, 13, 7, 13, 11,
         // Inner face at y=B: quad 8,10,13,12
-        8, 12, 13,  8, 13, 10,
+        8, 12, 13, 8, 13, 10,
         // Inner face at z=B: quad 9,12,13,11
-        9, 11, 13,  9, 13, 12,
+        9, 11, 13, 9, 13, 12,
       ])
 
       const geo = new BufferGeometry()
@@ -694,14 +694,14 @@ export function useSlabFocus({
 
       // Interpolate camera position linearly
       const currentPos = new Vector3().lerpVectors(startCameraPos, newCameraPos, e)
-      
+
       // Add "fly out" arc to avoid clipping through the scene during large transitions
       // especially when moving from back-to-front or across the hierarchy
       const moveDistance = startCameraPos.distanceTo(newCameraPos)
       if (moveDistance > 10) {
         const arcHeight = moveDistance * 0.25 // Pull back by 25% of travel distance
         const extraDist = Math.sin(e * Math.PI) * arcHeight
-        
+
         const dir = currentPos.clone().sub(currentTarget)
         const len = dir.length()
         if (len > 0.001) {
@@ -824,7 +824,7 @@ export function useSlabFocus({
 
     const handlePointerMove = (event: PointerEvent) => {
       // Don't update hover state if dragging (optimisation + UX)
-      if (isDragging) return 
+      if (isDragging) return
 
       const rect = canvas.getBoundingClientRect()
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1

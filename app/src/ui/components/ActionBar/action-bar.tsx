@@ -10,7 +10,7 @@ import {
   SLAB_SPACING_SLIDER,
   scaleToSlider,
   sliderToScale,
-} from "@/ui/constants/slab-spacing";
+} from "@/ui/utils/slab-spacing";
 import { cn } from "@/ui/utils";
 import { Hammer, Layers, X } from "lucide-react";
 import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
@@ -199,7 +199,7 @@ export function ActionBar({
             className={cn(
               `${compKey}-progress-bar`,
               isSceneBuildProgressBarFinishing &&
-                `${compKey}-progress-bar-finishing`
+              `${compKey}-progress-bar-finishing`
             )}
           />
         </div>
