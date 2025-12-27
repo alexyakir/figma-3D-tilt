@@ -31,6 +31,7 @@ Think of this as an **X-ray for design files**. It's diagnostic, not decorative.
 - **compKey Format**: `${compKey}-element-modifier` (single dashes only).
 - **Idiomatic First**: When using a framework, follow its standard patterns. Don't force a framework solution when plain code is simpler.
 - **Semantic Names**: Name by PURPOSE, not by element type.
+- **CSS Ownership**: AI provides semantic class names (empty selectors if needed). Never write styles unless explicitly asked.
 
 ## Code Philosophy
 - **Functional First**: Prefer pure functions, immutability, and declarative patterns over imperative code.
@@ -51,8 +52,8 @@ Plugin (Platform) and UI run in separate environments with no shared memory.
 ## Component Design
 1. **Self-Contained**: Co-locate implementation, types, and styles in a component folder.
 2. **Smart/Dumb Pattern**:
-   - **Smart (Orchestrators)**: Manage "what" to see (loading states, view switching, data fetching).
-   - **Dumb (Views)**: Manage "how" it looks (3D scene, UI chrome, animations).
+- **Smart (Orchestrators)**: Manage "what" to see (loading states, view switching, data fetching).
+- **Dumb (Views)**: Manage "how" it looks (3D scene, UI chrome, animations).
 3. **Stateless Default**: Push state up. Keep local state only for immediate UX feedback (e.g., hover/drag).
 4. **Flat DOM**: Avoid unnecessary wrapper divs. Example: Try to pass `className` to components instead of wrapping them just to provide the className. Every wrapper must justify its existence.
 

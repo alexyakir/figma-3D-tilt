@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useRef, useState, useMemo } from "react"
 import { SLAB_SPACING_SLIDER, sliderToScale } from "@/ui/utils/slab-spacing"
 import { identifyRedundantFigmaLayers } from "@/ui/utils/figma-layer-redundancy"
 import type { FigmaLayer } from "@/shared/types/figma-layer"
@@ -108,6 +108,15 @@ export function useFigmaSelectionSync({
     [applyFocusBehavior, isRendering3D, onAnimateSlabSpacingTo, onStopAutoRotate, postToPlugin]
   )
 
+  // Optimize: Memoize redundant IDs to avoid recalculation on render and on click
+  const redundantFigmaLayerIds = useMemo(() => {
+    if (!isRendering3D || figmaLayers.length === 0) return new Set<string>()
+    const findings = identifyRedundantFigmaLayers(figmaLayers)
+    return new Set(findings.map((finding) => finding.redundantFigmaLayerId))
+  }, [figmaLayers, isRendering3D])
+
+  const redundantLayerCount = redundantFigmaLayerIds.size
+
   const handleSelectRedundantLayers = useCallback(() => {
     if (!isRendering3D || figmaLayers.length === 0) {
       return
@@ -115,32 +124,30 @@ export function useFigmaSelectionSync({
 
     onStopAutoRotate()
 
-    const findings = identifyRedundantFigmaLayers(figmaLayers)
-    const redundantFigmaLayerIds = Array.from(
-      new Set(findings.map((finding) => finding.redundantFigmaLayerId))
-    )
+    // Reuse memoized IDs
+    const idsToSelect = Array.from(redundantFigmaLayerIds)
 
-    if (redundantFigmaLayerIds.length === 0) {
+    if (idsToSelect.length === 0) {
       setFocusedSlabIds([])
       pendingFigmaMultiSelectRef.current = null
       return
     }
 
-    setFocusedSlabIds(redundantFigmaLayerIds)
+    setFocusedSlabIds(idsToSelect)
 
     const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
     onAnimateSlabSpacingTo(maxScale, 600)
 
     pendingFigmaMultiSelectRef.current = {
-      figmaLayerIds: new Set(redundantFigmaLayerIds),
-      count: redundantFigmaLayerIds.length,
+      figmaLayerIds: new Set(idsToSelect),
+      count: idsToSelect.length,
     }
 
     postToPlugin({
       type: "select-layers",
-      payload: { figmaLayerIds: redundantFigmaLayerIds },
+      payload: { figmaLayerIds: idsToSelect },
     })
-  }, [figmaLayers, isRendering3D, onAnimateSlabSpacingTo, onStopAutoRotate, postToPlugin])
+  }, [figmaLayers.length, isRendering3D, onAnimateSlabSpacingTo, onStopAutoRotate, postToPlugin, redundantFigmaLayerIds])
 
   const handleShatter = useCallback((figmaLayerId: string) => {
     shatterNonceRef.current += 1
@@ -176,6 +183,7 @@ export function useFigmaSelectionSync({
     shatterTrigger,
     handleShatter,
     handleShatterComplete,
-    resetSelection
+    resetSelection,
+    redundantLayerCount
   }
 }

@@ -32,7 +32,10 @@ export interface ActionBarProps {
   onVisualize: () => void
   onClear: () => void
   onShatter?: (figmaLayerId: string) => void
-  onSelectRedundantLayers?: () => void
+  redundantFigmaLayers?: {
+    count: number
+    onSelect: () => void
+  }
   onSlabSpacingChange: (value: number) => void
   className?: string
 }

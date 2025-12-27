@@ -114,7 +114,7 @@ function App({ className }: { className?: string }) {
     handleShatter,
     handleShatterComplete,
     resetSelection,
-
+    redundantLayerCount
   } = useFigmaSelectionSync({
     isRendering3D,
     figmaLayers,
@@ -398,7 +398,10 @@ function App({ className }: { className?: string }) {
         onVisualize={handleVisualize}
         onClear={handleClear}
         onShatter={handleShatter}
-        onSelectRedundantLayers={handleSelectRedundantLayers}
+        redundantFigmaLayers={{
+          count: redundantLayerCount,
+          onSelect: handleSelectRedundantLayers,
+        }}
         onSlabSpacingChange={handleSlabSpacingChange}
       />
 

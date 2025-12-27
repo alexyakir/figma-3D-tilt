@@ -31,4 +31,7 @@ description: Refine project rules with diamond-grade quality - consolidate, comp
    - About HOW something behaves (principle)? → Add (justify)
 4. **Apply** (delete → merge → sharpen → add)
 5. **Sync** to both `.agent/rules/` AND `.cursor/rules/`
+   ```bash
+   cp .cursor/rules/project-rules.mdc .agent/rules/project-rules.md
+   ```
 6. **Audit**: No contradictions, no redundancy, <40 lines/file

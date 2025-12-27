@@ -19,6 +19,8 @@ import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
 import iconVisualize3DUrl from "@/ui/assets/icons/icon-visualize-3d.svg";
+import { Toggle } from "../shadcn/toggle";
+import { Badge } from "../shadcn/badge";
 
 /**
  * Tracks display:none timing for items that need to collapse from layout after fading.
@@ -46,7 +48,7 @@ export function ActionBar({
   onVisualize,
   onClear,
   onShatter,
-  onSelectRedundantLayers,
+  redundantFigmaLayers,
   onSlabSpacingChange,
   className,
 }: ActionBarProps) {
@@ -56,7 +58,7 @@ export function ActionBar({
   const isIdle = pluginViewState === "idle";
 
   const sliderVisible = isVisualizing;
-  const redundantVisible = isVisualizing && typeof onSelectRedundantLayers === "function";
+  const redundantVisible = isVisualizing && !!redundantFigmaLayers;
   const shatterVisible =
     isVisualizing &&
     typeof focusedSlabId === "string" &&
@@ -64,6 +66,10 @@ export function ActionBar({
   const clearVisible = isVisualizing;
   const visualizeVisible =
     isReady || (isVisualizing && visualizeTargetName !== null);
+
+  // Destructure for easier access
+  const redundantCount = redundantFigmaLayers?.count ?? 0;
+  const onSelectRedundant = redundantFigmaLayers?.onSelect;
 
   const displayName = useMemo(
     () =>
@@ -290,21 +296,40 @@ export function ActionBar({
           />
         </div>
 
+
         {/* Redundant layers button */}
         <div
           className={cn(
             `${compKey}-item`,
+            `${compKey}-item-toggle`,
             redundantVisible && `${compKey}-item-visible`
           )}
           style={{ display: redundant.inLayout ? undefined : "none" }}
         >
           <Tooltip>
+            {/* If disabled, we still want tooltip explaining why if possible, but for now standard behavior */}
+            {/* Toggle disabled if count is 0. */}
             <TooltipTrigger asChild>
-              <Button size="sm" variant="ghost" onClick={onSelectRedundantLayers}>
+              <Toggle
+                size="sm"
+                onClick={onSelectRedundant}
+                disabled={redundantCount === 0}
+                className={`${compKey}-redundant-toggle`}
+              >
                 <Layers className={`${compKey}-icon`} />
-              </Button>
+                {redundantCount > 0 && (
+                  <Badge
+                    variant="pimple"
+                    className={`${compKey}-redundant-badge`}
+                  />
+                )}
+              </Toggle>
             </TooltipTrigger>
-            <TooltipContent>Select Redundant Layers</TooltipContent>
+            <TooltipContent>
+              {redundantCount === 0
+                ? "No Redundant Layers"
+                : `${redundantCount} layers may be unnecessary`}
+            </TooltipContent>
           </Tooltip>
         </div>
 

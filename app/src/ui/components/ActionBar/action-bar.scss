@@ -95,6 +95,7 @@
   flex: 1;
   min-width: 100px;
   border-left: 1px solid var(--border);
+
   &:not(:last-child) {
     border-right: 1px solid var(--border);
   }
@@ -103,10 +104,7 @@
 .action-bar-loading {
   padding-left: var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x);
   padding-right: var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x);
-  width: calc(
-    var(--figma-3d-tilt-scene-build-progress-bar-track-width) +
-      (var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x) * 2)
-  );
+  width: calc(var(--figma-3d-tilt-scene-build-progress-bar-track-width) + (var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x) * 2));
 
   // Critical: apply loading layout immediately (no delayed width snap)
   transition-delay: 0ms;
@@ -124,7 +122,7 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  margin-left: 2px; 
+  margin-left: 2px;
 }
 
 .action-bar-selected-layer-name {
@@ -179,7 +177,7 @@
 }
 
 .action-bar-separator {
-  background:var(--border);
+  background: var(--border);
   width: 1px;
   height: 100%;
 }
@@ -193,3 +191,21 @@
   margin-right: 12px;
 }
 
+// .action-bar-item-toggle {
+//   position: relative;
+// }
+
+.action-bar-redundant-toggle {
+  position: relative;
+}
+
+.action-bar-item-toggle:has(~ .action-bar-item-visible) {
+  // border-right: 1px solid var(--border);
+  // padding-right: var(--figma-3d-tilt-action-bar-content-gap);
+}
+
+.action-bar-redundant-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
