@@ -34,7 +34,9 @@ export interface ActionBarProps {
   onShatter?: (figmaLayerId: string) => void
   redundantFigmaLayers?: {
     count: number
-    onSelect: () => void
+    onSelect?: () => void
+    onPrev?: () => void
+    onNext?: () => void
   }
   onSlabSpacingChange: (value: number) => void
   className?: string

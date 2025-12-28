@@ -12,15 +12,14 @@ import {
   sliderToScale,
 } from "@/ui/utils/slab-spacing";
 import { cn } from "@/ui/utils";
-import { Hammer, Layers, X } from "lucide-react";
+import { Hammer, X } from "lucide-react";
 import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
 import iconVisualize3DUrl from "@/ui/assets/icons/icon-visualize-3d.svg";
-import { Toggle } from "../shadcn/toggle";
-import { Badge } from "../shadcn/badge";
+import { RedundantSlabNav } from "./RedundantSlabNav";
 
 /**
  * Tracks display:none timing for items that need to collapse from layout after fading.
@@ -69,7 +68,6 @@ export function ActionBar({
 
   // Destructure for easier access
   const redundantCount = redundantFigmaLayers?.count ?? 0;
-  const onSelectRedundant = redundantFigmaLayers?.onSelect;
 
   const displayName = useMemo(
     () =>
@@ -260,7 +258,7 @@ export function ActionBar({
         >
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="sm" variant="ghost" onClick={onClear}>
+              <Button variant="ghost" onClick={onClear}>
                 <X className={`${compKey}-icon`} />
               </Button>
             </TooltipTrigger>
@@ -296,43 +294,6 @@ export function ActionBar({
           />
         </div>
 
-
-        {/* Redundant layers button */}
-        <div
-          className={cn(
-            `${compKey}-item`,
-            `${compKey}-item-toggle`,
-            redundantVisible && `${compKey}-item-visible`
-          )}
-          style={{ display: redundant.inLayout ? undefined : "none" }}
-        >
-          <Tooltip>
-            {/* If disabled, we still want tooltip explaining why if possible, but for now standard behavior */}
-            {/* Toggle disabled if count is 0. */}
-            <TooltipTrigger asChild>
-              <Toggle
-                size="sm"
-                onClick={onSelectRedundant}
-                disabled={redundantCount === 0}
-                className={`${compKey}-redundant-toggle`}
-              >
-                <Layers className={`${compKey}-icon`} />
-                {redundantCount > 0 && (
-                  <Badge
-                    variant="pimple"
-                    className={`${compKey}-redundant-badge`}
-                  />
-                )}
-              </Toggle>
-            </TooltipTrigger>
-            <TooltipContent>
-              {redundantCount === 0
-                ? "No Redundant Layers"
-                : `${redundantCount} layers may be unnecessary`}
-            </TooltipContent>
-          </Tooltip>
-        </div>
-
         {/* Shatter button */}
         <div
           className={cn(
@@ -344,7 +305,6 @@ export function ActionBar({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                size="sm"
                 variant="ghost"
                 onClick={() => {
                   if (!focusedSlabId) return;
@@ -358,6 +318,23 @@ export function ActionBar({
           </Tooltip>
         </div>
 
+        {/* Redundant layers nav */}
+        <div
+          className={cn(
+            `${compKey}-item`,
+            redundantVisible && `${compKey}-item-visible`
+          )}
+          style={{ display: redundant.inLayout ? undefined : "none" }}
+        >
+          <RedundantSlabNav
+            count={redundantCount}
+            onSelect={redundantFigmaLayers?.onSelect}
+            onPrev={redundantFigmaLayers?.onPrev}
+            onNext={redundantFigmaLayers?.onNext}
+            className={`${compKey}-redundant-nav`}
+          />
+        </div>
+
         {/* Visualize button */}
         <div
           className={cn(
@@ -366,7 +343,7 @@ export function ActionBar({
           )}
           style={{ display: visualize.inLayout ? undefined : "none" }}
         >
-          <Button size="sm" onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
+          <Button onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
             <img src={iconVisualize3DUrl} alt="Visualize 3D" className={`${compKey}-icon`} />
             <span className={cn(`max-w-[160px] truncate`)}>
               {visualizeTargetName

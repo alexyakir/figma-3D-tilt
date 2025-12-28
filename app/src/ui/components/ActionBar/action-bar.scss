@@ -2,9 +2,9 @@
   /* Figma 3D Tilt – ActionBar layout + motion (global CSS vars, co-located with ActionBar) */
   --figma-3d-tilt-action-bar-height: 48px;
   --figma-3d-tilt-action-bar-screen-inset: 24px;
-  --figma-3d-tilt-action-bar-padding-left: 8px;
-  --figma-3d-tilt-action-bar-padding-right: 8px;
-  --figma-3d-tilt-action-bar-content-gap: 8px;
+  --figma-3d-tilt-action-bar-padding-left: 6px;
+  --figma-3d-tilt-action-bar-padding-right: 6px;
+  --figma-3d-tilt-action-bar-content-gap: 6px;
   --figma-3d-tilt-action-bar-motion-duration: 300ms;
   --figma-3d-tilt-action-bar-motion-delay-before-resize: 200ms;
   --figma-3d-tilt-action-bar-motion-easing: cubic-bezier(0.075, 0.82, 0.165, 1);
@@ -38,7 +38,6 @@
   transition-timing-function: var(--figma-3d-tilt-action-bar-motion-easing);
   // Delay bar transitions so items can fade out first
   transition-delay: var(--figma-3d-tilt-action-bar-motion-delay-before-resize);
-  will-change: top, left, width, transform;
 }
 
 // No delay when bar is actively transitioning (expanding)
@@ -176,11 +175,11 @@
   width: calc(100% - (var(--figma-3d-tilt-action-bar-screen-inset) * 2));
 }
 
-.action-bar-separator {
-  background: var(--border);
-  width: 1px;
-  height: 100%;
-}
+// .action-bar-separator {
+//   background: var(--border);
+//   width: 1px;
+//   height: 100%;
+// }
 
 .action-bar-slider-container {
   width: 100%;
