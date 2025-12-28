@@ -18,7 +18,7 @@ const badgeVariants = cva(
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         pimple:
-          "border-transparent bg-destructive h-[7px] w-[7px] p-0"
+          "border-transparent bg-destructive h-[5.5px] w-[5.5px] p-0"
       },
     },
     defaultVariants: {
