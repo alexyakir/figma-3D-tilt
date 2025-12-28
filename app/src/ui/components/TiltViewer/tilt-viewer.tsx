@@ -36,6 +36,7 @@ import { useTiltScene } from "./use-tilt-scene"
 import { useViewportGizmo } from "./use-viewport-gizmo"
 
 export function TiltViewer({
+  className,
   figmaLayers,
   skinImageUrl,
   slabSpacingScale = 0,
@@ -524,7 +525,7 @@ export function TiltViewer({
   }, [settings, updateSpatialReference, gridBottomYPosition, autoRotateEnabled])
 
   return (
-    <div className={compKey} ref={viewerContainerRef}>
+    <div className={className ? `${compKey} ${className}` : compKey} ref={viewerContainerRef}>
       <canvas className={`${compKey}-3d-viewport`} ref={canvasRef} />
     </div>
   )

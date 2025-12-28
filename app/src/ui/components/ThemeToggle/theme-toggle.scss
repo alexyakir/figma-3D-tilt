@@ -1,6 +1,4 @@
-$compKey: "theme-toggle";
-
-.#{$compKey} {
+.theme-toggle {
   position: fixed;
   z-index: 50;
   background: var(--card);
@@ -14,4 +12,3 @@ $compKey: "theme-toggle";
   align-items: center;
   gap: 8px;
 }
-

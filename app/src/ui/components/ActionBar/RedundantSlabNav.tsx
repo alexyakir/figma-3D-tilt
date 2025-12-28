@@ -33,7 +33,7 @@ export function RedundantSlabNav({
 
   return (
     <ButtonGroup className={cn(`${compKey}`, className)}>
-      {!disabled && (
+      {count > 1 && (
         <>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -71,7 +71,7 @@ export function RedundantSlabNav({
           }
         </TooltipContent>
       </Tooltip>
-      {!disabled && (
+      {count > 1 && (
         <>
           <ButtonGroupSeparator />
           <Tooltip>

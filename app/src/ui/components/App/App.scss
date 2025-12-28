@@ -1,6 +1,4 @@
-$compKey: "figma-3d-tilt";
-
-.#{$compKey} {
+.figma-3d-tilt {
   // === LAYOUT ===
   display: flex;
   height: 100%;
@@ -13,4 +11,9 @@ $compKey: "figma-3d-tilt";
   }
 
   background-size: 8px 8px;
+}
+
+.figma-3d-tilt-viewer-hidden {
+  pointer-events: none;
+  opacity: 0;
 }

@@ -115,7 +115,16 @@ export function useFigmaSelectionSync({
     return new Set(findings.map((finding) => finding.redundantFigmaLayerId))
   }, [figmaLayers, isRendering3D])
 
+  // Stable array for traversal indexing
+  const redundantLayerIdsArray = useMemo(
+    () => Array.from(redundantFigmaLayerIds),
+    [redundantFigmaLayerIds]
+  )
+
   const redundantLayerCount = redundantFigmaLayerIds.size
+
+  // Traversal index: null = not traversing, number = current position in redundantLayerIdsArray
+  const [redundantTraversalIndex, setRedundantTraversalIndex] = useState<number | null>(null)
 
   const handleSelectRedundantLayers = useCallback(() => {
     if (!isRendering3D || figmaLayers.length === 0) {
@@ -123,9 +132,9 @@ export function useFigmaSelectionSync({
     }
 
     onStopAutoRotate()
+    setRedundantTraversalIndex(null) // Reset traversal when selecting all
 
-    // Reuse memoized IDs
-    const idsToSelect = Array.from(redundantFigmaLayerIds)
+    const idsToSelect = redundantLayerIdsArray
 
     if (idsToSelect.length === 0) {
       setFocusedSlabIds([])
@@ -147,7 +156,41 @@ export function useFigmaSelectionSync({
       type: "select-layers",
       payload: { figmaLayerIds: idsToSelect },
     })
-  }, [figmaLayers.length, isRendering3D, onAnimateSlabSpacingTo, onStopAutoRotate, postToPlugin, redundantFigmaLayerIds])
+  }, [figmaLayers.length, isRendering3D, onAnimateSlabSpacingTo, onStopAutoRotate, postToPlugin, redundantLayerIdsArray])
+
+  const handlePrevRedundantLayer = useCallback(() => {
+    if (!isRendering3D || redundantLayerIdsArray.length === 0) return
+
+    const nextIndex = redundantTraversalIndex === null || redundantTraversalIndex === 0
+      ? redundantLayerIdsArray.length - 1  // Wrap to last
+      : redundantTraversalIndex - 1
+
+    setRedundantTraversalIndex(nextIndex)
+    const figmaLayerId = redundantLayerIdsArray[nextIndex]
+    applyFocusBehavior(figmaLayerId)
+
+    postToPlugin({
+      type: "select-layer",
+      payload: { figmaLayerId },
+    })
+  }, [applyFocusBehavior, isRendering3D, postToPlugin, redundantLayerIdsArray, redundantTraversalIndex])
+
+  const handleNextRedundantLayer = useCallback(() => {
+    if (!isRendering3D || redundantLayerIdsArray.length === 0) return
+
+    const nextIndex = redundantTraversalIndex === null
+      ? 0  // Start at first
+      : (redundantTraversalIndex + 1) % redundantLayerIdsArray.length  // Wrap to first
+
+    setRedundantTraversalIndex(nextIndex)
+    const figmaLayerId = redundantLayerIdsArray[nextIndex]
+    applyFocusBehavior(figmaLayerId)
+
+    postToPlugin({
+      type: "select-layer",
+      payload: { figmaLayerId },
+    })
+  }, [applyFocusBehavior, isRendering3D, postToPlugin, redundantLayerIdsArray, redundantTraversalIndex])
 
   const handleShatter = useCallback((figmaLayerId: string) => {
     shatterNonceRef.current += 1
@@ -168,6 +211,7 @@ export function useFigmaSelectionSync({
     setFocusedSlabIds([])
     setShatteredFigmaLayerIds(new Set())
     setShatterTrigger(null)
+    setRedundantTraversalIndex(null)
     pendingFigmaMultiSelectRef.current = null
   }, [])
 
@@ -184,6 +228,8 @@ export function useFigmaSelectionSync({
     handleShatter,
     handleShatterComplete,
     resetSelection,
-    redundantLayerCount
+    redundantLayerCount,
+    handlePrevRedundantLayer,
+    handleNextRedundantLayer
   }
 }

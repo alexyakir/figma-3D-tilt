@@ -5,6 +5,7 @@ import { ThemeToggle } from "../ThemeToggle" // Sibling in components
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon" // Up one level to utils
 import type { PluginNotification, PluginRequest } from "../../../shared/messages" // Up shared
 import type { FigmaLayer, FigmaLayerIconInfo } from "../../../shared/types/figma-layer" // Up shared
+import { appKey } from "./app-key"
 import "./app.scss"
 import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
 import { useSlabSpacingController } from "./use-slab-spacing-controller"
@@ -13,7 +14,7 @@ import { useFigmaSelectionSync } from "./use-figma-selection-sync"
 
 import { useSystemPrefersDark } from "../../utils/use-system-prefers-dark"
 
-function App({ className }: { className?: string }) {
+function App() {
   const prefersDark = useSystemPrefersDark()
 
   useEffect(() => {
@@ -114,7 +115,9 @@ function App({ className }: { className?: string }) {
     handleShatter,
     handleShatterComplete,
     resetSelection,
-    redundantLayerCount
+    redundantLayerCount,
+    handlePrevRedundantLayer,
+    handleNextRedundantLayer
   } = useFigmaSelectionSync({
     isRendering3D,
     figmaLayers,
@@ -385,7 +388,7 @@ function App({ className }: { className?: string }) {
     : null
 
   return (
-    <div className={className ?? ""}>
+    <div className={appKey}>
       <ThemeToggle />
       <ActionBar
         pluginViewState={pluginViewState}
@@ -401,27 +404,28 @@ function App({ className }: { className?: string }) {
         redundantFigmaLayers={{
           count: redundantLayerCount,
           onSelect: handleSelectRedundantLayers,
+          onPrev: handlePrevRedundantLayer,
+          onNext: handleNextRedundantLayer,
         }}
         onSlabSpacingChange={handleSlabSpacingChange}
       />
 
       {shouldRender3D && (
-        <div className={pluginViewState === "loading" ? "pointer-events-none opacity-0" : ""}>
-          <TiltViewer
-            figmaLayers={figmaLayers}
-            selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
-            skinImageUrl={skinImageUrl}
-            slabSpacingScale={slabSpacingScale}
-            focusedSlabIds={focusedSlabIds}
-            onFigmaLayerSelect={handleFigmaLayerSelect}
-            onSceneReady={handleSceneReady}
-            onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}
-            introNonce={tiltIntroNonce}
-            autoRotateEnabled={autoRotateEnabled}
-            shatterTrigger={shatterTrigger}
-            onShatterComplete={handleShatterComplete}
-          />
-        </div>
+        <TiltViewer
+          className={pluginViewState === "loading" ? "figma-3d-tilt-viewer-hidden" : undefined}
+          figmaLayers={figmaLayers}
+          selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
+          skinImageUrl={skinImageUrl}
+          slabSpacingScale={slabSpacingScale}
+          focusedSlabIds={focusedSlabIds}
+          onFigmaLayerSelect={handleFigmaLayerSelect}
+          onSceneReady={handleSceneReady}
+          onSceneBuildProgressBarPercent={handleSceneBuildProgressBarPercent}
+          introNonce={tiltIntroNonce}
+          autoRotateEnabled={autoRotateEnabled}
+          shatterTrigger={shatterTrigger}
+          onShatterComplete={handleShatterComplete}
+        />
       )}
     </div>
   )
