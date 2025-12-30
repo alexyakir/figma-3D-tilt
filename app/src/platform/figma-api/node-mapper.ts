@@ -97,12 +97,12 @@ function extractRenderBounds(figmaNode: SceneNode): Rect | null {
   if (figmaNode.absoluteBoundingBox) {
     return figmaNode.absoluteBoundingBox
   }
-  
+
   // Fallback to absoluteRenderBounds if absoluteBoundingBox is not available
   if ("absoluteRenderBounds" in figmaNode && figmaNode.absoluteRenderBounds) {
     return figmaNode.absoluteRenderBounds
   }
-  
+
   return null
 }
 
@@ -568,7 +568,7 @@ function applySmartPaintOrderPacking(layers: FigmaLayer[]): void {
     for (let previousIndex = 0; previousIndex < index; previousIndex += 1) {
       const previous = layers[previousIndex]
       const previousSlot = slotById.get(previous.id)
-      
+
       if (typeof previousSlot !== "number") {
         continue
       }

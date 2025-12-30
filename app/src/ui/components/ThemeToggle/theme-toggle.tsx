@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 import { Switch } from "../shadcn/switch"
 import { compKey } from "./comp-key"
 import "./theme-toggle.scss"
-import { cn } from "@/ui/utils"
+import { cn } from "@/ui/utils/cn"
 
 const subscribeToDarkClass = (callback: () => void) => {
   const observer = new MutationObserver(callback)
@@ -17,7 +17,7 @@ export function ThemeToggle() {
   const isDark = useSyncExternalStore(subscribeToDarkClass, getHasDarkClass)
 
   const handleToggle = (checked: boolean) => {
-  document.documentElement.classList.toggle("dark", checked)
+    document.documentElement.classList.toggle("dark", checked)
   }
 
   return (

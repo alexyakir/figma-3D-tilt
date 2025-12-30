@@ -39,5 +39,6 @@ export interface ActionBarProps {
     onNext?: () => void
   }
   onSlabSpacingChange: (value: number) => void
+  isShatterPending?: boolean
   className?: string
 }

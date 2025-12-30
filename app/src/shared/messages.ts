@@ -42,10 +42,24 @@ export type SkinImageNotification = {
   }
 }
 
+/**
+ * Plugin → UI: Result of a shatter layer request.
+ */
+export type ShatterResultNotification = {
+  type: "shatter-result"
+  payload: {
+    status: "success" | "rejected"
+    figmaLayerId: string
+    reason?: "inside-instance"
+  }
+}
+
+
 export type PluginNotification =
   | FigmaSelectionChangedNotification
   | FigmaLayerTreeNotification
   | SkinImageNotification
+  | ShatterResultNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 
@@ -99,6 +113,17 @@ export type FigmaClearSceneRequest = {
   type: "clear-scene"
 }
 
+/**
+ * UI → Plugin: Request to shatter (ungroup or remove) a layer.
+ */
+export type ShatterLayerRequest = {
+  type: "shatter-layer"
+  payload: {
+    figmaLayerId: string
+    intent: "ungroup" | "remove"
+  }
+}
+
 export type PluginRequest =
   | UiReadyRequest
   | FigmaComputeLayersRequest
@@ -106,3 +131,5 @@ export type PluginRequest =
   | FigmaSelectLayersRequest
   | PluginViewerStateRequest
   | FigmaClearSceneRequest
+  | ShatterLayerRequest
+

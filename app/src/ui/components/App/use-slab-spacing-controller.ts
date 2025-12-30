@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react"
 import { DEFAULT_SLAB_SPACING_SCALE } from "@/ui/utils/slab-spacing"
 
+
 export function useSlabSpacingController() {
   const [slabSpacingScale, setSlabSpacingScale] = useState<number>(DEFAULT_SLAB_SPACING_SCALE)
   const pendingSlabSpacingScaleRef = useRef<number>(DEFAULT_SLAB_SPACING_SCALE)

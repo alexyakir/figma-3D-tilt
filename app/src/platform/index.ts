@@ -8,6 +8,7 @@ import {
   selectFigmaLayerById,
   selectFigmaLayersById,
   setTiltViewerRenderState,
+  shatterFigmaLayer,
 } from "./figma-api/selection-manager"
 
 figma.showUI(ui, { width: 800, height: 600 })
@@ -46,6 +47,14 @@ figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
 
   if (pluginMessage.type === "tilt-viewer-state") {
     setTiltViewerRenderState(pluginMessage.payload.isRendering3D)
+    return
+  }
+
+  if (pluginMessage.type === "shatter-layer") {
+    await shatterFigmaLayer(
+      pluginMessage.payload.figmaLayerId,
+      pluginMessage.payload.intent
+    )
     return
   }
 }

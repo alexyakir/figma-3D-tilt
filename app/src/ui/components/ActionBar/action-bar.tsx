@@ -11,8 +11,9 @@ import {
   scaleToSlider,
   sliderToScale,
 } from "@/ui/utils/slab-spacing";
-import { cn } from "@/ui/utils";
+import { cn } from "@/ui/utils/cn";
 import { Hammer, X } from "lucide-react";
+import { Spinner } from "@/ui/components/shadcn/spinner";
 import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
@@ -49,6 +50,7 @@ export function ActionBar({
   onShatter,
   redundantFigmaLayers,
   onSlabSpacingChange,
+  isShatterPending = false,
   className,
 }: ActionBarProps) {
   const isVisualizing = pluginViewState === "visualizing";
@@ -281,6 +283,7 @@ export function ActionBar({
             max={SLAB_SPACING_SLIDER.max}
             step={SLAB_SPACING_SLIDER.step}
             value={[scaleToSlider(slabSpacingScale)]}
+            disabled={isShatterPending}
             onValueChange={(v) =>
               typeof v?.[0] === "number" &&
               onSlabSpacingChange(sliderToScale(v[0]))
@@ -306,15 +309,22 @@ export function ActionBar({
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
+                disabled={isShatterPending}
                 onClick={() => {
-                  if (!focusedSlabId) return;
+                  if (!focusedSlabId || isShatterPending) return;
                   onShatter?.(focusedSlabId);
                 }}
               >
-                <Hammer className={`${compKey}-icon`} />
+                {isShatterPending ? (
+                  <Spinner className={`${compKey}-icon`} />
+                ) : (
+                  <Hammer className={`${compKey}-icon`} />
+                )}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Shatter Slab</TooltipContent>
+            <TooltipContent>
+              {isShatterPending ? "Shattering..." : "Shatter Slab"}
+            </TooltipContent>
           </Tooltip>
         </div>
 
@@ -334,6 +344,8 @@ export function ActionBar({
             className={`${compKey}-redundant-nav`}
           />
         </div>
+
+
 
         {/* Visualize button */}
         <div

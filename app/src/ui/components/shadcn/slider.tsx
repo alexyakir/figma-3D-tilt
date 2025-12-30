@@ -1,6 +1,6 @@
 import * as React from "react"
 import * as SliderPrimitive from "@radix-ui/react-slider"
-import { cn } from "@/ui/utils"
+import { cn } from "@/ui/utils/cn"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/shadcn/tooltip"
 
 export type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {

@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/ui/components/shadcn/tooltip";
-import { cn } from "@/ui/utils";
+import { cn } from "@/ui/utils/cn";
 import { ArrowLeftIcon, ArrowRightIcon, Layers } from "lucide-react";
 import { Badge } from "../shadcn/badge";
 
@@ -60,7 +60,7 @@ export function RedundantSlabNav({
             className={cn(`${compKey}-select-btn disabled:hover:text-success disabled:hover:opacity-100 relative`)}
             size="icon"
           >
-            {count > 0 ? <Layers /> : <Layers />}
+            <Layers />
             {(count > 0) && <Badge variant="pimple" className={cn(`${compKey}-badge absolute top-[6px] right-[6px]`)} />}
           </Button>
         </TooltipTrigger>

@@ -143,7 +143,7 @@ export function useFigmaLayerSlabs({
       const boxColor = hasFill
         ? new Color(figmaLayer.baseColor!.r, figmaLayer.baseColor!.g, figmaLayer.baseColor!.b)
         : new Color(settings.noFillFigmaLayerColor)
-      
+
       const baseOpacity = hasFill ? settings.surfaceOpacity : settings.noFillFigmaLayerOpacity
 
       const boxGeometry = new BoxGeometry(width, height, slabThickness)
@@ -157,11 +157,11 @@ export function useFigmaLayerSlabs({
 
       // Add Border (Bounding Box) using standard LineSegments
       const borderGeometry = new EdgesGeometry(boxGeometry)
-      const borderMaterial = new LineBasicMaterial({ 
+      const borderMaterial = new LineBasicMaterial({
         color: defaultBorderColor
       })
       const borderMesh = new LineSegments(borderGeometry, borderMaterial)
-      borderMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
+      borderMesh.raycast = () => { } // Disable raycast so it doesn't block hover/click on box
       boxMesh.add(borderMesh)
 
       // Create icons on multiple faces (top, left, right)
@@ -172,11 +172,11 @@ export function useFigmaLayerSlabs({
         iconTexture = sharedTextureLoader.load(icons.base)
         textureCache.set(icons.base, iconTexture)
       }
-      
+
       // Size icons proportionally to each face (with max cap)
       const maxIconSize = 16
       const iconPadding = 0.7  // 70% of face dimension
-      
+
       // Top face: width × slabThickness (XZ plane)
       const topIconSize = Math.min(width, slabThickness, maxIconSize) * iconPadding
       // Side faces: height × slabThickness (YZ plane)  
@@ -184,13 +184,13 @@ export function useFigmaLayerSlabs({
 
       // Face configurations: centered on each face
       const faces = [
-        { 
+        {
           name: "top",
           size: topIconSize,
           pos: [0, height / 2 + 0.1, 0],  // Centered on top face
           rot: [-Math.PI / 2, 0, 0],
         },
-        { 
+        {
           name: "bottom",
           size: topIconSize,
           pos: [0, -height / 2 - 0.1, 0],  // Centered on bottom face
@@ -203,7 +203,7 @@ export function useFigmaLayerSlabs({
           rot: [0, -Math.PI / 2, 0],
         },
         {
-          name: "right", 
+          name: "right",
           size: sideIconSize,
           pos: [width / 2 + 0.1, 0, 0],   // Centered on right face
           rot: [0, Math.PI / 2, 0],
@@ -220,7 +220,7 @@ export function useFigmaLayerSlabs({
         iconMesh.position.set(face.pos[0], face.pos[1], face.pos[2])
         iconMesh.rotation.set(face.rot[0], face.rot[1], face.rot[2])
         iconMesh.userData.iconFace = face.name
-        iconMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
+        iconMesh.raycast = () => { } // Disable raycast so it doesn't block hover/click on box
         boxMesh.add(iconMesh)
 
         // Add absolute position overlay if present
@@ -245,7 +245,7 @@ export function useFigmaLayerSlabs({
           overlayMesh.rotation.copy(iconMesh.rotation)
           overlayMesh.userData.iconFace = face.name
           overlayMesh.userData.isOverlay = true
-          overlayMesh.raycast = () => {} // Disable raycast so it doesn't block hover/click on box
+          overlayMesh.raycast = () => { } // Disable raycast so it doesn't block hover/click on box
           boxMesh.add(overlayMesh)
         }
       }
@@ -278,7 +278,7 @@ export function useFigmaLayerSlabs({
         planeMesh = new Mesh(planeGeometry, planeMaterial)
         planeMesh.layers.enable(1)
         planeMesh.visible = false
-        
+
         planeMesh.position.set(
           centerPositionXY.x,
           centerPositionXY.y,
@@ -592,7 +592,7 @@ export function useFigmaLayerSlabs({
           if (!face || !(child instanceof Mesh)) return
 
           const mat = child.material as MeshBasicMaterial
-          
+
           if (isCollapsed) {
             mat.opacity = 0
             mat.visible = false
@@ -624,7 +624,7 @@ function createFragmentedPlaneGeometry(
   figmaBounds: FigmaCanvasBounds
 ): BufferGeometry {
   const geometry = new BufferGeometry()
-  
+
   const vertices: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
@@ -650,7 +650,7 @@ function createFragmentedPlaneGeometry(
 
     const x0 = dxLeft
     const x1 = dxRight
-    const y0 = -dyTop    
+    const y0 = -dyTop
     const y1 = -dyBottom
 
     vertices.push(x0, y0, 0)
@@ -662,7 +662,7 @@ function createFragmentedPlaneGeometry(
     const u1 = (rRight - minX) / safeWidth
     const v0 = 1 - (rTop - minY) / safeHeight
     const v1 = 1 - (rBottom - minY) / safeHeight
-    
+
     uvs.push(u0, v0)
     uvs.push(u1, v0)
     uvs.push(u0, v1)
@@ -686,12 +686,12 @@ function createFragmentedPlaneGeometry(
 
 function subtractRect(r1: Rect, r2: Rect): Rect[] {
   if (r1.x >= r2.x + r2.width || r1.x + r1.width <= r2.x ||
-      r1.y >= r2.y + r2.height || r1.y + r1.height <= r2.y) {
+    r1.y >= r2.y + r2.height || r1.y + r1.height <= r2.y) {
     return [r1]
   }
 
   const res: Rect[] = []
-  
+
   if (r1.y < r2.y) {
     res.push({
       x: r1.x,
@@ -700,7 +700,7 @@ function subtractRect(r1: Rect, r2: Rect): Rect[] {
       height: r2.y - r1.y
     })
   }
-  
+
   if (r1.y + r1.height > r2.y + r2.height) {
     res.push({
       x: r1.x,
@@ -709,10 +709,10 @@ function subtractRect(r1: Rect, r2: Rect): Rect[] {
       height: (r1.y + r1.height) - (r2.y + r2.height)
     })
   }
-  
+
   const y1 = Math.max(r1.y, r2.y)
   const y2 = Math.min(r1.y + r1.height, r2.y + r2.height)
-  
+
   if (r1.x < r2.x) {
     res.push({
       x: r1.x,
@@ -721,7 +721,7 @@ function subtractRect(r1: Rect, r2: Rect): Rect[] {
       height: y2 - y1
     })
   }
-  
+
   if (r1.x + r1.width > r2.x + r2.width) {
     res.push({
       x: r2.x + r2.width,
@@ -730,7 +730,7 @@ function subtractRect(r1: Rect, r2: Rect): Rect[] {
       height: y2 - y1
     })
   }
-  
+
   return res
 }
 

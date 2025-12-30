@@ -112,8 +112,10 @@ function App() {
     applyFocusBehavior,
     pendingFigmaMultiSelectRef,
     shatterTrigger,
+    isShatterPending,
     handleShatter,
     handleShatterComplete,
+    handleShatterResult,
     resetSelection,
     redundantLayerCount,
     handlePrevRedundantLayer,
@@ -222,11 +224,26 @@ function App() {
         setPluginViewState("loading")
         return
       }
+
+      // Handle shatter result notification
+      if (msg.type === "shatter-result") {
+        const { status, reason } = msg.payload
+        handleShatterResult(status, reason)
+
+        if (status === "success") {
+          // Re-compute layer tree to refresh visualization after shatter
+          postToPlugin({ type: "compute-layers" })
+        }
+        // TODO: On rejection, could trigger camera shake here
+        return
+      }
+
+
     }
 
     window.addEventListener("message", handleMessage)
     return () => window.removeEventListener("message", handleMessage)
-  }, [pluginViewState, setSlabSpacingScaleImmediate, stopAutoRotate, visualizedRoot, applyFocusBehavior, focusedSlabIds, pendingFigmaMultiSelectRef, resetSelection])
+  }, [pluginViewState, setSlabSpacingScaleImmediate, stopAutoRotate, visualizedRoot, applyFocusBehavior, focusedSlabIds, pendingFigmaMultiSelectRef, resetSelection, handleShatterResult, postToPlugin])
 
   // Cleanup object URLs on unmount
   useEffect(() => {
@@ -408,6 +425,7 @@ function App() {
           onNext: handleNextRedundantLayer,
         }}
         onSlabSpacingChange={handleSlabSpacingChange}
+        isShatterPending={isShatterPending}
       />
 
       {shouldRender3D && (
