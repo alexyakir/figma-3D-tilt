@@ -1,19 +1,23 @@
 Draw Conclusions and Update Rules
 
-You are running inside Cursor. Your job is to keep the repo's existing `.cursor/rules/*.mdc` aligned with what we've actually learned from AI chats.
+You are running inside Cursor. Your job is to keep the repo's existing rules aligned with what we've actually learned from AI chats.
+
+**Crucial**: To maintain compatibility between Cursor and Antigravity, you MUST update rules in BOTH locations:
+1. `.cursor/rules/*.mdc` (for Cursor)
+2. `.agent/rules/*.md` (for Antigravity)
+
+Both directories should contain identical content for files with matching names.
 
 #### Goal
-Extract shared principles, stable decisions, and recurring mistakes from AI chats, then update `.cursor/rules/` so the rules stay current, consistent, and useful.
+Extract shared principles, stable decisions, and recurring mistakes from AI chats, then update both rule directories so they stay current, consistent, and useful.
 
 #### Inputs you must scan (every time)
-1. **The current chat** (primary source): The conversation this command was invoked from. This is typically a just-completed productive session the user wants to preserve.
+1. **The current chat** (primary source): The conversation this command was invoked from.
 2. **Recent prior chats** (if available in context): Other AI chats from this Cursor session that add supporting evidence.
-3. **All current `.cursor/rules/*.mdc`**: The existing rules to reconcile against.
-
-The current chat is always available—proceed with at least that. Prior chats add context but are not required. If only the current chat is available, extract what you can from it.
+3. **All current rules**: Read from \`.cursor/rules/project-vision.mdc\`, \`architecture.mdc\`, and \`coding-standards.mdc\`.
 
 #### Hard constraints
-- No new files of any kind. Only modify existing `.cursor/rules/*.mdc`.
+- No new files of any kind. Only modify existing files in `.cursor/rules/*.mdc` and `.agent/rules/*.md`.
 - Implementation-free rule text only: simple, fluent human language. No code. No repo-specific incidents. No long examples.
 - Prefer general, durable guidance over one-off details.
 - Keep the rule set shorter over time, not longer: merge, compress, and delete redundancy.
@@ -30,29 +34,20 @@ The current chat is always available—proceed with at least that. Prior chats a
 #### How to update rules (required behavior)
 1. Read all `.cursor/rules/*.mdc`.
 2. Derive a concise set of “current conclusions” from the recent chats.
-3. Reconcile conflicts:
-   - When two rules conflict, choose one direction and rewrite the rules so they are consistent.
-   - Remove “half-rules” that create ambiguity (anything that says both “do X” and “do not do X” without a clear decision criterion).
-4. Apply edits to `.cursor/rules/` with these priorities:
+3. Reconcile conflicts.
+4. Apply edits to BOTH `.cursor/rules/*.mdc` AND `.agent/rules/*.md` with these priorities:
    - Edit/replace existing text instead of adding.
-   - Delete content that is redundant, outdated, or contradicted by the new conclusions.
-   - If something is still valuable but too specific, generalize it.
-   - Only add a new subsection if no appropriate section exists anywhere (still no new files).
-5. Final pass:
-   - Deduplicate repeated guidance across files.
-   - Ensure each rule has clear “do/don’t” and decision criteria.
-   - Ensure the set is internally consistent and stays useful long-term.
+4. Apply edits to `.agent/rules/*.md` ONLY.
+5. **Run Sync Script**: Execute `./scripts/sync-rules.sh` to automatically update `.cursor/rules/`.
+   - Verify the script output confirms sync.
+6. Final pass: ensure consistency and brevity.
 
 #### Output requirements (in this order)
-1. **Conclusions from this session** (condensed): 5–12 bullets summarizing what was learned from the current chat (and prior chats if available).
-2. **Contradictions and obsolete rules found**:
-   - What conflicted or became irrelevant
-   - What will be removed or rewritten
-   - What the final direction is (briefly)
-3. **Planned edits to `.cursor/rules/`**:
-   - For each file: which sections will change and whether it's add/rewrite/delete (plain language).
-4. Apply the edits directly (no new files).
-5. **Sync check**: confirm the resulting rules are shorter or equal in total size, deduped, and non-contradictory.
+1. **Conclusions from this session** (condensed): 5–12 bullets summarizing what was learned from the current chat.
+2. **Contradictions and obsolete rules found**.
+3. **Planned edits to BOTH rule directories**.
+4. Apply the edits directly.
+5. **Sync check**: confirm the resulting rules are shorter or equal in total size, deduped, and non-contradictory. Confirm both directories are in sync.
 
 If no conclusions are rule-worthy (e.g., the chat was just a simple bug fix with no generalizable lessons), say so and skip the edits.
 

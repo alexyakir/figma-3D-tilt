@@ -2,9 +2,9 @@
   /* Figma 3D Tilt – ActionBar layout + motion (global CSS vars, co-located with ActionBar) */
   --figma-3d-tilt-action-bar-height: 48px;
   --figma-3d-tilt-action-bar-screen-inset: 24px;
-  --figma-3d-tilt-action-bar-padding-left: 8px;
-  --figma-3d-tilt-action-bar-padding-right: 8px;
-  --figma-3d-tilt-action-bar-content-gap: 8px;
+  --figma-3d-tilt-action-bar-padding-left: 6px;
+  --figma-3d-tilt-action-bar-padding-right: 6px;
+  --figma-3d-tilt-action-bar-content-gap: 6px;
   --figma-3d-tilt-action-bar-motion-duration: 300ms;
   --figma-3d-tilt-action-bar-motion-delay-before-resize: 200ms;
   --figma-3d-tilt-action-bar-motion-easing: cubic-bezier(0.075, 0.82, 0.165, 1);
@@ -38,7 +38,6 @@
   transition-timing-function: var(--figma-3d-tilt-action-bar-motion-easing);
   // Delay bar transitions so items can fade out first
   transition-delay: var(--figma-3d-tilt-action-bar-motion-delay-before-resize);
-  will-change: top, left, width, transform;
 }
 
 // No delay when bar is actively transitioning (expanding)
@@ -95,6 +94,7 @@
   flex: 1;
   min-width: 100px;
   border-left: 1px solid var(--border);
+
   &:not(:last-child) {
     border-right: 1px solid var(--border);
   }
@@ -103,10 +103,7 @@
 .action-bar-loading {
   padding-left: var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x);
   padding-right: var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x);
-  width: calc(
-    var(--figma-3d-tilt-scene-build-progress-bar-track-width) +
-      (var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x) * 2)
-  );
+  width: calc(var(--figma-3d-tilt-scene-build-progress-bar-track-width) + (var(--figma-3d-tilt-scene-build-progress-bar-loading-padding-x) * 2));
 
   // Critical: apply loading layout immediately (no delayed width snap)
   transition-delay: 0ms;
@@ -124,7 +121,7 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  margin-left: 2px; 
+  margin-left: 4px;
 }
 
 .action-bar-selected-layer-name {
@@ -178,11 +175,11 @@
   width: calc(100% - (var(--figma-3d-tilt-action-bar-screen-inset) * 2));
 }
 
-.action-bar-separator {
-  background:var(--border);
-  width: 1px;
-  height: 100%;
-}
+// .action-bar-separator {
+//   background: var(--border);
+//   width: 1px;
+//   height: 100%;
+// }
 
 .action-bar-slider-container {
   width: 100%;
@@ -193,3 +190,21 @@
   margin-right: 12px;
 }
 
+// .action-bar-item-toggle {
+//   position: relative;
+// }
+
+.action-bar-redundant-toggle {
+  position: relative;
+}
+
+.action-bar-item-toggle:has(~ .action-bar-item-visible) {
+  // border-right: 1px solid var(--border);
+  // padding-right: var(--figma-3d-tilt-action-bar-content-gap);
+}
+
+.action-bar-redundant-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}

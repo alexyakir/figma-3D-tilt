@@ -42,10 +42,24 @@ export type SkinImageNotification = {
   }
 }
 
+/**
+ * Plugin → UI: Result of a shatter layer request.
+ */
+export type ShatterResultNotification = {
+  type: "shatter-result"
+  payload: {
+    status: "success" | "rejected"
+    figmaLayerId: string
+    reason?: "inside-instance"
+  }
+}
+
+
 export type PluginNotification =
   | FigmaSelectionChangedNotification
   | FigmaLayerTreeNotification
   | SkinImageNotification
+  | ShatterResultNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 
@@ -66,7 +80,7 @@ export type FigmaComputeLayersRequest = {
 }
 
 /**
- * Focus a specific layer in Figma canvas.
+ * Select a specific layer in Figma canvas.
  * Only valid when TiltViewer is active and layer is within cached structure.
  */
 export type FigmaSelectLayerRequest = {
@@ -75,7 +89,7 @@ export type FigmaSelectLayerRequest = {
 }
 
 /**
- * Focus multiple layers in Figma canvas.
+ * Select multiple layers in Figma canvas.
  * Only valid when TiltViewer is active and layers are within cached structure.
  */
 export type FigmaSelectLayersRequest = {
@@ -99,6 +113,17 @@ export type FigmaClearSceneRequest = {
   type: "clear-scene"
 }
 
+/**
+ * UI → Plugin: Request to shatter (ungroup or remove) a layer.
+ */
+export type ShatterLayerRequest = {
+  type: "shatter-layer"
+  payload: {
+    figmaLayerId: string
+    intent: "ungroup" | "remove"
+  }
+}
+
 export type PluginRequest =
   | UiReadyRequest
   | FigmaComputeLayersRequest
@@ -106,3 +131,5 @@ export type PluginRequest =
   | FigmaSelectLayersRequest
   | PluginViewerStateRequest
   | FigmaClearSceneRequest
+  | ShatterLayerRequest
+

@@ -10,15 +10,17 @@ import {
   SLAB_SPACING_SLIDER,
   scaleToSlider,
   sliderToScale,
-} from "@/ui/constants/slab-spacing";
-import { cn } from "@/ui/utils";
-import { Hammer, Layers, X } from "lucide-react";
+} from "@/ui/utils/slab-spacing";
+import { cn } from "@/ui/utils/cn";
+import { Hammer, X } from "lucide-react";
+import { Spinner } from "@/ui/components/shadcn/spinner";
 import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
 import iconVisualize3DUrl from "@/ui/assets/icons/icon-visualize-3d.svg";
+import { RedundantSlabNav } from "./RedundantSlabNav";
 
 /**
  * Tracks display:none timing for items that need to collapse from layout after fading.
@@ -39,15 +41,16 @@ export function ActionBar({
   pluginViewState,
   currentIndicator,
   visualizeTargetName,
-  focusedFigmaLayerId,
+  focusedSlabId,
   slabSpacingScale,
   sceneBuildProgressBarPercent,
   isSceneBuildProgressBarFinishing,
   onVisualize,
   onClear,
   onShatter,
-  onSelectRedundantLayers,
+  redundantFigmaLayers,
   onSlabSpacingChange,
+  isShatterPending = false,
   className,
 }: ActionBarProps) {
   const isVisualizing = pluginViewState === "visualizing";
@@ -56,14 +59,17 @@ export function ActionBar({
   const isIdle = pluginViewState === "idle";
 
   const sliderVisible = isVisualizing;
-  const redundantVisible = isVisualizing && typeof onSelectRedundantLayers === "function";
+  const redundantVisible = isVisualizing && !!redundantFigmaLayers;
   const shatterVisible =
     isVisualizing &&
-    typeof focusedFigmaLayerId === "string" &&
-    focusedFigmaLayerId.length > 0;
+    typeof focusedSlabId === "string" &&
+    focusedSlabId.length > 0;
   const clearVisible = isVisualizing;
   const visualizeVisible =
     isReady || (isVisualizing && visualizeTargetName !== null);
+
+  // Destructure for easier access
+  const redundantCount = redundantFigmaLayers?.count ?? 0;
 
   const displayName = useMemo(
     () =>
@@ -199,7 +205,7 @@ export function ActionBar({
             className={cn(
               `${compKey}-progress-bar`,
               isSceneBuildProgressBarFinishing &&
-                `${compKey}-progress-bar-finishing`
+              `${compKey}-progress-bar-finishing`
             )}
           />
         </div>
@@ -254,7 +260,7 @@ export function ActionBar({
         >
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="sm" variant="ghost" onClick={onClear}>
+              <Button variant="ghost" onClick={onClear}>
                 <X className={`${compKey}-icon`} />
               </Button>
             </TooltipTrigger>
@@ -277,6 +283,7 @@ export function ActionBar({
             max={SLAB_SPACING_SLIDER.max}
             step={SLAB_SPACING_SLIDER.step}
             value={[scaleToSlider(slabSpacingScale)]}
+            disabled={isShatterPending}
             onValueChange={(v) =>
               typeof v?.[0] === "number" &&
               onSlabSpacingChange(sliderToScale(v[0]))
@@ -290,24 +297,6 @@ export function ActionBar({
           />
         </div>
 
-        {/* Redundant layers button */}
-        <div
-          className={cn(
-            `${compKey}-item`,
-            redundantVisible && `${compKey}-item-visible`
-          )}
-          style={{ display: redundant.inLayout ? undefined : "none" }}
-        >
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button size="sm" variant="ghost" onClick={onSelectRedundantLayers}>
-                <Layers className={`${compKey}-icon`} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Select Redundant Layers</TooltipContent>
-          </Tooltip>
-        </div>
-
         {/* Shatter button */}
         <div
           className={cn(
@@ -319,19 +308,44 @@ export function ActionBar({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                size="sm"
                 variant="ghost"
+                disabled={isShatterPending}
                 onClick={() => {
-                  if (!focusedFigmaLayerId) return;
-                  onShatter?.(focusedFigmaLayerId);
+                  if (!focusedSlabId || isShatterPending) return;
+                  onShatter?.(focusedSlabId);
                 }}
               >
-                <Hammer className={`${compKey}-icon`} />
+                {isShatterPending ? (
+                  <Spinner className={`${compKey}-icon`} />
+                ) : (
+                  <Hammer className={`${compKey}-icon`} />
+                )}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Shatter Slab</TooltipContent>
+            <TooltipContent>
+              {isShatterPending ? "Shattering..." : "Shatter Slab"}
+            </TooltipContent>
           </Tooltip>
         </div>
+
+        {/* Redundant layers nav */}
+        <div
+          className={cn(
+            `${compKey}-item`,
+            redundantVisible && `${compKey}-item-visible`
+          )}
+          style={{ display: redundant.inLayout ? undefined : "none" }}
+        >
+          <RedundantSlabNav
+            count={redundantCount}
+            onSelect={redundantFigmaLayers?.onSelect}
+            onPrev={redundantFigmaLayers?.onPrev}
+            onNext={redundantFigmaLayers?.onNext}
+            className={`${compKey}-redundant-nav`}
+          />
+        </div>
+
+
 
         {/* Visualize button */}
         <div
@@ -341,7 +355,7 @@ export function ActionBar({
           )}
           style={{ display: visualize.inLayout ? undefined : "none" }}
         >
-          <Button size="sm" onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
+          <Button onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
             <img src={iconVisualize3DUrl} alt="Visualize 3D" className={`${compKey}-icon`} />
             <span className={cn(`max-w-[160px] truncate`)}>
               {visualizeTargetName

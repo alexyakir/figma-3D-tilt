@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { cn } from "@/ui/utils"
+import { cn } from "@/ui/utils/cn"
 import { Label } from "@/ui/components/shadcn/label"
 import { Separator } from "@/ui/components/shadcn/separator"
 

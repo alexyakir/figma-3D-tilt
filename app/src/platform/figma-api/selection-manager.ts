@@ -1,6 +1,7 @@
 import type {
   FigmaLayerTreeNotification,
   FigmaSelectionChangedNotification,
+  ShatterResultNotification,
   SkinImageNotification,
 } from "../../shared/messages"
 import type { FigmaLayer } from "../../shared/types/figma-layer"
@@ -52,6 +53,8 @@ export function initializeSelectionListener() {
     sendLightweightSelectionNotification()
   })
 }
+
+
 
 /**
  * Called when UI is ready - sends current selection state.
@@ -212,3 +215,104 @@ async function sendSkinImage(rootFigmaNode: SceneNode | undefined) {
     } as SkinImageNotification)
   }
 }
+
+/**
+ * Checks if a node is inside a component instance by walking up parent chain.
+ * Returns true if any ancestor is an INSTANCE node.
+ */
+function isFigmaNodeInsideInstance(node: SceneNode): boolean {
+  let current: BaseNode | null = node.parent
+  while (current && current.type !== "PAGE") {
+    if (current.type === "INSTANCE") {
+      return true
+    }
+    current = current.parent
+  }
+  return false
+}
+
+/**
+ * Shatter (ungroup or remove) a Figma layer.
+ * - Guards: must be in cache and tiltViewerActive
+ * - Protection: rejects if layer is inside an INSTANCE
+ * - Executes: ungroup (children move to parent) or remove (node + children deleted)
+ * - Re-selects the visualized root after operation
+ */
+export async function shatterFigmaLayer(
+  figmaLayerId: string,
+  intent: "ungroup" | "remove"
+): Promise<void> {
+  if (!tiltViewerActive) {
+    console.warn("Ignoring shatter-layer request because 3D rendering is not active.")
+    return
+  }
+
+  if (!cachedFigmaLayerIds.has(figmaLayerId)) {
+    console.warn("Layer", figmaLayerId, "is not part of the current 3D structure.")
+    return
+  }
+
+  const figmaSceneNode = figma.getNodeById(figmaLayerId)
+  if (!isSceneNode(figmaSceneNode)) {
+    console.warn("Layer", figmaLayerId, "is no longer available in the document.")
+    return
+  }
+
+  // Protection check: reject if inside an instance
+  if (isFigmaNodeInsideInstance(figmaSceneNode)) {
+    figma.ui.postMessage({
+      type: "shatter-result",
+      payload: {
+        status: "rejected",
+        figmaLayerId,
+        reason: "inside-instance",
+      },
+    } as ShatterResultNotification)
+    return
+  }
+
+  // Find the root node for re-selection after shatter
+  const rootFigmaLayerId = Array.from(cachedFigmaLayerIds)[0]
+  const rootNode = rootFigmaLayerId ? figma.getNodeById(rootFigmaLayerId) : null
+
+
+
+  try {
+    // Core rule: frames with children should always be ungrouped (preserve children),
+    // frames without children should be removed entirely.
+    // The "intent" from UI is a hint but we enforce child preservation here.
+    const hasChildren = "children" in figmaSceneNode && figmaSceneNode.children.length > 0
+
+    if (hasChildren) {
+      // Always ungroup if there are children - never delete them
+      figma.ungroup(figmaSceneNode)
+    } else {
+      // No children: safe to remove completely
+      figmaSceneNode.remove()
+    }
+
+    // Re-select root if still valid (root itself might have been shattered)
+    if (rootNode && isSceneNode(rootNode) && rootNode.parent) {
+      figma.currentPage.selection = [rootNode]
+    }
+
+    figma.ui.postMessage({
+      type: "shatter-result",
+      payload: {
+        status: "success",
+        figmaLayerId,
+      },
+    } as ShatterResultNotification)
+  } catch (error) {
+    console.error("Failed to shatter layer:", error)
+    // On error, treat as rejection (unexpected failure)
+    figma.ui.postMessage({
+      type: "shatter-result",
+      payload: {
+        status: "rejected",
+        figmaLayerId,
+      },
+    } as ShatterResultNotification)
+  }
+}
+

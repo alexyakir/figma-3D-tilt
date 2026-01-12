@@ -1,14 +1,14 @@
 import * as React from "react"
 import * as SwitchPrimitive from "@radix-ui/react-switch"
 
-import { cn } from "@/ui/utils"
+import { cn } from "@/ui/utils/cn"
 
 function Switch({
   className,
   icon,
   ...props
 }: React.ComponentProps<typeof SwitchPrimitive.Root> & { icon?: React.ReactNode }) {
-  const thumbIcon = <div 
+  const thumbIcon = <div
     className={cn("flex items-center h-full w-full justify-center")}>{icon}
   </div>
   return (
