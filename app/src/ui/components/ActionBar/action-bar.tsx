@@ -1,25 +1,25 @@
+import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
+import iconVisualize3DUrl from "@/ui/assets/icons/icon-visualize-3d.svg";
 import { Button } from "@/ui/components/shadcn/button";
 import { ProgressBar } from "@/ui/components/shadcn/progress";
 import { Slider } from "@/ui/components/shadcn/slider";
+import { Spinner } from "@/ui/components/shadcn/spinner";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/ui/components/shadcn/tooltip";
+import { cn } from "@/ui/utils/cn";
 import {
   SLAB_SPACING_SLIDER,
   scaleToSlider,
   sliderToScale,
 } from "@/ui/utils/slab-spacing";
-import { cn } from "@/ui/utils/cn";
-import { Hammer, X } from "lucide-react";
-import { Spinner } from "@/ui/components/shadcn/spinner";
-import iconClickUrl from "@/ui/assets/icons/icon-click.svg";
+import { Focus, Hammer, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
-import iconVisualize3DUrl from "@/ui/assets/icons/icon-visualize-3d.svg";
 import { RedundantSlabNav } from "./RedundantSlabNav";
 
 /**
@@ -41,12 +41,13 @@ export function ActionBar({
   pluginViewState,
   currentIndicator,
   visualizeTargetName,
-  focusedSlabId,
+  focusedSlabIds = [],
   slabSpacingScale,
   sceneBuildProgressBarPercent,
   isSceneBuildProgressBarFinishing,
   onVisualize,
   onClear,
+  onResetView,
   onShatter,
   redundantFigmaLayers,
   onSlabSpacingChange,
@@ -62,8 +63,7 @@ export function ActionBar({
   const redundantVisible = isVisualizing && !!redundantFigmaLayers;
   const shatterVisible =
     isVisualizing &&
-    typeof focusedSlabId === "string" &&
-    focusedSlabId.length > 0;
+    focusedSlabIds.length > 0;
   const clearVisible = isVisualizing;
   const visualizeVisible =
     isReady || (isVisualizing && visualizeTargetName !== null);
@@ -295,6 +295,17 @@ export function ActionBar({
               return `Slab Spacing: ${value}`;
             }}
           />
+          {/* Reset view button (only visible when visualizing and reset view is relevant) */}
+          {isVisualizing && !!onResetView && !isShatterPending && (
+            <Tooltip>
+              <TooltipTrigger asChild className={cn('mr-[6px]')}>
+                <Button variant="ghost" onClick={onResetView}>
+                  <Focus className={cn(`${compKey}-icon`)} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Center View</TooltipContent>
+            </Tooltip>
+          )}
         </div>
 
         {/* Shatter button */}
@@ -311,8 +322,8 @@ export function ActionBar({
                 variant="ghost"
                 disabled={isShatterPending}
                 onClick={() => {
-                  if (!focusedSlabId || isShatterPending) return;
-                  onShatter?.(focusedSlabId);
+                  if (focusedSlabIds.length === 0 || isShatterPending) return;
+                  onShatter?.(focusedSlabIds);
                 }}
               >
                 {isShatterPending ? (
@@ -323,7 +334,11 @@ export function ActionBar({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {isShatterPending ? "Shattering..." : "Shatter Slab"}
+              {isShatterPending
+                ? "Shattering..."
+                : focusedSlabIds.length > 1
+                  ? `Shatter ${focusedSlabIds.length} Slabs`
+                  : "Shatter Slab"}
             </TooltipContent>
           </Tooltip>
         </div>

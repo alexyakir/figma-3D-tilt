@@ -110,6 +110,10 @@ function nodeSupportsFills(figmaNode: SceneNode): figmaNode is SceneNode & Geome
   return "fills" in figmaNode
 }
 
+function nodeSupportsStrokes(figmaNode: SceneNode): figmaNode is SceneNode & GeometryMixin {
+  return "strokes" in figmaNode
+}
+
 function nodeClipsContent(figmaNode: SceneNode): boolean {
   return "clipsContent" in figmaNode && figmaNode.clipsContent === true
 }
@@ -184,6 +188,204 @@ function extractFigmaFillData(figmaNode: SceneNode): {
   const figmaSolidFillColor = figmaFillKind === "solid" ? visibleSolidFillColor : null
 
   return { baseColor, figmaFillKind, figmaSolidFillColor }
+}
+
+function extractFigmaStrokeData(figmaNode: SceneNode): {
+  figmaStrokeKind: FigmaLayer["figmaStrokeKind"]
+  figmaSolidStrokeColor: SerializedColor | null
+  figmaStrokeWeight: number | null
+} {
+  const figmaStrokeWeight =
+    "strokeWeight" in figmaNode && typeof (figmaNode as SceneNode & { strokeWeight: unknown }).strokeWeight === "number"
+      ? (figmaNode as SceneNode & { strokeWeight: number }).strokeWeight
+      : null
+
+  if (!nodeSupportsStrokes(figmaNode)) {
+    return { figmaStrokeKind: "none", figmaSolidStrokeColor: null, figmaStrokeWeight }
+  }
+
+  const strokes = figmaNode.strokes
+  if (!Array.isArray(strokes)) {
+    return { figmaStrokeKind: "none", figmaSolidStrokeColor: null, figmaStrokeWeight }
+  }
+
+  // If stroke weight is 0, strokes have no visual impact even if paints exist.
+  if (typeof figmaStrokeWeight === "number" && figmaStrokeWeight <= 0) {
+    return { figmaStrokeKind: "none", figmaSolidStrokeColor: null, figmaStrokeWeight }
+  }
+
+  let visibleSolidStrokeColor: SerializedColor | null = null
+  let visibleSolidStrokeCount = 0
+  let hasVisibleOtherStroke = false
+  let visibleStrokeCount = 0
+
+  for (let index = strokes.length - 1; index >= 0; index -= 1) {
+    const paint = strokes[index]
+    if (paint.visible === false) {
+      continue
+    }
+
+    visibleStrokeCount += 1
+
+    if (paint.type === "SOLID" && paint.color) {
+      const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
+      const solidColor = {
+        r: paint.color.r,
+        g: paint.color.g,
+        b: paint.color.b,
+        a: opacity,
+      }
+
+      visibleSolidStrokeCount += 1
+      visibleSolidStrokeColor = visibleSolidStrokeCount === 1 ? solidColor : null
+      continue
+    }
+
+    hasVisibleOtherStroke = true
+  }
+
+  let figmaStrokeKind: FigmaLayer["figmaStrokeKind"] = "none"
+  if (visibleStrokeCount > 0) {
+    const hasOnlySingleSolidStroke = visibleSolidStrokeCount === 1 && !hasVisibleOtherStroke && visibleStrokeCount === 1
+    figmaStrokeKind = hasOnlySingleSolidStroke ? "solid" : "mixed"
+  }
+
+  const figmaSolidStrokeColor = figmaStrokeKind === "solid" ? visibleSolidStrokeColor : null
+
+  return { figmaStrokeKind, figmaSolidStrokeColor, figmaStrokeWeight }
+}
+
+function extractFigmaBlendAndOpacity(figmaNode: SceneNode): {
+  figmaOpacity: number
+  figmaBlendMode: string | null
+} {
+  const figmaOpacity =
+    "opacity" in figmaNode && typeof (figmaNode as SceneNode & { opacity: unknown }).opacity === "number"
+      ? (figmaNode as SceneNode & { opacity: number }).opacity
+      : 1
+
+  const figmaBlendMode =
+    "blendMode" in figmaNode
+      ? String((figmaNode as SceneNode & { blendMode: unknown }).blendMode)
+      : null
+
+  return { figmaOpacity, figmaBlendMode }
+}
+
+function extractFigmaConstraints(figmaNode: SceneNode): {
+  figmaConstraintsHorizontal: string | null
+  figmaConstraintsVertical: string | null
+} {
+  if (!("constraints" in figmaNode)) {
+    return { figmaConstraintsHorizontal: null, figmaConstraintsVertical: null }
+  }
+
+  const rawConstraints = (figmaNode as SceneNode & { constraints: unknown }).constraints as
+    | { horizontal?: unknown; vertical?: unknown }
+    | undefined
+
+  const figmaConstraintsHorizontal =
+    rawConstraints && typeof rawConstraints.horizontal === "string" ? rawConstraints.horizontal : null
+  const figmaConstraintsVertical =
+    rawConstraints && typeof rawConstraints.vertical === "string" ? rawConstraints.vertical : null
+
+  return { figmaConstraintsHorizontal, figmaConstraintsVertical }
+}
+
+function extractFigmaEffectSummary(figmaNode: SceneNode): {
+  figmaHasGlassEffect: boolean
+  figmaGlassEffectBackgroundBlurRadius: number | null
+  figmaHasOtherEffects: boolean
+  figmaEffectsSignature: string | null
+} {
+  if (!("effects" in figmaNode)) {
+    return {
+      figmaHasGlassEffect: false,
+      figmaGlassEffectBackgroundBlurRadius: null,
+      figmaHasOtherEffects: false,
+      figmaEffectsSignature: null,
+    }
+  }
+
+  const effects = (figmaNode as SceneNode & { effects: unknown }).effects
+  if (!Array.isArray(effects)) {
+    return {
+      figmaHasGlassEffect: false,
+      figmaGlassEffectBackgroundBlurRadius: null,
+      figmaHasOtherEffects: false,
+      figmaEffectsSignature: null,
+    }
+  }
+
+  // Background blur is the "glass" effect: visually meaningful even without fill/stroke.
+  let figmaHasGlassEffect = false
+  let figmaGlassEffectBackgroundBlurRadius: number | null = null
+  let figmaHasOtherEffects = false
+
+  const normalizedVisibleEffects: Array<Record<string, unknown>> = []
+
+  for (const effect of effects as Array<{ type?: unknown; visible?: unknown; radius?: unknown }>) {
+    if (effect && effect.visible === false) {
+      continue
+    }
+
+    const type = typeof effect?.type === "string" ? effect.type : null
+    if (!type) {
+      continue
+    }
+
+    // Normalize a stable subset of effect properties for strict sameness checks.
+    // (We intentionally keep this minimal+deterministic to avoid false positives.)
+    const normalized: Record<string, unknown> = { type, visible: true }
+    if ("radius" in effect && typeof (effect as { radius?: unknown }).radius === "number") {
+      normalized.radius = (effect as { radius: number }).radius
+    }
+    if ("spread" in effect && typeof (effect as { spread?: unknown }).spread === "number") {
+      normalized.spread = (effect as { spread: number }).spread
+    }
+    if ("blendMode" in effect && typeof (effect as { blendMode?: unknown }).blendMode === "string") {
+      normalized.blendMode = (effect as { blendMode: string }).blendMode
+    }
+    if ("showShadowBehindNode" in effect && typeof (effect as { showShadowBehindNode?: unknown }).showShadowBehindNode === "boolean") {
+      normalized.showShadowBehindNode = (effect as { showShadowBehindNode: boolean }).showShadowBehindNode
+    }
+    if ("offset" in effect) {
+      const offset = (effect as { offset?: unknown }).offset as { x?: unknown; y?: unknown } | undefined
+      if (offset && typeof offset.x === "number" && typeof offset.y === "number") {
+        normalized.offset = { x: offset.x, y: offset.y }
+      }
+    }
+    if ("color" in effect) {
+      const color = (effect as { color?: unknown }).color as { r?: unknown; g?: unknown; b?: unknown; a?: unknown } | undefined
+      if (
+        color &&
+        typeof color.r === "number" &&
+        typeof color.g === "number" &&
+        typeof color.b === "number" &&
+        typeof color.a === "number"
+      ) {
+        normalized.color = { r: color.r, g: color.g, b: color.b, a: color.a }
+      }
+    }
+    normalizedVisibleEffects.push(normalized)
+
+    if (type === "BACKGROUND_BLUR") {
+      figmaHasGlassEffect = true
+      if (typeof effect.radius === "number") {
+        // If multiple background blurs exist, we conservatively refuse to treat it as a simple signature
+        // and let equivalence checks fail (radius will remain null).
+        figmaGlassEffectBackgroundBlurRadius =
+          figmaGlassEffectBackgroundBlurRadius === null ? effect.radius : null
+      }
+    } else {
+      figmaHasOtherEffects = true
+    }
+  }
+
+  const figmaEffectsSignature =
+    normalizedVisibleEffects.length > 0 ? JSON.stringify(normalizedVisibleEffects) : null
+
+  return { figmaHasGlassEffect, figmaGlassEffectBackgroundBlurRadius, figmaHasOtherEffects, figmaEffectsSignature }
 }
 
 // ─── Icon Mapping Property Extractors ────────────────────────────────────────
@@ -315,6 +517,11 @@ function serializeLayer(
   const layoutPositioning: "AUTO" | "ABSOLUTE" = isAbsolutePositioned(figmaNode) ? "ABSOLUTE" : "AUTO"
 
   const { baseColor, figmaFillKind, figmaSolidFillColor } = extractFigmaFillData(figmaNode)
+  const { figmaStrokeKind, figmaSolidStrokeColor, figmaStrokeWeight } = extractFigmaStrokeData(figmaNode)
+  const { figmaOpacity, figmaBlendMode } = extractFigmaBlendAndOpacity(figmaNode)
+  const { figmaHasGlassEffect, figmaGlassEffectBackgroundBlurRadius, figmaHasOtherEffects, figmaEffectsSignature } =
+    extractFigmaEffectSummary(figmaNode)
+  const { figmaConstraintsHorizontal, figmaConstraintsVertical } = extractFigmaConstraints(figmaNode)
   const layoutMode = extractLayoutMode(figmaNode)
   const layoutWrap = extractLayoutWrap(figmaNode)
   const counterAxisAlign = extractCounterAxisAlign(figmaNode)
@@ -344,6 +551,17 @@ function serializeLayer(
     baseColor,
     figmaFillKind,
     figmaSolidFillColor,
+    figmaStrokeKind,
+    figmaSolidStrokeColor,
+    figmaStrokeWeight,
+    figmaOpacity,
+    figmaBlendMode,
+    figmaHasGlassEffect,
+    figmaGlassEffectBackgroundBlurRadius,
+    figmaHasOtherEffects,
+    figmaEffectsSignature,
+    figmaConstraintsHorizontal,
+    figmaConstraintsVertical,
     clipsContent: nodeClipsContent(figmaNode),
     autoLayoutPaddingTop: autoLayoutFrameNode ? autoLayoutFrameNode.paddingTop : null,
     autoLayoutPaddingRight: autoLayoutFrameNode ? autoLayoutFrameNode.paddingRight : null,

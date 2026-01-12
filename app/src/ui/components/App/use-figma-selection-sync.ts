@@ -13,6 +13,18 @@ interface UseFigmaSelectionSyncProps {
   postToPlugin: (message: PluginRequest) => void
 }
 
+interface PendingShatterLayer {
+  figmaLayerId: string
+  intent: "ungroup" | "remove"
+}
+
+interface PendingShatterBatch {
+  layers: PendingShatterLayer[]
+  completedAnimationCount: number
+  completedResultCount: number
+  successCount: number
+}
+
 export function useFigmaSelectionSync({
   isRendering3D,
   figmaLayers,
@@ -24,13 +36,11 @@ export function useFigmaSelectionSync({
   const focusedSlabIdsRef = useRef<string[]>([])
   const pendingFigmaMultiSelectRef = useRef<{ figmaLayerIds: Set<string>; count: number } | null>(null)
 
-  // Shatter state
-  const [shatterTrigger, setShatterTrigger] = useState<{ figmaLayerId: string; nonce: number } | null>(null)
+  // Shatter state - now supports batch shattering
+  const [shatterTrigger, setShatterTrigger] = useState<{ figmaLayerIds: string[]; nonce: number } | null>(null)
   const [isShatterPending, setIsShatterPending] = useState(false)
   const shatterNonceRef = useRef(0)
-  const pendingShatterRef = useRef<{ figmaLayerId: string; intent: "ungroup" | "remove" } | null>(null)
-
-
+  const pendingShatterBatchRef = useRef<PendingShatterBatch | null>(null)
 
   // Keep ref in sync
   focusedSlabIdsRef.current = focusedSlabIds
@@ -196,49 +206,121 @@ export function useFigmaSelectionSync({
     })
   }, [applyFocusBehavior, isRendering3D, postToPlugin, redundantLayerIdsArray, redundantTraversalIndex])
 
-  const handleShatter = useCallback((figmaLayerId: string) => {
-    if (isShatterPending) return // Already shattering
+  /**
+   * Shatter one or more slabs. For multi-shatter:
+   * - Animations run with staggered timing (visual "machine gun" effect)
+   * - Figma mutations happen after ALL animations complete
+   * - Single scene recompute at the end
+   */
+  const handleShatter = useCallback((figmaLayerIds: string[]) => {
+    if (isShatterPending || figmaLayerIds.length === 0) return
 
-    // Compute intent: "ungroup" if redundant, "remove" otherwise
+    // Compute intent for each layer: "ungroup" if redundant, "remove" otherwise
     const redundantIds = new Set(
       identifyRedundantFigmaLayers(figmaLayers).map((f) => f.redundantFigmaLayerId)
     )
-    const intent: "ungroup" | "remove" = redundantIds.has(figmaLayerId) ? "ungroup" : "remove"
 
-    // Store pending shatter for when animation completes
-    pendingShatterRef.current = { figmaLayerId, intent }
-    setIsShatterPending(true)
-
-    shatterNonceRef.current += 1
-    setShatterTrigger({ figmaLayerId, nonce: shatterNonceRef.current })
-    setFocusedSlabIds([])
-  }, [figmaLayers, isShatterPending])
-
-  const handleShatterComplete = useCallback((figmaLayerId: string) => {
-    // Animation complete - now send message to plugin
-    const pending = pendingShatterRef.current
-    if (pending && pending.figmaLayerId === figmaLayerId) {
-      postToPlugin({
-        type: "shatter-layer",
-        payload: {
-          figmaLayerId: pending.figmaLayerId,
-          intent: pending.intent,
-        },
+    // Sort by depth descending (deepest first) to avoid parent-child ordering issues
+    // when shattering nested structures
+    const layersWithDepth = figmaLayerIds
+      .map(id => {
+        const layer = figmaLayers.find(l => l.id === id)
+        return layer ? { id, depth: layer.depth } : null
       })
+      .filter((l): l is { id: string; depth: number } => l !== null)
+      .sort((a, b) => b.depth - a.depth)
+
+    const pendingLayers: PendingShatterLayer[] = layersWithDepth.map(({ id }) => ({
+      figmaLayerId: id,
+      intent: redundantIds.has(id) ? "ungroup" : "remove",
+    }))
+
+    if (pendingLayers.length === 0) return
+
+    // Store batch tracking state
+    pendingShatterBatchRef.current = {
+      layers: pendingLayers,
+      completedAnimationCount: 0,
+      completedResultCount: 0,
+      successCount: 0,
     }
 
-    setShatterTrigger(null)
-    // Note: isShatterPending stays true until we receive shatter-result from plugin
+    setIsShatterPending(true)
+    setFocusedSlabIds([])
+
+    // Fire trigger with ordered layer IDs for animations
+    shatterNonceRef.current += 1
+    setShatterTrigger({
+      figmaLayerIds: pendingLayers.map(l => l.figmaLayerId),
+      nonce: shatterNonceRef.current,
+    })
+  }, [figmaLayers, isShatterPending])
+
+  /**
+   * Called when each slab animation completes.
+   * When ALL animations complete, sends shatter messages to plugin.
+   */
+  const handleShatterComplete = useCallback((figmaLayerId: string) => {
+    const batch = pendingShatterBatchRef.current
+    if (!batch) return
+
+    // Verify this layer is in our pending batch
+    const isInBatch = batch.layers.some(l => l.figmaLayerId === figmaLayerId)
+    if (!isInBatch) return
+
+    batch.completedAnimationCount += 1
+
+    // When all animations complete, send messages to plugin
+    if (batch.completedAnimationCount >= batch.layers.length) {
+      // Send all shatter-layer messages sequentially
+      for (const layer of batch.layers) {
+        postToPlugin({
+          type: "shatter-layer",
+          payload: {
+            figmaLayerId: layer.figmaLayerId,
+            intent: layer.intent,
+          },
+        })
+      }
+
+      setShatterTrigger(null)
+    }
   }, [postToPlugin])
 
   /**
-   * Called when plugin sends shatter-result notification.
-   * Resets pending state and optionally triggers camera shake on rejection.
+   * Called when plugin sends shatter-result notification for each layer.
+   * Tracks results and triggers single recompute when all results received.
    */
-  const handleShatterResult = useCallback((_status: "success" | "rejected", _reason?: string) => {
-    pendingShatterRef.current = null
-    setIsShatterPending(false)
-    // Note: rejected handling (camera shake) is done in App message handler
+  const handleShatterResult = useCallback((
+    status: "success" | "rejected",
+    _figmaLayerId: string,
+    _reason?: string
+  ): boolean => {
+    const batch = pendingShatterBatchRef.current
+    if (!batch) {
+      // No batch - reset state
+      setIsShatterPending(false)
+      return false
+    }
+
+    batch.completedResultCount += 1
+    if (status === "success") {
+      batch.successCount += 1
+    }
+
+    // Check if all results received
+    if (batch.completedResultCount >= batch.layers.length) {
+      const hadSuccesses = batch.successCount > 0
+
+      // Reset state
+      pendingShatterBatchRef.current = null
+      setIsShatterPending(false)
+
+      // Return true if we had any successes (caller should trigger recompute)
+      return hadSuccesses
+    }
+
+    return false
   }, [])
 
 
@@ -251,7 +333,7 @@ export function useFigmaSelectionSync({
     setIsShatterPending(false)
     setRedundantTraversalIndex(null)
     pendingFigmaMultiSelectRef.current = null
-    pendingShatterRef.current = null
+    pendingShatterBatchRef.current = null
   }, [])
 
   return {

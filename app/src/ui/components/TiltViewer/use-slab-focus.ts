@@ -8,28 +8,22 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  PerspectiveCamera,
   Raycaster,
   Scene,
   Vector2,
   Vector3,
 } from "three"
-import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { LayerMeshPair, LayerMeshUserData } from "./tilt-viewer.types"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import { SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
-import {
-  calculateCameraDistanceToFitBounds,
-  calculateSceneBounds,
-  figmaToThreeJSCoordinates,
-} from "../../utils/figma-to-3d-coordinates"
+import { calculateCameraDistanceToFitBounds } from "../../utils/figma-to-3d-coordinates"
 import { createFocusOverlay } from "./focus-overlay"
+import { calculateCameraPoseForBounds, useTiltCameraAttachVersion, type TiltCameraAuthority } from "./use-tilt-camera-authority"
 
 interface UseSlabFocusOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
   sceneRef: RefObject<Scene | null>
-  cameraRef: RefObject<PerspectiveCamera | null>
-  controlsRef: RefObject<OrbitControls | null>
+  cameraAuthority: TiltCameraAuthority
   figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   raycasterRef: RefObject<Raycaster>
   mouseRef: RefObject<Vector2>
@@ -199,8 +193,7 @@ function pickSlabFocusViewSide(options: {
 export function useSlabFocus({
   canvasRef,
   sceneRef,
-  cameraRef,
-  controlsRef,
+  cameraAuthority,
   figmaLayerIdToSlabMeshMap,
   raycasterRef,
   mouseRef,
@@ -208,6 +201,7 @@ export function useSlabFocus({
   onFocusChange,
   figmaLayers,
 }: UseSlabFocusOptions) {
+  const cameraAttachVersion = useTiltCameraAttachVersion(cameraAuthority)
   const [focusedSlabIds, setFocusedSlabIds] = useState<string[]>(
     typeof externalFocusedSlabIds !== "undefined" ? externalFocusedSlabIds ?? [] : []
   )
@@ -341,8 +335,9 @@ export function useSlabFocus({
 
   // --- Camera Animation to Selected Slab ---
   useEffect(() => {
-    const camera = cameraRef.current
-    const controls = controlsRef.current
+    const three = cameraAuthority.getThree()
+    const camera = three?.camera ?? null
+    const controls = three?.controls ?? null
     if (!camera || !controls) return
 
     // Cancel any ongoing camera animation
@@ -358,81 +353,49 @@ export function useSlabFocus({
     let newCameraPos: Vector3 | null = null
 
     if (focusedSlabIds.length > 1) {
-      const maxDepthScale = sliderToScale(SLAB_SPACING_SLIDER.max)
-      const sceneBounds = calculateSceneBounds(figmaLayers, { depthScale: maxDepthScale })
-      const selectedLayers = figmaLayers.filter((layer) =>
-        focusedSlabIdSet.has(layer.id)
-      )
-      if (selectedLayers.length === 0) return
+      // Compute bounds directly from mesh world positions
+      let minX = Infinity, minY = Infinity, minZ = Infinity
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity
+      let foundAny = false
 
-      let figmaMinX = Infinity
-      let figmaMinY = Infinity
-      let figmaMinZ = Infinity
-      let figmaMaxX = -Infinity
-      let figmaMaxY = -Infinity
-      let figmaMaxZ = -Infinity
+      for (const slabId of focusedSlabIds) {
+        const meshPair = figmaLayerIdToSlabMeshMap.current.get(slabId)
+        if (!meshPair) continue
+        foundAny = true
 
-      for (const figmaLayer of selectedLayers) {
-        const bounds = figmaLayer.visibleBounds
-        const left = bounds.x
-        const right = bounds.x + bounds.width
-        const top = bounds.y
-        const bottom = bounds.y + bounds.height
+        const box = meshPair.box
+        const geom = box.geometry as BoxGeometry
+        const { width, height, depth } = geom.parameters
+        const pos = box.position
 
-        figmaMinX = Math.min(figmaMinX, left)
-        figmaMaxX = Math.max(figmaMaxX, right)
-        figmaMinY = Math.min(figmaMinY, top)
-        figmaMaxY = Math.max(figmaMaxY, bottom)
-        const scaledDepth = figmaLayer.depth * maxDepthScale
-        figmaMinZ = Math.min(figmaMinZ, scaledDepth)
-        figmaMaxZ = Math.max(figmaMaxZ, scaledDepth)
+        minX = Math.min(minX, pos.x - width / 2)
+        maxX = Math.max(maxX, pos.x + width / 2)
+        minY = Math.min(minY, pos.y - height / 2)
+        maxY = Math.max(maxY, pos.y + height / 2)
+        minZ = Math.min(minZ, pos.z - depth / 2)
+        maxZ = Math.max(maxZ, pos.z + depth / 2)
       }
 
-      const topLeft = figmaToThreeJSCoordinates(
-        figmaMinX,
-        figmaMinY,
-        figmaMinZ,
-        sceneBounds.center
-      )
-      const bottomRight = figmaToThreeJSCoordinates(
-        figmaMaxX,
-        figmaMaxY,
-        figmaMaxZ,
-        sceneBounds.center
-      )
+      if (!foundAny) return
 
       const bounds = {
-        min: new Vector3(
-          Math.min(topLeft.x, bottomRight.x),
-          Math.min(topLeft.y, bottomRight.y),
-          Math.min(topLeft.z, bottomRight.z)
-        ),
-        max: new Vector3(
-          Math.max(topLeft.x, bottomRight.x),
-          Math.max(topLeft.y, bottomRight.y),
-          Math.max(topLeft.z, bottomRight.z)
-        ),
+        min: new Vector3(minX, minY, minZ),
+        max: new Vector3(maxX, maxY, maxZ),
       }
       const boundsSize = bounds.max.clone().sub(bounds.min)
       if (boundsSize.lengthSq() === 0) return
 
-      newTarget = bounds.min.clone().add(bounds.max).multiplyScalar(0.5)
-
-      // Multi-select framing: lock to top/front/right.
-      const selectionDir = new Vector3(1, 1, 1).normalize()
-      const viewportCoverage = 0.9
-
-      const fitDistance = calculateCameraDistanceToFitBounds({
-        bounds,
+      // Isometric corner view for multi-selection
+      const isometricDir = new Vector3(1, 1, 1)
+      const pose = calculateCameraPoseForBounds({
+        bounds: { min: bounds.min, max: bounds.max, diagonal: boundsSize.length() },
         fov: camera.fov,
         aspect: camera.aspect,
-        cameraDirection: selectionDir,
-        target: newTarget,
-        viewportCoverage,
+        viewportCoverage: 0.75,
+        direction: isometricDir,
       })
-
-      const safeDistance = Math.max(fitDistance, 1)
-      newCameraPos = newTarget.clone().add(selectionDir.clone().multiplyScalar(safeDistance))
+      newTarget = pose.target
+      newCameraPos = pose.position
     } else {
       if (!singleFocusedSlabId) return
 
@@ -558,7 +521,9 @@ export function useSlabFocus({
 
     // Remove zoom limits during animation to allow close zoom
     const savedMinDistance = controls.minDistance
-    controls.minDistance = 0
+    cameraAuthority.mutateControls((controlsNow) => {
+      controlsNow.minDistance = 0
+    })
 
     // Animation parameters
     const ANIMATION_DURATION_MS = 600
@@ -575,7 +540,6 @@ export function useSlabFocus({
 
       // Interpolate target first
       const currentTarget = new Vector3().lerpVectors(startTarget, newTarget, e)
-      controls.target.copy(currentTarget)
 
       // Interpolate camera position linearly
       const currentPos = new Vector3().lerpVectors(startCameraPos, newCameraPos, e)
@@ -595,8 +559,7 @@ export function useSlabFocus({
         }
       }
 
-      camera.position.copy(currentPos)
-      controls.update()
+      cameraAuthority.setPose({ target: currentTarget, position: currentPos })
 
       if (t < 1) {
         cameraAnimationRef.current = requestAnimationFrame(tick)
@@ -612,14 +575,16 @@ export function useSlabFocus({
         cancelAnimationFrame(cameraAnimationRef.current)
         cameraAnimationRef.current = null
       }
-      controls.minDistance = savedMinDistance
+      cameraAuthority.mutateControls((controlsNow) => {
+        controlsNow.minDistance = savedMinDistance
+      })
     }
   }, [
     focusedSlabIds,
     focusedSlabIdSet,
     singleFocusedSlabId,
-    cameraRef,
-    controlsRef,
+    cameraAuthority,
+    cameraAttachVersion,
     figmaLayerIdToSlabMeshMap,
     figmaLayers,
   ])
@@ -655,7 +620,7 @@ export function useSlabFocus({
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
 
-      const camera = cameraRef.current
+      const camera = cameraAuthority.getThree()?.camera ?? null
       const raycaster = raycasterRef.current
       const meshes = Array.from(figmaLayerIdToSlabMeshMap.current.values()).map(
         (pair) => pair.box
@@ -694,7 +659,7 @@ export function useSlabFocus({
     }
   }, [
     canvasRef,
-    cameraRef,
+    cameraAuthority,
     raycasterRef,
     mouseRef,
     figmaLayerIdToSlabMeshMap,
@@ -715,7 +680,7 @@ export function useSlabFocus({
       mouseRef.current.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
       mouseRef.current.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
 
-      const camera = cameraRef.current
+      const camera = cameraAuthority.getThree()?.camera ?? null
       const raycaster = raycasterRef.current
       if (!camera) return
 
@@ -744,7 +709,7 @@ export function useSlabFocus({
       canvas.removeEventListener("pointermove", handlePointerMove)
       canvas.removeEventListener("pointerleave", handlePointerLeave)
     }
-  }, [canvasRef, cameraRef, raycasterRef, mouseRef, figmaLayerIdToSlabMeshMap, isDragging])
+  }, [canvasRef, cameraAuthority, raycasterRef, mouseRef, figmaLayerIdToSlabMeshMap, isDragging])
 
   // Cursor Update
   useEffect(() => {

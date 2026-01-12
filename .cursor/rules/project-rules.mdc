@@ -56,6 +56,7 @@ Plugin (Platform) and UI run in separate environments with no shared memory.
 - **Dumb (Views)**: Manage "how" it looks (3D scene, UI chrome, animations).
 3. **Stateless Default**: Push state up. Keep local state only for immediate UX feedback (e.g., hover/drag).
 4. **Flat DOM**: Avoid wrappers. Pass `className` to components instead of wrapping. Prefer style overrides over adding wrapper elements for behavior changes.
+5. **Internal Determination**: Never pass props or logic from outside if they can be reliably derived from existing internal data. Keep component APIs minimal and self-sufficient.
 
 ## Utilities vs Hooks
 - **Feature Hooks**: Business logic specific to a component (e.g., `useSlabSpacing`) MUST be co-located with that component.

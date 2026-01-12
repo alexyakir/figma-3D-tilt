@@ -25,13 +25,14 @@ export interface ActionBarProps {
    */
   visualizeTargetName: string | null
 
-  focusedSlabId?: string | null
+  focusedSlabIds?: string[]
   slabSpacingScale: number
   sceneBuildProgressBarPercent: number
   isSceneBuildProgressBarFinishing: boolean
   onVisualize: () => void
   onClear: () => void
-  onShatter?: (figmaLayerId: string) => void
+  onResetView?: () => void
+  onShatter?: (figmaLayerIds: string[]) => void
   redundantFigmaLayers?: {
     count: number
     onSelect?: () => void

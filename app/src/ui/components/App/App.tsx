@@ -45,6 +45,7 @@ function App() {
   const [figmaLayers, setFigmaLayers] = useState<FigmaLayer[]>([])
   const [skinImageUrl, setSkinImageUrl] = useState<string | null>(null)
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
+  const [resetViewNonce, setResetViewNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
 
   // Refs
@@ -227,11 +228,11 @@ function App() {
 
       // Handle shatter result notification
       if (msg.type === "shatter-result") {
-        const { status, reason } = msg.payload
-        handleShatterResult(status, reason)
+        const { status, figmaLayerId, reason } = msg.payload
+        const shouldRecompute = handleShatterResult(status, figmaLayerId, reason)
 
-        if (status === "success") {
-          // Re-compute layer tree to refresh visualization after shatter
+        if (shouldRecompute) {
+          // Re-compute layer tree to refresh visualization after all shatters complete
           postToPlugin({ type: "compute-layers" })
         }
         // TODO: On rejection, could trigger camera shake here
@@ -365,8 +366,12 @@ function App() {
     handleSceneReadyHook
   ])
 
-  // Derive display values
-  const focusedSlabId = focusedSlabIds.length === 1 ? focusedSlabIds[0] : null
+  const handleResetView = useCallback(() => {
+    stopAutoRotate()
+    setResetViewNonce((n) => n + 1)
+  }, [stopAutoRotate])
+
+  // Derive display values (kept for backward compatibility elsewhere if needed)
 
   // Check if current Figma selection is outside the visualized structure
   const isOutOfStructureSelection =
@@ -411,12 +416,13 @@ function App() {
         pluginViewState={pluginViewState}
         currentIndicator={currentIndicator}
         visualizeTargetName={visualizeTargetName}
-        focusedSlabId={focusedSlabId}
+        focusedSlabIds={focusedSlabIds}
         slabSpacingScale={slabSpacingScale}
         sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
         isSceneBuildProgressBarFinishing={isSceneBuildProgressBarFinishing}
         onVisualize={handleVisualize}
         onClear={handleClear}
+        onResetView={handleResetView}
         onShatter={handleShatter}
         redundantFigmaLayers={{
           count: redundantLayerCount,
@@ -443,6 +449,7 @@ function App() {
           autoRotateEnabled={autoRotateEnabled}
           shatterTrigger={shatterTrigger}
           onShatterComplete={handleShatterComplete}
+          resetViewNonce={resetViewNonce}
         />
       )}
     </div>

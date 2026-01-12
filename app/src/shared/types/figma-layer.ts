@@ -26,6 +26,7 @@ export interface SerializedColor {
 }
 
 export type FigmaFillKind = "none" | "solid" | "image" | "mixed" | "other"
+export type FigmaStrokeKind = "none" | "solid" | "mixed" | "other"
 
 export interface FigmaLayer {
   /** Unique identifier assigned by Figma to this layer */
@@ -127,6 +128,47 @@ export interface FigmaLayer {
   figmaFillKind: FigmaFillKind
 
   figmaSolidFillColor: SerializedColor | null
+
+  /**
+   * Stroke appearance summary.
+   * 
+   * We intentionally keep this lightweight (not full stroke serialization) because it
+   * only needs to answer: "does this layer manage stroke appearance?"
+   */
+  figmaStrokeKind: FigmaStrokeKind
+  figmaSolidStrokeColor: SerializedColor | null
+  figmaStrokeWeight: number | null
+
+  /**
+   * Blend/opacity summary.
+   * 
+   * Note: Opacity/blend mode only matter visually when the layer actually paints something
+   * (fill/stroke) OR when it has a visually meaningful "glass" (background blur) effect.
+   */
+  figmaOpacity: number
+  figmaBlendMode: string | null
+
+  /**
+   * Effects summary. We split "glass" (background blur) from other effects because
+   * background blur can be visually meaningful even when the layer has no fill/stroke.
+   */
+  figmaHasGlassEffect: boolean
+  figmaGlassEffectBackgroundBlurRadius: number | null
+  figmaHasOtherEffects: boolean
+  /**
+   * Stable signature for visible effects, used for strict "sameness" checks.
+   * Null means "no visible effects" or "unknown / not serializable in a stable way".
+   */
+  figmaEffectsSignature: string | null
+
+  /**
+   * Constraint summary (layout behavior on parent resize).
+   *
+   * We serialize constraints because shattering a wrapper changes parentage; constraints can be
+   * highly intentional and can change responsive layout behavior.
+   */
+  figmaConstraintsHorizontal: string | null
+  figmaConstraintsVertical: string | null
 
   clipsContent: boolean
 

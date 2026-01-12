@@ -32,6 +32,7 @@ import type {
   LayerMeshPair,
 } from "./tilt-viewer.types"
 import type { TiltSceneHandles } from "./use-tilt-scene"
+import { useTiltCameraAttachVersion, type TiltCameraAuthority } from "./use-tilt-camera-authority"
 
 interface UseFigmaLayerSlabsParams {
   figmaLayers: FigmaLayer[]
@@ -39,8 +40,6 @@ interface UseFigmaLayerSlabsParams {
   slabSpacingScale: number
   figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   skinTextureRef: RefObject<Texture | null>
-  controlsRef: TiltSceneHandles["controlsRef"]
-  cameraRef: TiltSceneHandles["cameraRef"]
   layersGroupRef: TiltSceneHandles["layersGroupRef"]
   removeFocusOverlay: () => void
   clearSpatialReference: () => void
@@ -53,6 +52,7 @@ interface UseFigmaLayerSlabsParams {
   setGridBottomYPosition: (value: number) => void
   onSceneReady?: () => void
   onSceneBuildProgressBarPercent?: (percent: number) => void
+  cameraAuthority: TiltCameraAuthority
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -73,8 +73,6 @@ export function useFigmaLayerSlabs({
   slabSpacingScale,
   figmaLayerIdToSlabMeshMap,
   skinTextureRef,
-  controlsRef,
-  cameraRef,
   layersGroupRef,
   removeFocusOverlay,
   clearSpatialReference,
@@ -82,11 +80,13 @@ export function useFigmaLayerSlabs({
   setGridBottomYPosition,
   onSceneReady,
   onSceneBuildProgressBarPercent,
+  cameraAuthority,
 }: UseFigmaLayerSlabsParams) {
   const primaryColor = getPrimaryColor()
   // Calculate default border color (lighter version of primary) to match useLayerFocus
   // This ensures borders look correct immediately upon creation/updates without waiting for hover effects
   const defaultBorderColor = useMemo(() => new Color(primaryColor).lerp(new Color(0xffffff), 0.4), [primaryColor])
+  const cameraAttachVersion = useTiltCameraAttachVersion(cameraAuthority)
 
   const previousFigmaLayersRef = useRef<FigmaLayer[] | null>(null)
   const previousCameraSettingsKeyRef = useRef<string>("")
@@ -96,11 +96,6 @@ export function useFigmaLayerSlabs({
   useEffect(() => {
     latestSlabSpacingScaleRef.current = slabSpacingScale
   }, [slabSpacingScale])
-
-  const getScaledDepth = useCallback((baseDepth: number) => {
-    const scale = Math.max(latestSlabSpacingScaleRef.current, minDepthOffset)
-    return baseDepth * scale
-  }, [])
 
   const computeVisibleRectsForFigmaLayer = useCallback((current: FigmaLayer, allFigmaLayers: FigmaLayer[]) => {
     let visibleParts: Rect[] = [current.visibleBounds]
@@ -129,8 +124,7 @@ export function useFigmaLayerSlabs({
       figmaLayer: FigmaLayer,
       sceneBounds: SceneBounds,
       figmaBounds: FigmaCanvasBounds,
-      visibleRects: Rect[],
-      scaledDepth: number
+      visibleRects: Rect[]
     ): LayerMeshPair | null => {
       const slabThickness = Math.max(0.1, settings.surfaceThickness)
       const geometryBounds = figmaLayer.visibleBounds
@@ -251,12 +245,18 @@ export function useFigmaLayerSlabs({
       }
 
       const center = getFigmaLayerMeshCenter(figmaLayer)
+      // Convert X and Y through centering utility (Z handled separately)
       const centerPositionXY = figmaToThreeJSCoordinates(center.x, center.y, 0, sceneBounds.center)
-      boxMesh.position.set(centerPositionXY.x, centerPositionXY.y, scaledDepth)
+      // Center Z using unscaled center, then apply scale
+      // This ensures meshes are positioned around (0,0,0) in Three.js space
+      const centeredDepth = center.z - sceneBounds.unscaledCenterZ
+      const scaledCenteredDepth = centeredDepth * latestSlabSpacingScaleRef.current
+      boxMesh.position.set(centerPositionXY.x, centerPositionXY.y, scaledCenteredDepth)
 
       const meshUserData = boxMesh.userData as LayerMeshUserData
       meshUserData.figmaLayerId = figmaLayer.id
-      meshUserData.baseDepth = center.z
+      // Store unscaled centered depth - slider effect will multiply by scale
+      meshUserData.baseDepth = centeredDepth
 
       // Create Skin Geometry from visible rects
       let planeMesh: Mesh
@@ -282,7 +282,7 @@ export function useFigmaLayerSlabs({
         planeMesh.position.set(
           centerPositionXY.x,
           centerPositionXY.y,
-          scaledDepth + slabThickness / 2 + 0.05
+          scaledCenteredDepth + slabThickness / 2 + 0.05
         )
 
         // Set render order to ensure back-to-front rendering
@@ -311,42 +311,19 @@ export function useFigmaLayerSlabs({
   // Scene finalization - called after all meshes are created
   const finalizeSceneSetup = useCallback(
     (bounds: SceneBounds, shouldResetCamera: boolean, cameraSettingsKey: string) => {
-      const camera = cameraRef.current
-      const controls = controlsRef.current
-      if (!camera || !controls) return
+      const three = cameraAuthority.getThree()
+      if (!three) return
 
       if (shouldResetCamera) {
-        const viewportCoverage = 0.9
-        camera.fov = settings.cameraFOV
-        camera.updateProjectionMatrix()
-
-        const target = bounds.min.clone().add(bounds.max).multiplyScalar(0.5)
-        controls.target.copy(target)
-
-        const width = bounds.max.x - bounds.min.x
-        const height = bounds.max.y - bounds.min.y
-        const aspect = height > 0 ? width / height : 1
-        const wideT = Math.max(0, Math.min(1, (aspect - 1) / 1.2))
-
-        const dir = new Vector3(0.75 - 0.28 * wideT, 0.22, 1).normalize()
-        const fitDistance = calculateCameraDistanceToFitBounds({
-          bounds,
-          fov: settings.cameraFOV,
-          aspect: camera.aspect,
-          cameraDirection: dir,
-          target,
-          viewportCoverage,
-        })
-        camera.position.copy(target).add(dir.multiplyScalar(fitDistance))
+        cameraAuthority.resetToDefaultView(bounds, settings.cameraFOV)
       }
 
-      camera.near = bounds.diagonal * 0.01
-      camera.far = bounds.diagonal * 10
-      camera.updateProjectionMatrix()
+      cameraAuthority.setClippingPlanes(bounds.diagonal * 0.01, bounds.diagonal * 10)
 
-      controls.minDistance = bounds.diagonal * settings.minZoomDistance
-      controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
-      controls.update()
+      cameraAuthority.setDistanceLimits(
+        bounds.diagonal * settings.minZoomDistance,
+        bounds.diagonal * settings.maxZoomDistance
+      )
 
       const newGridBottomYPosition = bounds.min.y
       setGridBottomYPosition(newGridBottomYPosition)
@@ -361,8 +338,7 @@ export function useFigmaLayerSlabs({
       previousCameraSettingsKeyRef.current = cameraSettingsKey
     },
     [
-      cameraRef,
-      controlsRef,
+      cameraAuthority,
       figmaLayers,
       settings.cameraFOV,
       settings.minZoomDistance,
@@ -377,8 +353,9 @@ export function useFigmaLayerSlabs({
 
   // Apply slabSpacingScale changes without rebuilding meshes (slider smoothness)
   useEffect(() => {
-    const camera = cameraRef.current
-    const controls = controlsRef.current
+    const three = cameraAuthority.getThree()
+    const camera = three?.camera ?? null
+    const controls = three?.controls ?? null
     if (!camera || !controls) return
 
     const slabThickness = Math.max(0.1, settings.surfaceThickness)
@@ -394,13 +371,11 @@ export function useFigmaLayerSlabs({
 
     // Update camera/controls ranges to match new scene diagonal without resetting view
     const bounds = calculateSceneBounds(figmaLayers, { depthScale: slabSpacingScale })
-    camera.near = bounds.diagonal * 0.01
-    camera.far = bounds.diagonal * 10
-    camera.updateProjectionMatrix()
-
-    controls.minDistance = bounds.diagonal * settings.minZoomDistance
-    controls.maxDistance = bounds.diagonal * settings.maxZoomDistance
-    controls.update()
+    cameraAuthority.setClippingPlanes(bounds.diagonal * 0.01, bounds.diagonal * 10)
+    cameraAuthority.setDistanceLimits(
+      bounds.diagonal * settings.minZoomDistance,
+      bounds.diagonal * settings.maxZoomDistance
+    )
 
     // If spacing increased and the scene would overflow the viewport, only zoom OUT to fit.
     // Never zoom in automatically; user intent wins.
@@ -426,15 +401,16 @@ export function useFigmaLayerSlabs({
       })
       const currentDistance = camera.position.distanceTo(target)
       if (currentDistance < fitDistance) {
-        camera.position.copy(target).add(dir.multiplyScalar(fitDistance))
-        controls.update()
+        cameraAuthority.setPose({
+          position: target.clone().add(dir.multiplyScalar(fitDistance)),
+        })
       }
     }
   }, [
     slabSpacingScale,
     figmaLayers,
-    cameraRef,
-    controlsRef,
+    cameraAuthority,
+    cameraAttachVersion,
     figmaLayerIdToSlabMeshMap,
     settings.surfaceThickness,
     settings.minZoomDistance,
@@ -447,11 +423,11 @@ export function useFigmaLayerSlabs({
     const cameraSettingsKey = `${settings.cameraFOV}|${settings.cameraInitialDistance}|${settings.minZoomDistance}|${settings.maxZoomDistance}`
     const cameraSettingsChanged = previousCameraSettingsKeyRef.current !== cameraSettingsKey
     const shouldResetCamera = figmaLayersChanged || cameraSettingsChanged || previousFigmaLayersRef.current === null
-    const camera = cameraRef.current
-    const controls = controlsRef.current
     const layersGroup = layersGroupRef.current
-
-    if (!camera || !controls || !layersGroup) return
+    const three = cameraAuthority.getThree()
+    if (!three || !layersGroup) {
+      return
+    }
 
     // Abort any in-progress mesh creation
     if (meshCreationAbortRef.current) {
@@ -499,8 +475,7 @@ export function useFigmaLayerSlabs({
       while (currentIndex < figmaLayers.length && performance.now() - chunkStart < BUILD_BUDGET_MS) {
         const figmaLayer = figmaLayers[currentIndex]
         const visibleRects = computeVisibleRectsForFigmaLayer(figmaLayer, figmaLayers)
-        const scaledDepth = getScaledDepth(figmaLayer.depth)
-        const pair = createMeshFromFigmaLayer(figmaLayer, bounds, figmaBounds, visibleRects, scaledDepth)
+        const pair = createMeshFromFigmaLayer(figmaLayer, bounds, figmaBounds, visibleRects)
         if (pair) {
           layersGroup.add(pair.box)
           layersGroup.add(pair.plane)
@@ -531,16 +506,15 @@ export function useFigmaLayerSlabs({
     }
   }, [
     figmaLayers,
-    cameraRef,
-    controlsRef,
     layersGroupRef,
     skinTextureRef,
     figmaLayerIdToSlabMeshMap,
     removeFocusOverlay,
     clearSpatialReference,
+    cameraAuthority,
+    cameraAttachVersion,
     createMeshFromFigmaLayer,
     finalizeSceneSetup,
-    getScaledDepth,
     computeVisibleRectsForFigmaLayer,
     onSceneReady,
     onSceneBuildProgressBarPercent,
@@ -559,8 +533,9 @@ export function useFigmaLayerSlabs({
 
   // Camera-based icon visibility - icons fade in/out based on which face is visible
   useEffect(() => {
-    const controls = controlsRef.current
-    const camera = cameraRef.current
+    const three = cameraAuthority.getThree()
+    const controls = three?.controls ?? null
+    const camera = three?.camera ?? null
     if (!controls || !camera) return
 
     // Hide icons when topography is collapsed
@@ -614,7 +589,7 @@ export function useFigmaLayerSlabs({
     // Update on camera change
     controls.addEventListener("change", updateIconVisibility)
     return () => controls.removeEventListener("change", updateIconVisibility)
-  }, [controlsRef, cameraRef, figmaLayerIdToSlabMeshMap, slabSpacingScale])
+  }, [cameraAuthority, cameraAttachVersion, figmaLayerIdToSlabMeshMap, slabSpacingScale])
 }
 
 // Geometry generation for fragmented plane

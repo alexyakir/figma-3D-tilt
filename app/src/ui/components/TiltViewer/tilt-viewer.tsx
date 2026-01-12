@@ -15,7 +15,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three"
-import type { ViewportGizmo } from "three-viewport-gizmo"
+// import type { ViewportGizmo } from "three-viewport-gizmo"
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import {
   cloneSceneSettings,
@@ -32,8 +32,9 @@ import { useSkinTexture } from "./use-skin-texture"
 import { useSlabFocus } from "./use-slab-focus"
 import { useSlabShatter } from "./use-slab-shatter"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
+import { useTiltCameraAttachVersion, useTiltCameraAuthority } from "./use-tilt-camera-authority"
 import { useTiltScene } from "./use-tilt-scene"
-import { useViewportGizmo } from "./use-viewport-gizmo"
+// import { useViewportGizmo } from "./use-viewport-gizmo"
 
 export function TiltViewer({
   className,
@@ -48,6 +49,7 @@ export function TiltViewer({
   shatterTrigger = null,
   onShatterComplete,
   autoRotateEnabled = false,
+  resetViewNonce,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerContainerRef = useRef<HTMLDivElement | null>(null)
@@ -63,7 +65,7 @@ export function TiltViewer({
   const latestFigmaLayersRef = useRef(figmaLayers)
   const latestSlabSpacingScaleRef = useRef(slabSpacingScale)
 
-  const [settings, setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
+  const [settings, _setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
 
   const autoRotateRafIdRef = useRef<number | null>(null)
@@ -75,7 +77,7 @@ export function TiltViewer({
   const layersGroupRef = useRef<Group | null>(null)
   const skinTextureLoaderRef = useRef(new TextureLoader())
   const skinTextureRef = useRef<Texture | null>(null)
-  const viewportGizmoRef = useRef<ViewportGizmo | null>(null)
+  const viewportGizmoRef = useRef<any | null>(null)
 
   const { updateSpatialReference, clearSpatialReference } = useSpatialReferenceGrid(
     sceneRef
@@ -84,11 +86,19 @@ export function TiltViewer({
     viewportGizmoRef.current?.render()
   }, [viewportGizmoRef])
 
+  const { cameraAuthority, onTiltSceneInit } = useTiltCameraAuthority()
+  const cameraAttachVersion = useTiltCameraAttachVersion(cameraAuthority)
+  const handleTiltSceneInit = useCallback(
+    (options: { camera: PerspectiveCamera; controls: OrbitControls }) => {
+      onTiltSceneInit(options.camera, options.controls)
+    },
+    [onTiltSceneInit]
+  )
+
   const { removeFocusOverlay } = useSlabFocus({
     canvasRef,
     sceneRef,
-    cameraRef,
-    controlsRef,
+    cameraAuthority,
     figmaLayerIdToSlabMeshMap,
     raycasterRef,
     mouseRef,
@@ -98,8 +108,7 @@ export function TiltViewer({
   })
 
   const { triggerShake } = useCameraShake({
-    cameraRef,
-    controlsRef,
+    cameraAuthority,
   })
 
   const onShatterCompleteStable = useCallback(
@@ -109,11 +118,10 @@ export function TiltViewer({
     [onShatterComplete]
   )
 
-  const { shatterSlab } = useSlabShatter({
+  const { shatterSlabs } = useSlabShatter({
     figmaLayerIdToSlabMeshMap,
     layersGroupRef,
-    cameraRef,
-    controlsRef,
+    cameraAuthority,
     triggerShake,
     removeFocusOverlay,
     onShatterComplete: onShatterCompleteStable,
@@ -130,15 +138,17 @@ export function TiltViewer({
     controlsRef,
     layersGroupRef,
     onAfterRender: renderViewportGizmo,
+    onTiltSceneInit: handleTiltSceneInit,
   })
 
-  useViewportGizmo({
-    viewportGizmoRef,
-    containerRef: viewerContainerRef,
-    cameraRef,
-    rendererRef,
-    controlsRef,
-  })
+  /*
+  144:   useViewportGizmo({
+  145:     viewportGizmoRef,
+  146:     containerRef: viewerContainerRef,
+  147:     rendererRef,
+  148:     cameraAuthority,
+  149:   })
+  */
 
   useFigmaLayerSlabs({
     figmaLayers,
@@ -146,8 +156,6 @@ export function TiltViewer({
     slabSpacingScale,
     figmaLayerIdToSlabMeshMap,
     skinTextureRef,
-    controlsRef,
-    cameraRef,
     layersGroupRef,
     removeFocusOverlay,
     clearSpatialReference,
@@ -155,6 +163,7 @@ export function TiltViewer({
     setGridBottomYPosition,
     onSceneReady,
     onSceneBuildProgressBarPercent,
+    cameraAuthority,
   })
 
   useSkinTexture({
@@ -165,6 +174,19 @@ export function TiltViewer({
     skinTextureLoaderRef,
     skinTextureRef,
   })
+
+  // Reset view when nonce changes
+  const resetViewNonceRef = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (resetViewNonce === undefined) return
+    if (resetViewNonce === resetViewNonceRef.current) return
+    resetViewNonceRef.current = resetViewNonce
+
+    const bounds = calculateSceneBounds(latestFigmaLayersRef.current, {
+      depthScale: latestSlabSpacingScaleRef.current,
+    })
+    cameraAuthority.resetToDefaultView(bounds, settings.cameraFOV)
+  }, [resetViewNonce, cameraAuthority, settings.cameraFOV])
 
   useEffect(() => {
     latestFigmaLayersRef.current = figmaLayers
@@ -179,8 +201,8 @@ export function TiltViewer({
     if (!shatterTrigger) return
     if (shatterTrigger.nonce === shatterTriggerNonceRef.current) return
     shatterTriggerNonceRef.current = shatterTrigger.nonce
-    shatterSlab(shatterTrigger.figmaLayerId)
-  }, [shatterSlab, shatterTrigger])
+    shatterSlabs(shatterTrigger.figmaLayerIds)
+  }, [shatterSlabs, shatterTrigger])
 
   useEffect(() => {
     return () => {
@@ -192,8 +214,9 @@ export function TiltViewer({
 
   // Bounded back-and-forth auto-rotate. Keeps the view within a 180° azimuth window so we never swing "behind" the stack.
   useEffect(() => {
-    const controls = controlsRef.current
-    if (!controls) return
+    const three = cameraAuthority.getThree()
+    if (!three) return
+    const { camera, controls } = three
 
     if (autoRotateRafIdRef.current !== null) {
       cancelAnimationFrame(autoRotateRafIdRef.current)
@@ -202,22 +225,25 @@ export function TiltViewer({
 
     // Restore limits when disabling.
     if (!autoRotateEnabled) {
-      controls.autoRotate = false
+      cameraAuthority.mutateControls((controlsNow) => {
+        controlsNow.autoRotate = false
+      })
       const prev = autoRotatePrevAzimuthLimitsRef.current
       if (prev) {
-        controls.minAzimuthAngle = prev.min
-        controls.maxAzimuthAngle = prev.max
+        cameraAuthority.mutateControls((controlsNow) => {
+          controlsNow.minAzimuthAngle = prev.min
+          controlsNow.maxAzimuthAngle = prev.max
+        })
         autoRotatePrevAzimuthLimitsRef.current = null
       }
       autoRotateBoundsRef.current = null
       return
     }
 
-    const camera = cameraRef.current
-    if (!camera) return
-
     // Enable OrbitControls autoRotate; we only flip direction at the bounds.
-    controls.autoRotate = true
+    cameraAuthority.mutateControls((controlsNow) => {
+      controlsNow.autoRotate = true
+    })
 
     // Center the sweep on the current viewing azimuth.
     const center = controls.getAzimuthalAngle()
@@ -236,8 +262,10 @@ export function TiltViewer({
       min: controls.minAzimuthAngle,
       max: controls.maxAzimuthAngle,
     }
-    controls.minAzimuthAngle = bounds.min
-    controls.maxAzimuthAngle = bounds.max
+    cameraAuthority.mutateControls((controlsNow) => {
+      controlsNow.minAzimuthAngle = bounds.min
+      controlsNow.maxAzimuthAngle = bounds.max
+    })
 
     // Ensure the scene stays fully in view across the entire sweep (min..max). If needed, zoom out once at start.
     const target = controls.target.clone()
@@ -278,8 +306,9 @@ export function TiltViewer({
     })
     const requiredRadius = Math.max(rCenter, rLeft, rRight)
     if (requiredRadius > currentRadius) {
-      camera.position.copy(target).add(currentDir.multiplyScalar(requiredRadius))
-      controls.update()
+      cameraAuthority.setPose({
+        position: target.clone().add(currentDir.multiplyScalar(requiredRadius)),
+      })
     }
 
     const EPS = 0.0005
@@ -287,7 +316,7 @@ export function TiltViewer({
     const tick = () => {
       autoRotateRafIdRef.current = requestAnimationFrame(tick)
 
-      const c = controlsRef.current
+      const c = cameraAuthority.getThree()?.controls ?? null
       const b = autoRotateBoundsRef.current
       if (!c || !b) return
 
@@ -301,8 +330,10 @@ export function TiltViewer({
 
       // Match OrbitControls' autoRotate semantics: ~6°/sec at speed=1.
       // IMPORTANT: OrbitControls doesn't expose rotateLeft publicly; drive rotation via built-in autoRotate.
-      c.autoRotate = true
-      c.autoRotateSpeed = Math.abs(settings.autoRotateSpeed) * autoRotateDirRef.current
+      cameraAuthority.mutateControls((controlsNow) => {
+        controlsNow.autoRotate = true
+        controlsNow.autoRotateSpeed = Math.abs(settings.autoRotateSpeed) * autoRotateDirRef.current
+      })
     }
 
     autoRotateRafIdRef.current = requestAnimationFrame(tick)
@@ -313,15 +344,15 @@ export function TiltViewer({
         autoRotateRafIdRef.current = null
       }
     }
-  }, [autoRotateEnabled, settings.autoRotateSpeed])
+  }, [autoRotateEnabled, settings.autoRotateSpeed, cameraAuthority, cameraAttachVersion])
 
   useEffect(() => {
     if (typeof introNonce !== "number") return
 
-    const camera = cameraRef.current
-    const controls = controlsRef.current
     const canvas = canvasRef.current
-    if (!camera || !controls || !canvas) return
+    const three = cameraAuthority.getThree()
+    if (!three || !canvas) return
+    const { camera, controls } = three
 
     if (introRafIdRef.current !== null) {
       cancelAnimationFrame(introRafIdRef.current)
@@ -401,8 +432,9 @@ export function TiltViewer({
     endRadius = sweepRequiredEndRadius
 
     // Snap to the collapsed anchor pose immediately, then hold.
-    camera.position.copy(target).add(collapsedDir.clone().multiplyScalar(startRadius))
-    controls.update()
+    cameraAuthority.setPose({
+      position: target.clone().add(collapsedDir.clone().multiplyScalar(startRadius)),
+    })
 
     const startedAt = performance.now()
     const easeInOut = (t: number) =>
@@ -416,13 +448,17 @@ export function TiltViewer({
         cancelAnimationFrame(introRafIdRef.current)
         introRafIdRef.current = null
       }
-      controls.enabled = true
+      cameraAuthority.mutateControls((controlsNow) => {
+        controlsNow.enabled = true
+      })
     }
 
     const onPointerDown = () => stop()
     canvas.addEventListener("pointerdown", onPointerDown)
 
-    controls.enabled = false
+    cameraAuthority.mutateControls((controlsNow) => {
+      controlsNow.enabled = false
+    })
 
     const tick = (now: number) => {
       const elapsedMs = now - startedAt
@@ -436,14 +472,17 @@ export function TiltViewer({
 
       tmpDir.lerpVectors(collapsedDir, expandedDir, e).normalize()
       tmpOffset.copy(tmpDir).multiplyScalar(startRadius + (endRadius - startRadius) * e)
-      camera.position.copy(target).add(tmpOffset)
-      controls.update()
+      cameraAuthority.setPose({
+        position: target.clone().add(tmpOffset),
+      })
 
       if (t < 1) {
         introRafIdRef.current = requestAnimationFrame(tick)
       } else {
         introRafIdRef.current = null
-        controls.enabled = true
+        cameraAuthority.mutateControls((controlsNow) => {
+          controlsNow.enabled = true
+        })
       }
     }
 
@@ -453,47 +492,47 @@ export function TiltViewer({
       canvas.removeEventListener("pointerdown", onPointerDown)
       stop()
     }
-  }, [introNonce])
+  }, [introNonce, cameraAuthority, cameraAttachVersion])
 
-  // Create GUI separately so it persists through React strict mode remounts
-  useEffect(() => {
-
-    let cancelled = false
-
-    async function loadDevGui() {
-      if (guiRef.current || cancelled) {
-        return
-      }
-
-      const { createDevGUI } = await import("../../utils/3d-visualization-styling-gui")
-      if (cancelled) {
-        return
-      }
-
-      const guiSettings = cloneSceneSettings(defaultSettings)
-      guiRef.current = createDevGUI(guiSettings, (newSettings) => {
-        setSettings(cloneSceneSettings(newSettings))
-      })
-    }
-
-    loadDevGui()
-
-    return () => {
-      cancelled = true
-      if (guiRef.current) {
-        guiRef.current.destroy()
-        guiRef.current = null
-      }
-    }
-  }, [])
+  /*
+  496:   // Create GUI separately so it persists through React strict mode remounts
+  497:   useEffect(() => {
+  498: 
+  499:     let cancelled = false
+  500: 
+  501:     async function loadDevGui() {
+  502:       if (guiRef.current || cancelled) {
+  503:         return
+  504:       }
+  505: 
+  506:       const { createDevGUI } = await import("../../utils/3d-visualization-styling-gui")
+  507:       if (cancelled) {
+  508:         return
+  509:       }
+  510: 
+  511:       const guiSettings = cloneSceneSettings(defaultSettings)
+  512:       guiRef.current = createDevGUI(guiSettings, (newSettings) => {
+  513:         setSettings(cloneSceneSettings(newSettings))
+  514:       })
+  515:     }
+  516: 
+  517:     loadDevGui()
+  518: 
+  519:     return () => {
+  520:       cancelled = true
+  521:       if (guiRef.current) {
+  522:         guiRef.current.destroy()
+  523:         guiRef.current = null
+  524:       }
+  525:     }
+  526:   }, [])
+  */
 
   // Update scene when settings change
   useEffect(() => {
-    const scene = sceneRef.current
-    const camera = cameraRef.current
-    const controls = controlsRef.current
     const renderer = rendererRef.current
-    if (!scene || !camera || !controls) return
+    const three = cameraAuthority.getThree()
+    if (!three) return
 
     if (renderer) {
       renderer.toneMapping =
@@ -504,16 +543,17 @@ export function TiltViewer({
     }
 
     // Update camera
-    camera.fov = settings.cameraFOV
-    camera.updateProjectionMatrix()
+    cameraAuthority.setFov(settings.cameraFOV)
 
     // Update controls
-    controls.dampingFactor = settings.orbitDamping
-    controls.rotateSpeed = settings.orbitSpeed
-    controls.enablePan = settings.panEnabled
-    controls.autoRotate = settings.autoRotate && !autoRotateEnabled
-    controls.autoRotateSpeed = settings.autoRotateSpeed
-    controls.zoomSpeed = settings.zoomSpeed
+    cameraAuthority.mutateControls((controlsNow) => {
+      controlsNow.dampingFactor = settings.orbitDamping
+      controlsNow.rotateSpeed = settings.orbitSpeed
+      controlsNow.enablePan = settings.panEnabled
+      controlsNow.autoRotate = settings.autoRotate && !autoRotateEnabled
+      controlsNow.autoRotateSpeed = settings.autoRotateSpeed
+      controlsNow.zoomSpeed = settings.zoomSpeed
+    })
 
     // Update spatial reference (grid, axes)
     updateSpatialReference({
@@ -522,7 +562,14 @@ export function TiltViewer({
       showAxes: settings.showAxes,
       gridBottomYPosition,
     })
-  }, [settings, updateSpatialReference, gridBottomYPosition, autoRotateEnabled])
+  }, [
+    settings,
+    updateSpatialReference,
+    gridBottomYPosition,
+    autoRotateEnabled,
+    cameraAuthority,
+    cameraAttachVersion,
+  ])
 
   return (
     <div className={className ? `${compKey} ${className}` : compKey} ref={viewerContainerRef}>

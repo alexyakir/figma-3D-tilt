@@ -1,12 +1,9 @@
-import type { RefObject } from "react"
 import { useCallback, useEffect, useRef } from "react"
 import { Vector3 } from "three"
-import type { PerspectiveCamera } from "three"
-import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+import type { TiltCameraAuthority } from "./use-tilt-camera-authority"
 
 interface UseCameraShakeParams {
-  cameraRef: RefObject<PerspectiveCamera | null>
-  controlsRef: RefObject<OrbitControls | null>
+  cameraAuthority: TiltCameraAuthority
 }
 
 const SHAKE_DURATION_MS = 520
@@ -32,7 +29,7 @@ function getShakeOffset(tSec: number, intensity: number): Vector3 {
   )
 }
 
-export function useCameraShake({ cameraRef, controlsRef }: UseCameraShakeParams) {
+export function useCameraShake({ cameraAuthority }: UseCameraShakeParams) {
   const shakeRafIdRef = useRef<number | null>(null)
   const shakeStartedAtMsRef = useRef<number>(0)
   const shakeIntensityRef = useRef<number>(1)
@@ -48,8 +45,9 @@ export function useCameraShake({ cameraRef, controlsRef }: UseCameraShakeParams)
 
   const triggerShake = useCallback(
     (intensity = 1) => {
-      const camera = cameraRef.current
-      const controls = controlsRef.current
+      const three = cameraAuthority.getThree()
+      const camera = three?.camera ?? null
+      const controls = three?.controls ?? null
       if (!camera || !controls) return
 
       cancelShake()
@@ -61,8 +59,9 @@ export function useCameraShake({ cameraRef, controlsRef }: UseCameraShakeParams)
       shakeStartedAtMsRef.current = performance.now()
 
       const tick = (now: number) => {
-        const cameraNow = cameraRef.current
-        const controlsNow = controlsRef.current
+        const threeNow = cameraAuthority.getThree()
+        const cameraNow = threeNow?.camera ?? null
+        const controlsNow = threeNow?.controls ?? null
         if (!cameraNow || !controlsNow) {
           shakeRafIdRef.current = null
           return
@@ -74,22 +73,24 @@ export function useCameraShake({ cameraRef, controlsRef }: UseCameraShakeParams)
         const distanceScale = Math.min(6, Math.max(1, baseOffsetLenRef.current / 350))
         offset.multiplyScalar(distanceScale)
 
-        cameraNow.position.copy(controlsNow.target).add(baseOffsetRef.current).add(offset)
-        controlsNow.update()
+        cameraAuthority.setPose({
+          position: controlsNow.target.clone().add(baseOffsetRef.current).add(offset),
+        })
 
         if (t < 1) {
           shakeRafIdRef.current = requestAnimationFrame(tick)
         } else {
           // Restore clean base pose so the camera doesn't drift.
-          cameraNow.position.copy(controlsNow.target).add(baseOffsetRef.current)
-          controlsNow.update()
+          cameraAuthority.setPose({
+            position: controlsNow.target.clone().add(baseOffsetRef.current),
+          })
           shakeRafIdRef.current = null
         }
       }
 
       shakeRafIdRef.current = requestAnimationFrame(tick)
     },
-    [cameraRef, controlsRef, cancelShake]
+    [cameraAuthority, cancelShake]
   )
 
   useEffect(() => cancelShake, [cancelShake])

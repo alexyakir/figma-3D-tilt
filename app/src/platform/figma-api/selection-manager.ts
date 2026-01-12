@@ -131,7 +131,7 @@ export async function selectFigmaLayerById(figmaLayerId: string) {
     return
   }
 
-  const figmaSceneNode = figma.getNodeById(figmaLayerId)
+  const figmaSceneNode = await figma.getNodeByIdAsync(figmaLayerId)
   if (!isSceneNode(figmaSceneNode)) {
     console.warn("Layer", figmaLayerId, "is no longer available in the document.")
     return
@@ -165,7 +165,7 @@ export async function selectFigmaLayersById(figmaLayerIds: string[]) {
       continue
     }
 
-    const figmaSceneNode = figma.getNodeById(figmaLayerId)
+    const figmaSceneNode = await figma.getNodeByIdAsync(figmaLayerId)
     if (!isSceneNode(figmaSceneNode)) {
       console.warn("Layer", figmaLayerId, "is no longer available in the document.")
       continue
@@ -240,7 +240,7 @@ function isFigmaNodeInsideInstance(node: SceneNode): boolean {
  */
 export async function shatterFigmaLayer(
   figmaLayerId: string,
-  intent: "ungroup" | "remove"
+  _intent: "ungroup" | "remove"
 ): Promise<void> {
   if (!tiltViewerActive) {
     console.warn("Ignoring shatter-layer request because 3D rendering is not active.")
@@ -252,7 +252,7 @@ export async function shatterFigmaLayer(
     return
   }
 
-  const figmaSceneNode = figma.getNodeById(figmaLayerId)
+  const figmaSceneNode = await figma.getNodeByIdAsync(figmaLayerId)
   if (!isSceneNode(figmaSceneNode)) {
     console.warn("Layer", figmaLayerId, "is no longer available in the document.")
     return
@@ -273,7 +273,7 @@ export async function shatterFigmaLayer(
 
   // Find the root node for re-selection after shatter
   const rootFigmaLayerId = Array.from(cachedFigmaLayerIds)[0]
-  const rootNode = rootFigmaLayerId ? figma.getNodeById(rootFigmaLayerId) : null
+  const rootNode = rootFigmaLayerId ? await figma.getNodeByIdAsync(rootFigmaLayerId) : null
 
 
 

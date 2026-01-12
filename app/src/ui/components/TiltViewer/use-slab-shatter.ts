@@ -10,16 +10,14 @@ import {
   type Material,
   type Group,
 } from "three"
-import type { PerspectiveCamera } from "three"
-import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { fracture, FractureOptions } from "three-pinata"
 import type { LayerMeshPair } from "./tilt-viewer.types"
+import type { TiltCameraAuthority } from "./use-tilt-camera-authority"
 
 interface UseSlabShatterParams {
   figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   layersGroupRef: RefObject<Group | null>
-  cameraRef: RefObject<PerspectiveCamera | null>
-  controlsRef: RefObject<OrbitControls | null>
+  cameraAuthority: TiltCameraAuthority
   triggerShake: (intensity?: number) => void
   removeFocusOverlay: () => void
   onShatterComplete: (figmaLayerId: string) => void
@@ -33,6 +31,11 @@ interface FragmentState {
   initialScale: number
 }
 
+interface AnimatingSlabState {
+  rafId: number
+  fragments: FragmentState[]
+}
+
 const ANIMATION_DURATION_MS = 950
 const BASE_SPEED_UNITS_PER_SEC = 850
 const SPEED_VARIATION_RATIO = 0.45
@@ -41,6 +44,7 @@ const GRAVITY_UNITS_PER_SEC2 = 260
 const TUMBLE_SPEED_MAX_RAD_PER_SEC = 14
 const SCALE_SHRINK_RATIO = 0.1
 const FADE_START_RATIO = 0.78
+const MULTI_SHATTER_STAGGER_DELAY_MS = 120
 
 function disposeMaterial(material: Material | Material[]): void {
   if (Array.isArray(material)) {
@@ -128,47 +132,52 @@ function clampInt(v: number, min: number, max: number) {
 export function useSlabShatter({
   figmaLayerIdToSlabMeshMap,
   layersGroupRef,
-  cameraRef,
-  controlsRef,
+  cameraAuthority,
   triggerShake,
   removeFocusOverlay,
   onShatterComplete,
 }: UseSlabShatterParams) {
-  const isAnimatingRef = useRef(false)
-  const rafIdRef = useRef<number | null>(null)
-  const activeFragmentsRef = useRef<FragmentState[] | null>(null)
-  const activeFigmaLayerIdRef = useRef<string | null>(null)
+  // Per-slab animation tracking (enables concurrent animations for multi-shatter)
+  const animatingSlabsRef = useRef<Map<string, AnimatingSlabState>>(new Map())
 
-  const cleanupActiveFragments = useCallback(() => {
-    if (rafIdRef.current !== null) {
-      cancelAnimationFrame(rafIdRef.current)
-      rafIdRef.current = null
-    }
-
+  const cleanupSlabFragments = useCallback((figmaLayerId: string) => {
     const layersGroup = layersGroupRef.current
-    const fragments = activeFragmentsRef.current
-    if (layersGroup && fragments) {
-      for (const frag of fragments) {
+    const slabState = animatingSlabsRef.current.get(figmaLayerId)
+    if (!slabState) return
+
+    cancelAnimationFrame(slabState.rafId)
+
+    if (layersGroup) {
+      for (const frag of slabState.fragments) {
         layersGroup.remove(frag.mesh)
         frag.mesh.geometry.dispose()
         disposeMaterial(frag.mesh.material as Material | Material[])
       }
     }
 
-    activeFragmentsRef.current = null
-    activeFigmaLayerIdRef.current = null
-    isAnimatingRef.current = false
+    animatingSlabsRef.current.delete(figmaLayerId)
   }, [layersGroupRef])
 
-  useEffect(() => cleanupActiveFragments, [cleanupActiveFragments])
+  const cleanupAllFragments = useCallback(() => {
+    for (const figmaLayerId of animatingSlabsRef.current.keys()) {
+      cleanupSlabFragments(figmaLayerId)
+    }
+  }, [cleanupSlabFragments])
+
+  useEffect(() => cleanupAllFragments, [cleanupAllFragments])
 
   const shatterSlab = useCallback(
     (figmaLayerId: string) => {
-      if (isAnimatingRef.current) return
+      // Guard: skip if THIS specific slab is already animating
+      if (animatingSlabsRef.current.has(figmaLayerId)) return
 
       const layersGroup = layersGroupRef.current
       const pair = figmaLayerIdToSlabMeshMap.current.get(figmaLayerId)
-      if (!layersGroup || !pair) return
+      if (!layersGroup || !pair) {
+        // Still notify completion so batch tracking doesn't hang
+        onShatterComplete(figmaLayerId)
+        return
+      }
 
       const originalBoxMesh = pair.box
       const originalPlaneMesh = pair.plane
@@ -177,8 +186,9 @@ export function useSlabShatter({
       // Ensure matrices are current for center calculations.
       originalBoxMesh.updateMatrixWorld(true)
 
-      const camera = cameraRef.current
-      const controls = controlsRef.current
+      const three = cameraAuthority.getThree()
+      const camera = three?.camera ?? null
+      const controls = three?.controls ?? null
       const cameraDir =
         camera && controls ? camera.position.clone().sub(controls.target).normalize() : null
       const cameraDistanceToTarget =
@@ -397,23 +407,15 @@ export function useSlabShatter({
         }
       })
 
-      activeFragmentsRef.current = fragmentStates
-      activeFigmaLayerIdRef.current = figmaLayerId
-      isAnimatingRef.current = true
-
+      // Trigger camera shake (compounds naturally for multi-shatter since each call restarts)
       triggerShake(2.6)
 
       const startedAtMs = performance.now()
       let lastNow = startedAtMs
 
       const tick = (now: number) => {
-        rafIdRef.current = requestAnimationFrame(tick)
-
-        const states = activeFragmentsRef.current
-        if (!states) {
-          rafIdRef.current = null
-          return
-        }
+        const slabState = animatingSlabsRef.current.get(figmaLayerId)
+        if (!slabState) return
 
         const elapsedMs = now - startedAtMs
         const progress = clamp01(elapsedMs / ANIMATION_DURATION_MS)
@@ -424,7 +426,7 @@ export function useSlabShatter({
         // Make drag frame-rate independent. (DRAG_PER_FRAME_60FPS is tuned at 60fps.)
         const dragFactor = Math.pow(DRAG_PER_FRAME_60FPS, dtSec * 60)
 
-        for (const frag of states) {
+        for (const frag of slabState.fragments) {
           frag.mesh.position.addScaledVector(frag.velocity, dtSec)
 
           frag.velocity.multiplyScalar(dragFactor)
@@ -445,29 +447,48 @@ export function useSlabShatter({
         }
 
         if (progress >= 1) {
-          const completedLayerId = activeFigmaLayerIdRef.current
-          cleanupActiveFragments()
-          if (completedLayerId) {
-            onShatterComplete(completedLayerId)
+          cleanupSlabFragments(figmaLayerId)
+          onShatterComplete(figmaLayerId)
+        } else {
+          // Schedule next frame and update rafId in state
+          const nextRafId = requestAnimationFrame(tick)
+          const currentState = animatingSlabsRef.current.get(figmaLayerId)
+          if (currentState) {
+            currentState.rafId = nextRafId
           }
         }
       }
 
-      rafIdRef.current = requestAnimationFrame(tick)
+      // Store initial state and start animation
+      const initialRafId = requestAnimationFrame(tick)
+      animatingSlabsRef.current.set(figmaLayerId, {
+        rafId: initialRafId,
+        fragments: fragmentStates,
+      })
     },
     [
-      cleanupActiveFragments,
+      cleanupSlabFragments,
       figmaLayerIdToSlabMeshMap,
       layersGroupRef,
-      cameraRef,
-      controlsRef,
+      cameraAuthority,
       onShatterComplete,
       removeFocusOverlay,
       triggerShake,
     ]
   )
 
-  return { shatterSlab, cleanupActiveFragments }
+  /**
+   * Shatter multiple slabs with staggered timing for "machine gun" effect.
+   * Each slab animation starts with a delay, creating overlapping explosions.
+   */
+  const shatterSlabs = useCallback(
+    (figmaLayerIds: string[], delayMs = MULTI_SHATTER_STAGGER_DELAY_MS) => {
+      figmaLayerIds.forEach((figmaLayerId, index) => {
+        setTimeout(() => shatterSlab(figmaLayerId), index * delayMs)
+      })
+    },
+    [shatterSlab]
+  )
+
+  return { shatterSlab, shatterSlabs, cleanupAllFragments }
 }
-
-

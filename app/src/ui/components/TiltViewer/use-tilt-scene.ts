@@ -29,6 +29,7 @@ interface UseTiltSceneOptions extends TiltSceneHandles {
   skinTextureRef: RefObject<Texture | null>
   removeFocusOverlay: () => void
   onAfterRender?: () => void
+  onTiltSceneInit?: (options: { camera: PerspectiveCamera; controls: OrbitControls }) => void
 }
 
 export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
@@ -38,6 +39,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     skinTextureRef,
     removeFocusOverlay,
     onAfterRender,
+    onTiltSceneInit,
     sceneRef,
     cameraRef,
     rendererRef,
@@ -87,6 +89,8 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     cameraRef.current = camera
     rendererRef.current = renderer
     controlsRef.current = controls
+
+    onTiltSceneInit?.({ camera, controls })
 
     let animationFrameId = 0
 
@@ -147,6 +151,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     skinTextureRef,
     removeFocusOverlay,
     onAfterRender,
+    onTiltSceneInit,
     sceneRef,
     cameraRef,
     rendererRef,

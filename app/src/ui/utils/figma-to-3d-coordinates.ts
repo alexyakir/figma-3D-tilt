@@ -7,7 +7,8 @@ import type { FigmaLayer } from "../../shared/types/figma-layer"
 export interface SceneBounds {
   min: Vector3  // In Three.js space (Y-flipped, centered)
   max: Vector3  // In Three.js space (Y-flipped, centered)
-  center: Vector3  // In Figma space (needed for mesh positioning)
+  center: Vector3  // In Figma space (scaled depths, needed for bounds calculation)
+  unscaledCenterZ: number  // Unscaled Z center for mesh positioning
   diagonal: number
   sceneMinLayerDepth: number  // Shallowest layer depth in scene
   sceneMaxLayerDepth: number  // Deepest layer depth in scene
@@ -27,6 +28,7 @@ export function calculateSceneBounds(
       min: new Vector3(0, 0, 0),
       max: new Vector3(0, 0, 0),
       center: new Vector3(0, 0, 0),
+      unscaledCenterZ: 0,
       diagonal: 0,
       sceneMinLayerDepth: 0,
       sceneMaxLayerDepth: 0,
@@ -40,6 +42,8 @@ export function calculateSceneBounds(
   let figmaMaxX = -Infinity
   let figmaMaxY = -Infinity
   let figmaMaxZ = -Infinity
+  let unscaledMinZ = Infinity
+  let unscaledMaxZ = -Infinity
 
   for (const figmaLayer of figmaLayers) {
     const bounds = figmaLayer.visibleBounds
@@ -55,6 +59,9 @@ export function calculateSceneBounds(
     const scaledDepth = figmaLayer.depth * depthScale
     figmaMinZ = Math.min(figmaMinZ, scaledDepth)
     figmaMaxZ = Math.max(figmaMaxZ, scaledDepth)
+    // Track unscaled depths for mesh positioning
+    unscaledMinZ = Math.min(unscaledMinZ, figmaLayer.depth)
+    unscaledMaxZ = Math.max(unscaledMaxZ, figmaLayer.depth)
   }
 
   // Calculate scene center in Figma space
@@ -63,10 +70,15 @@ export function calculateSceneBounds(
     (figmaMinY + figmaMaxY) / 2,
     (figmaMinZ + figmaMaxZ) / 2
   )
+  // Unscaled Z center for mesh positioning (so meshes can be centered independent of scale)
+  const unscaledCenterZ = (unscaledMinZ + unscaledMaxZ) / 2
 
   // Second pass: convert corner points to Three.js space
-  const topLeft = figmaToThreeJSCoordinates(figmaMinX, figmaMinY, figmaMinZ, figmaCenter)
-  const bottomRight = figmaToThreeJSCoordinates(figmaMaxX, figmaMaxY, figmaMaxZ, figmaCenter)
+  // Use centered Z values to match how meshes are positioned
+  const centeredMinZ = (unscaledMinZ - unscaledCenterZ) * (options?.depthScale ?? 1)
+  const centeredMaxZ = (unscaledMaxZ - unscaledCenterZ) * (options?.depthScale ?? 1)
+  const topLeft = figmaToThreeJSCoordinates(figmaMinX, figmaMinY, centeredMinZ, figmaCenter)
+  const bottomRight = figmaToThreeJSCoordinates(figmaMaxX, figmaMaxY, centeredMaxZ, figmaCenter)
 
   // In Three.js space after Y-flip:
   // - topLeft.y is actually the TOP (was min in Figma, becomes max in Three.js)
@@ -95,7 +107,8 @@ export function calculateSceneBounds(
   return { 
     min, 
     max, 
-    center, 
+    center,
+    unscaledCenterZ,
     diagonal, 
     sceneMinLayerDepth: figmaMinZ, 
     sceneMaxLayerDepth: figmaMaxZ 
@@ -105,6 +118,10 @@ export function calculateSceneBounds(
 /**
  * Converts Figma coordinates (top-left origin, +Y pointing down) 
  * to Three.js coordinates (center origin, +Y pointing up)
+ * 
+ * Note: Only X and Y are centered via sceneCenter. Z is passed through
+ * unchanged because Z centering requires using unscaledCenterZ from SceneBounds
+ * (to avoid mixing scaled bounds center with unscaled depth values).
  */
 export function figmaToThreeJSCoordinates(
   figmaX: number,
@@ -115,7 +132,7 @@ export function figmaToThreeJSCoordinates(
   return new Vector3(
     figmaX - sceneCenter.x,
     -(figmaY - sceneCenter.y), // Flip Y axis
-    figmaZ
+    figmaZ                      // Z handled separately in mesh creation
   )
 }
 

@@ -1,25 +1,24 @@
 import { useEffect, useSyncExternalStore } from "react"
 import type { RefObject } from "react"
-import type { PerspectiveCamera, WebGLRenderer } from "three"
-import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+import type { WebGLRenderer } from "three"
 import { ViewportGizmo } from "three-viewport-gizmo"
 import { compKey } from "./comp-key"
+import { useTiltCameraAttachVersion, type TiltCameraAuthority } from "./use-tilt-camera-authority"
 
 interface UseViewportGizmoOptions {
   viewportGizmoRef: RefObject<ViewportGizmo | null>
   containerRef: RefObject<HTMLDivElement | null>
-  cameraRef: RefObject<PerspectiveCamera | null>
   rendererRef: RefObject<WebGLRenderer | null>
-  controlsRef: RefObject<OrbitControls | null>
+  cameraAuthority: TiltCameraAuthority
 }
 
 export function useViewportGizmo({
   viewportGizmoRef,
   containerRef,
-  cameraRef,
   rendererRef,
-  controlsRef,
+  cameraAuthority,
 }: UseViewportGizmoOptions) {
+  const cameraAttachVersion = useTiltCameraAttachVersion(cameraAuthority)
   const hasDarkClass = useSyncExternalStore(
     (callback) => {
       const observer = new MutationObserver(callback)
@@ -31,8 +30,10 @@ export function useViewportGizmo({
 
   useEffect(() => {
     const container = containerRef.current
-    const camera = cameraRef.current
     const renderer = rendererRef.current
+    const three = cameraAuthority.getThree()
+    const camera = three?.camera ?? null
+    const controls = three?.controls ?? null
     if (!container || !camera || !renderer) return
 
     const themeRoot =
@@ -82,8 +83,8 @@ export function useViewportGizmo({
       nz: { ...faceStyle, label: "Back" },
     })
 
-    if (controlsRef.current) {
-      gizmo.attachControls(controlsRef.current)
+    if (controls) {
+      gizmo.attachControls(controls)
     }
 
     viewportGizmoRef.current = gizmo
@@ -99,5 +100,12 @@ export function useViewportGizmo({
       gizmo.dispose()
       viewportGizmoRef.current = null
     }
-  }, [viewportGizmoRef, containerRef, cameraRef, rendererRef, controlsRef, hasDarkClass])
+  }, [
+    viewportGizmoRef,
+    containerRef,
+    rendererRef,
+    cameraAuthority,
+    cameraAttachVersion,
+    hasDarkClass,
+  ])
 }
