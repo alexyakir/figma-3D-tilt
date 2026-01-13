@@ -139,6 +139,8 @@ export function useSlabShatter({
 }: UseSlabShatterParams) {
   // Per-slab animation tracking (enables concurrent animations for multi-shatter)
   const animatingSlabsRef = useRef<Map<string, AnimatingSlabState>>(new Map())
+  // Staggered shatter timeout IDs (for cleanup on unmount or early cancellation)
+  const staggeredShatterTimeoutIdsRef = useRef<Set<number>>(new Set())
 
   const cleanupSlabFragments = useCallback((figmaLayerId: string) => {
     const layersGroup = layersGroupRef.current
@@ -159,6 +161,12 @@ export function useSlabShatter({
   }, [layersGroupRef])
 
   const cleanupAllFragments = useCallback(() => {
+    // Clear pending staggered shatter timeouts first
+    for (const timeoutId of staggeredShatterTimeoutIdsRef.current) {
+      window.clearTimeout(timeoutId)
+    }
+    staggeredShatterTimeoutIdsRef.current.clear()
+
     for (const figmaLayerId of animatingSlabsRef.current.keys()) {
       cleanupSlabFragments(figmaLayerId)
     }
@@ -168,8 +176,13 @@ export function useSlabShatter({
 
   const shatterSlab = useCallback(
     (figmaLayerId: string) => {
+
       // Guard: skip if THIS specific slab is already animating
-      if (animatingSlabsRef.current.has(figmaLayerId)) return
+      if (animatingSlabsRef.current.has(figmaLayerId)) {
+        // Still notify completion so batch tracking doesn't hang
+        onShatterComplete(figmaLayerId)
+        return
+      }
 
       const layersGroup = layersGroupRef.current
       const pair = figmaLayerIdToSlabMeshMap.current.get(figmaLayerId)
@@ -312,6 +325,8 @@ export function useSlabShatter({
           originalBoxMesh.visible = true
           pair.border.visible = true
           fractureGeometry.dispose()
+          // Still notify completion so batch tracking doesn't hang
+          onShatterComplete(figmaLayerId)
           return
         }
         fractureGeometry.dispose()
@@ -484,7 +499,11 @@ export function useSlabShatter({
   const shatterSlabs = useCallback(
     (figmaLayerIds: string[], delayMs = MULTI_SHATTER_STAGGER_DELAY_MS) => {
       figmaLayerIds.forEach((figmaLayerId, index) => {
-        setTimeout(() => shatterSlab(figmaLayerId), index * delayMs)
+        const timeoutId = window.setTimeout(() => {
+          staggeredShatterTimeoutIdsRef.current.delete(timeoutId)
+          shatterSlab(figmaLayerId)
+        }, index * delayMs)
+        staggeredShatterTimeoutIdsRef.current.add(timeoutId)
       })
     },
     [shatterSlab]

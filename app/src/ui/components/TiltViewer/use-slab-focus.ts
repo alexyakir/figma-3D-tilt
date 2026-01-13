@@ -16,7 +16,6 @@ import {
 import type { LayerMeshPair, LayerMeshUserData } from "./tilt-viewer.types"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 import { SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
-import { calculateCameraDistanceToFitBounds } from "../../utils/figma-to-3d-coordinates"
 import { createFocusOverlay } from "./focus-overlay"
 import { calculateCameraPoseForBounds, useTiltCameraAttachVersion, type TiltCameraAuthority } from "./use-tilt-camera-authority"
 
@@ -440,75 +439,53 @@ export function useSlabFocus({
       const slabHalfHeight = focusedSlabHeight / 2
       const slabHalfThickness = focusedSlabThickness / 2
 
-      let slabFocusViewDirection: Vector3 | null = null
-      let slabFaceBounds: { min: Vector3; max: Vector3 } | null = null
-      let slabProjectedDiagonal = 0
-
-      if (slabFocusViewSide === "left") {
-        newTarget = new Vector3(focusedSlabCenterX - slabHalfWidth, focusedSlabCenterY, focusedSlabMaxZ)
-        slabFocusViewDirection = new Vector3(-1, 0, 0)
-        slabFaceBounds = {
-          min: new Vector3(newTarget.x, newTarget.y - slabHalfHeight, newTarget.z - slabHalfThickness),
-          max: new Vector3(newTarget.x, newTarget.y + slabHalfHeight, newTarget.z + slabHalfThickness),
-        }
-        slabProjectedDiagonal = Math.sqrt(
-          focusedSlabHeight * focusedSlabHeight + focusedSlabThickness * focusedSlabThickness
-        )
-      } else if (slabFocusViewSide === "top") {
-        newTarget = new Vector3(focusedSlabCenterX, focusedSlabCenterY + slabHalfHeight, focusedSlabMaxZ)
-        slabFocusViewDirection = new Vector3(0, 1, 0)
-        slabFaceBounds = {
-          min: new Vector3(newTarget.x - slabHalfWidth, newTarget.y, newTarget.z - slabHalfThickness),
-          max: new Vector3(newTarget.x + slabHalfWidth, newTarget.y, newTarget.z + slabHalfThickness),
-        }
-        slabProjectedDiagonal = Math.sqrt(
-          focusedSlabWidth * focusedSlabWidth + focusedSlabThickness * focusedSlabThickness
-        )
-      } else if (slabFocusViewSide === "bottom") {
-        newTarget = new Vector3(focusedSlabCenterX, focusedSlabCenterY - slabHalfHeight, focusedSlabMaxZ)
-        slabFocusViewDirection = new Vector3(0, -1, 0)
-        slabFaceBounds = {
-          min: new Vector3(newTarget.x - slabHalfWidth, newTarget.y, newTarget.z - slabHalfThickness),
-          max: new Vector3(newTarget.x + slabHalfWidth, newTarget.y, newTarget.z + slabHalfThickness),
-        }
-        slabProjectedDiagonal = Math.sqrt(
-          focusedSlabWidth * focusedSlabWidth + focusedSlabThickness * focusedSlabThickness
-        )
-      } else {
-        newTarget = new Vector3(focusedSlabCenterX + slabHalfWidth, focusedSlabCenterY, focusedSlabMaxZ)
-        slabFocusViewDirection = new Vector3(1, 0, 0)
-        slabFaceBounds = {
-          min: new Vector3(newTarget.x, newTarget.y - slabHalfHeight, newTarget.z - slabHalfThickness),
-          max: new Vector3(newTarget.x, newTarget.y + slabHalfHeight, newTarget.z + slabHalfThickness),
-        }
-        slabProjectedDiagonal = Math.sqrt(
-          focusedSlabHeight * focusedSlabHeight + focusedSlabThickness * focusedSlabThickness
-        )
+      // Isometric direction vectors for each "best side"
+      // These provide a 3D view that favors the chosen side while still showing depth
+      const isometricDirections: Record<SlabFocusViewSide, Vector3> = {
+        right: new Vector3(1, 0.5, 1).normalize(),    // front-right-top isometric
+        left: new Vector3(-1, 0.5, 1).normalize(),    // front-left-top isometric
+        top: new Vector3(0.5, 1, 1).normalize(),      // front-top isometric
+        bottom: new Vector3(0.5, -1, 1).normalize(),  // front-bottom isometric
       }
 
-      if (!newTarget || !slabFocusViewDirection || !slabFaceBounds) return
+      const slabFocusViewDirection = isometricDirections[slabFocusViewSide]
 
-      // Framing goal:
-      // - Center-of-mass stays centered (screen X/Y): we target the slab face center.
-      // - Scale feels right (50%–60% viewport coverage): fit slab bounds with ~55% coverage.
-      // - Aspect-ratio aware: use bounds-fit rather than a single diagonal heuristic.
-      //
-      // IMPORTANT: use focusedSlabMaxZ so the target doesn't drift while spacing slider animates.
-      // IMPORTANT: target the visible face center to avoid camera penetration on large slabs.
-      const t = Math.max(0, Math.min(1, (slabProjectedDiagonal - 80) / (400 - 80)))
-      const viewportCoverage = 0.35 + (0.55 - 0.35) * t
+      // Target the center of the slab (not a face edge)
+      newTarget = new Vector3(focusedSlabCenterX, focusedSlabCenterY, focusedSlabMaxZ)
 
-      const slabFitDistance = calculateCameraDistanceToFitBounds({
-        bounds: slabFaceBounds,
+      // Compute slab bounds for framing
+      const slabBounds = {
+        min: new Vector3(
+          focusedSlabCenterX - slabHalfWidth,
+          focusedSlabCenterY - slabHalfHeight,
+          focusedSlabMaxZ - slabHalfThickness
+        ),
+        max: new Vector3(
+          focusedSlabCenterX + slabHalfWidth,
+          focusedSlabCenterY + slabHalfHeight,
+          focusedSlabMaxZ + slabHalfThickness
+        ),
+      }
+
+      // Use the same approach as multi-selection for consistent framing
+      const slabDiagonal = Math.sqrt(
+        focusedSlabWidth * focusedSlabWidth +
+        focusedSlabHeight * focusedSlabHeight +
+        focusedSlabThickness * focusedSlabThickness
+      )
+      const t = Math.max(0, Math.min(1, (slabDiagonal - 80) / (400 - 80)))
+      const viewportCoverage = 0.5 + (0.7 - 0.5) * t
+
+      const pose = calculateCameraPoseForBounds({
+        bounds: { min: slabBounds.min, max: slabBounds.max, diagonal: slabDiagonal },
         fov: camera.fov,
         aspect: camera.aspect,
-        cameraDirection: slabFocusViewDirection,
-        target: newTarget,
         viewportCoverage,
+        direction: slabFocusViewDirection,
       })
 
-      const safeDistance = Math.max(slabFitDistance, 1)
-      newCameraPos = newTarget.clone().add(slabFocusViewDirection.clone().multiplyScalar(safeDistance))
+      newTarget = pose.target
+      newCameraPos = pose.position
     }
 
     if (!newTarget || !newCameraPos) {
@@ -541,23 +518,8 @@ export function useSlabFocus({
       // Interpolate target first
       const currentTarget = new Vector3().lerpVectors(startTarget, newTarget, e)
 
-      // Interpolate camera position linearly
+      // Pure smooth interpolation - no arc, just buttery motion
       const currentPos = new Vector3().lerpVectors(startCameraPos, newCameraPos, e)
-
-      // Add "fly out" arc to avoid clipping through the scene during large transitions
-      // especially when moving from back-to-front or across the hierarchy
-      const moveDistance = startCameraPos.distanceTo(newCameraPos)
-      if (moveDistance > 10) {
-        const arcHeight = moveDistance * 0.25 // Pull back by 25% of travel distance
-        const extraDist = Math.sin(e * Math.PI) * arcHeight
-
-        const dir = currentPos.clone().sub(currentTarget)
-        const len = dir.length()
-        if (len > 0.001) {
-          dir.normalize().multiplyScalar(len + extraDist)
-          currentPos.copy(currentTarget).add(dir)
-        }
-      }
 
       cameraAuthority.setPose({ target: currentTarget, position: currentPos })
 

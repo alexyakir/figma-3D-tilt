@@ -15,7 +15,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three"
-// import type { ViewportGizmo } from "three-viewport-gizmo"
+import type { ViewportGizmo } from "three-viewport-gizmo"
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import {
   cloneSceneSettings,
@@ -34,7 +34,7 @@ import { useSlabShatter } from "./use-slab-shatter"
 import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
 import { useTiltCameraAttachVersion, useTiltCameraAuthority } from "./use-tilt-camera-authority"
 import { useTiltScene } from "./use-tilt-scene"
-// import { useViewportGizmo } from "./use-viewport-gizmo"
+import { useViewportGizmo } from "./use-viewport-gizmo"
 
 export function TiltViewer({
   className,
@@ -77,7 +77,7 @@ export function TiltViewer({
   const layersGroupRef = useRef<Group | null>(null)
   const skinTextureLoaderRef = useRef(new TextureLoader())
   const skinTextureRef = useRef<Texture | null>(null)
-  const viewportGizmoRef = useRef<any | null>(null)
+  const viewportGizmoRef = useRef<ViewportGizmo | null>(null)
 
   const { updateSpatialReference, clearSpatialReference } = useSpatialReferenceGrid(
     sceneRef
@@ -141,14 +141,12 @@ export function TiltViewer({
     onTiltSceneInit: handleTiltSceneInit,
   })
 
-  /*
-  144:   useViewportGizmo({
-  145:     viewportGizmoRef,
-  146:     containerRef: viewerContainerRef,
-  147:     rendererRef,
-  148:     cameraAuthority,
-  149:   })
-  */
+  useViewportGizmo({
+    viewportGizmoRef,
+    containerRef: viewerContainerRef,
+    rendererRef,
+    cameraAuthority,
+  })
 
   useFigmaLayerSlabs({
     figmaLayers,

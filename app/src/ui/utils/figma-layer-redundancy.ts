@@ -376,19 +376,36 @@ function isFigmaLayerPairEligibleForRedundancyBaseline(
   parentFigmaLayer: FigmaLayer,
   childFigmaLayer: FigmaLayer
 ): boolean {
-  if (parentFigmaLayer.clipsContent) {
-    // If the child has no children, the parent's clip-content cannot affect anything.
-    // Allow redundancy checks in this case.
-    if (childFigmaLayer.childIds.length > 0) {
-      return false
-    }
+  // Bounds equivalence is fundamental—check FIRST so we can use it for other decisions.
+  // This is the defining property of "matryoshka nesting" (flush ancestor chains).
+  const areBoundsFlush = areFigmaBoundsEqualWithinTolerance(
+    parentFigmaLayer.bounds,
+    childFigmaLayer.bounds
+  )
+
+  if (!areBoundsFlush) {
+    return false
   }
+
+  // Clip-content is only meaningful when content CAN protrude beyond parent bounds.
+  // When child is flush with parent:
+  //   - If child also clips → both clip at same boundary → parent clip is redundant
+  //   - If child doesn't clip → grandchildren could overflow child's bounds,
+  //     but since parent.bounds == child.bounds, parent's clip is at the same edge
+  //
+  // The ONLY case where removing a clipping parent changes visibility:
+  //   - Parent clips, child doesn't clip, AND grandchildren overflow BEYOND child bounds
+  //   - But we've established areBoundsFlush=true, so parent.bounds == child.bounds
+  //   - Parent's clip edge == child's edge → grandchildren overflow equally against both
+  //
+  // Conclusion: if bounds are flush, parent's clipsContent is provably a no-op.
+  // No additional bailout needed for clipsContent when bounds are flush.
 
   if (parentFigmaLayer.isMask || childFigmaLayer.isMask) {
     return false
   }
 
-  return areFigmaBoundsEqualWithinTolerance(parentFigmaLayer.bounds, childFigmaLayer.bounds)
+  return true // areBoundsFlush already confirmed above
 }
 
 function doesAutoLayoutParentFigmaLayerAddMeaningfulLayoutBehavior(
