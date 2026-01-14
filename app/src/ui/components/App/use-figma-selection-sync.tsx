@@ -4,6 +4,7 @@ import { SLAB_SPACING_SLIDER, sliderToScale } from "@/ui/utils/slab-spacing"
 import { identifyRedundantFigmaLayers } from "@/ui/utils/figma-layer-redundancy"
 import type { FigmaLayer } from "@/shared/types/figma-layer"
 import type { PluginRequest } from "@/shared/messages"
+import { toast } from "sonner"
 
 interface UseFigmaSelectionSyncProps {
   isRendering3D: boolean

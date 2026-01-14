@@ -26,6 +26,7 @@ export interface ActionBarProps {
   visualizeTargetName: string | null
 
   focusedSlabIds?: string[]
+  selectedLayerName?: string | null
   slabSpacingScale: number
   sceneBuildProgressBarPercent: number
   isSceneBuildProgressBarFinishing: boolean

@@ -50,7 +50,7 @@ export type ShatterResultNotification = {
   payload: {
     status: "success" | "rejected"
     figmaLayerId: string
-    reason?: "inside-instance"
+    reason?: "inside-instance" | "not-rendering" | "not-in-structure" | "node-unavailable"
   }
 }
 

@@ -244,17 +244,41 @@ export async function shatterFigmaLayer(
 ): Promise<void> {
   if (!tiltViewerActive) {
     console.warn("Ignoring shatter-layer request because 3D rendering is not active.")
+    figma.ui.postMessage({
+      type: "shatter-result",
+      payload: {
+        status: "rejected",
+        figmaLayerId,
+        reason: "not-rendering",
+      },
+    } as ShatterResultNotification)
     return
   }
 
   if (!cachedFigmaLayerIds.has(figmaLayerId)) {
     console.warn("Layer", figmaLayerId, "is not part of the current 3D structure.")
+    figma.ui.postMessage({
+      type: "shatter-result",
+      payload: {
+        status: "rejected",
+        figmaLayerId,
+        reason: "not-in-structure",
+      },
+    } as ShatterResultNotification)
     return
   }
 
   const figmaSceneNode = await figma.getNodeByIdAsync(figmaLayerId)
   if (!isSceneNode(figmaSceneNode)) {
     console.warn("Layer", figmaLayerId, "is no longer available in the document.")
+    figma.ui.postMessage({
+      type: "shatter-result",
+      payload: {
+        status: "rejected",
+        figmaLayerId,
+        reason: "node-unavailable",
+      },
+    } as ShatterResultNotification)
     return
   }
 
@@ -274,8 +298,7 @@ export async function shatterFigmaLayer(
   // Find the root node for re-selection after shatter
   const rootFigmaLayerId = Array.from(cachedFigmaLayerIds)[0]
   const rootNode = rootFigmaLayerId ? await figma.getNodeByIdAsync(rootFigmaLayerId) : null
-
-
+  const isShatteringRoot = figmaLayerId === rootFigmaLayerId
 
   try {
     // Core rule: frames with children should always be ungrouped (preserve children),
@@ -284,16 +307,29 @@ export async function shatterFigmaLayer(
     const hasChildren = "children" in figmaSceneNode && figmaSceneNode.children.length > 0
 
     if (hasChildren) {
+      // Capture the first child BEFORE ungrouping - it will become the new selection
+      // when shattering the root (since root.parent becomes null after ungroup)
+      const firstChild = (figmaSceneNode as FrameNode).children[0]
+
       // Always ungroup if there are children - never delete them
       figma.ungroup(figmaSceneNode)
+
+      // Re-select: if we shattered the root, select the first promoted child
+      // Otherwise, re-select the original root
+      if (isShatteringRoot && firstChild && isSceneNode(firstChild)) {
+        figma.currentPage.selection = [firstChild]
+      } else if (rootNode && isSceneNode(rootNode) && rootNode.parent) {
+        figma.currentPage.selection = [rootNode]
+      }
     } else {
       // No children: safe to remove completely
       figmaSceneNode.remove()
-    }
 
-    // Re-select root if still valid (root itself might have been shattered)
-    if (rootNode && isSceneNode(rootNode) && rootNode.parent) {
-      figma.currentPage.selection = [rootNode]
+      // Re-select root if still valid (and not the removed node)
+      if (!isShatteringRoot && rootNode && isSceneNode(rootNode) && rootNode.parent) {
+        figma.currentPage.selection = [rootNode]
+      }
+      // If we removed the root with no children, selection is empty - that's OK
     }
 
     figma.ui.postMessage({

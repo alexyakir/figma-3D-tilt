@@ -417,6 +417,11 @@ function App() {
         currentIndicator={currentIndicator}
         visualizeTargetName={visualizeTargetName}
         focusedSlabIds={focusedSlabIds}
+        selectedLayerName={
+          focusedSlabIds.length === 1
+            ? figmaLayers.find((l) => l.id === focusedSlabIds[0])?.name
+            : null
+        }
         slabSpacingScale={slabSpacingScale}
         sceneBuildProgressBarPercent={sceneBuildProgressBarPercent}
         isSceneBuildProgressBarFinishing={isSceneBuildProgressBarFinishing}

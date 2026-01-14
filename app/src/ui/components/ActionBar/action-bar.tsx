@@ -42,6 +42,7 @@ export function ActionBar({
   currentIndicator,
   visualizeTargetName,
   focusedSlabIds = [],
+  selectedLayerName,
   slabSpacingScale,
   sceneBuildProgressBarPercent,
   isSceneBuildProgressBarFinishing,
@@ -225,28 +226,35 @@ export function ActionBar({
       onTransitionEnd={onBarTransitionEnd}
     >
       <div className={`${compKey}-content`} ref={contentRef}>
-        {/* Always visible */}
-        <div className={`${compKey}-selected-layer-info`}>
+        {/* Figma root info */}
+        <div className={`${compKey}-figma-root-info`}>
           {currentIndicator?.iconUrl && (
-            <div className={`${compKey}-figma-layer-icon-container`}>
+            <div className={`${compKey}-figma-root-info-icon-container`}>
               <img
                 src={currentIndicator.iconUrl}
                 alt=""
                 aria-hidden
-                className={`${compKey}-figma-layer-icon`}
+                className={`${compKey}-figma-root-icon`}
               />
               {currentIndicator.absoluteOverlayUrl && (
                 <img
                   src={currentIndicator.absoluteOverlayUrl}
                   alt=""
                   aria-hidden
-                  className={`${compKey}-figma-layer-icon-overlay`}
+                  className={`${compKey}-figma-root-info-icon-overlay`}
                 />
               )}
             </div>
           )}
-          <div className={`${compKey}-selected-layer-name`}>
-            {displayName}
+          <div className={`${compKey}-figma-root-info-layer-name-container`}>
+            <div className={`${compKey}-figma-root-info-layer-name ${selectedLayerName && displayName != selectedLayerName && 'has-selection'}`}>
+              {displayName}
+            </div>
+            {selectedLayerName != displayName && (
+              <div className={`${compKey}-figma-root-info-selected-layer-name ${selectedLayerName && 'has-selection'}`}>
+                {selectedLayerName}
+              </div>
+            )}
           </div>
         </div>
 
@@ -337,8 +345,8 @@ export function ActionBar({
               {isShatterPending
                 ? "Shattering..."
                 : focusedSlabIds.length > 1
-                  ? `Shatter ${focusedSlabIds.length} Slabs`
-                  : "Shatter Slab"}
+                  ? `Shatter ${focusedSlabIds.length} Layers`
+                  : "Shatter Layer"}
             </TooltipContent>
           </Tooltip>
         </div>
@@ -372,7 +380,7 @@ export function ActionBar({
         >
           <Button onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
             <img src={iconVisualize3DUrl} alt="Visualize 3D" className={`${compKey}-icon`} />
-            <span className={cn(`max-w-[160px] truncate`)}>
+            <span className={cn(`max-w-[90px] truncate`)}>
               {visualizeTargetName
                 ? `Visualize ${visualizeTargetName}`
                 : "Visualize"}
