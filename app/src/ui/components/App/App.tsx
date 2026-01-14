@@ -6,6 +6,7 @@ import { getFigmaLayerIcons } from "../../utils/figma-layer-icon" // Up one leve
 import type { PluginNotification, PluginRequest } from "../../../shared/messages" // Up shared
 import type { FigmaLayer, FigmaLayerIconInfo } from "../../../shared/types/figma-layer" // Up shared
 import { appKey } from "./app-key"
+import { Toaster } from "../shadcn/sonner"
 import "./app.scss"
 import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
 import { useSlabSpacingController } from "./use-slab-spacing-controller"
@@ -411,6 +412,7 @@ function App() {
 
   return (
     <div className={appKey}>
+      <Toaster position="top-center" />
       <ThemeToggle />
       <ActionBar
         pluginViewState={pluginViewState}

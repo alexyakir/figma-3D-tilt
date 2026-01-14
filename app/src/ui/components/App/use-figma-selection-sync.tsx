@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState, useMemo } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 
-import { SLAB_SPACING_SLIDER, sliderToScale } from "@/ui/utils/slab-spacing"
-import { identifyRedundantFigmaLayers } from "@/ui/utils/figma-layer-redundancy"
-import type { FigmaLayer } from "@/shared/types/figma-layer"
 import type { PluginRequest } from "@/shared/messages"
+import type { FigmaLayer } from "@/shared/types/figma-layer"
+import { identifyRedundantFigmaLayers } from "@/ui/utils/figma-layer-redundancy"
+import { SLAB_SPACING_SLIDER, sliderToScale } from "@/ui/utils/slab-spacing"
 import { toast } from "sonner"
 
 interface UseFigmaSelectionSyncProps {
@@ -54,6 +54,15 @@ export function useFigmaSelectionSync({
     (figmaLayerId: string) => {
       onStopAutoRotate()
       setFocusedSlabIds([figmaLayerId])
+
+      // Show multi-select hint on single slab focus
+      toast.info("Shift + click to select multiple slabs", {
+        id: "multi-select-hint",
+        action: {
+          label: "Got it",
+          onClick: () => toast.dismiss("multi-select-hint"),
+        },
+      })
 
       // Animate slider to max when focusing a layer
       const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
