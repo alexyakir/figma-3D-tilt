@@ -1,6 +1,7 @@
 import type {
   FigmaLayerTreeNotification,
   FigmaSelectionChangedNotification,
+  MultiSelectHintPrefNotification,
   ShatterResultNotification,
   SkinImageNotification,
 } from "../../shared/messages"
@@ -9,6 +10,31 @@ import { extractLayerIconInfo, serializeSelection } from "./node-mapper"
 
 let cachedFigmaLayerIds = new Set<string>()
 let tiltViewerActive = false
+
+const STORAGE_KEY_HIDE_MULTI_SELECT_HINT = "pref.hideMultiSelectHint"
+
+async function getHideMultiSelectHint(): Promise<boolean> {
+  try {
+    const value = await figma.clientStorage.getAsync(STORAGE_KEY_HIDE_MULTI_SELECT_HINT)
+    return value === true
+  } catch (error) {
+    console.warn("Failed to read multi-select hint preference:", error)
+    return false
+  }
+}
+
+export async function setHideMultiSelectHint(hide: boolean): Promise<void> {
+  try {
+    await figma.clientStorage.setAsync(STORAGE_KEY_HIDE_MULTI_SELECT_HINT, hide)
+  } catch (error) {
+    console.warn("Failed to persist multi-select hint preference:", error)
+  }
+
+  figma.ui.postMessage({
+    type: "multi-select-hint-pref",
+    payload: { hide },
+  } as MultiSelectHintPrefNotification)
+}
 
 function updateFigmaLayerCache(figmaLayers: FigmaLayer[]) {
   cachedFigmaLayerIds = new Set(figmaLayers.map((figmaLayer) => figmaLayer.id))
@@ -59,7 +85,14 @@ export function initializeSelectionListener() {
 /**
  * Called when UI is ready - sends current selection state.
  */
-export function handleUiReady() {
+export async function handleUiReady() {
+  // Send persisted UI preferences first so UI can render/behave correctly.
+  const hide = await getHideMultiSelectHint()
+  figma.ui.postMessage({
+    type: "multi-select-hint-pref",
+    payload: { hide },
+  } as MultiSelectHintPrefNotification)
+
   sendLightweightSelectionNotification()
 }
 

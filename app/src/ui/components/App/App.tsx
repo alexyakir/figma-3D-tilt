@@ -49,6 +49,7 @@ function App() {
   const [resetViewNonce, setResetViewNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
   const [glassEnabled, setGlassEnabled] = useState(true)
+  const [hideMultiSelectHint, setHideMultiSelectHint] = useState(false)
 
   // Refs
   const skinImageObjectUrlRef = useRef<string | null>(null)
@@ -64,6 +65,15 @@ function App() {
     }
     parent.postMessage({ pluginMessage }, "*")
   }, [])
+
+  const disableMultiSelectHintForever = useCallback(() => {
+    if (hideMultiSelectHint) return
+    setHideMultiSelectHint(true)
+    postToPlugin({
+      type: "set-multi-select-hint-pref",
+      payload: { hide: true },
+    })
+  }, [hideMultiSelectHint, postToPlugin])
 
   // -- HOOKS --
 
@@ -128,7 +138,9 @@ function App() {
     figmaLayers,
     onAnimateSlabSpacingTo: animateSlabSpacingTo,
     onStopAutoRotate: stopAutoRotate,
-    postToPlugin
+    postToPlugin,
+    hideMultiSelectHint,
+    onDisableMultiSelectHintForever: disableMultiSelectHintForever,
   })
 
   // -- EFFECTS --
@@ -211,6 +223,11 @@ function App() {
         if (pluginViewState !== "visualizing") {
           setPluginViewState("ready")
         }
+        return
+      }
+
+      if (msg.type === "multi-select-hint-pref") {
+        setHideMultiSelectHint(msg.payload.hide)
         return
       }
 

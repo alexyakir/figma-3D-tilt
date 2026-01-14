@@ -54,12 +54,23 @@ export type ShatterResultNotification = {
   }
 }
 
+/**
+ * Plugin → UI: Persisted user preference for whether to hide the multi-select hint toast.
+ */
+export type MultiSelectHintPrefNotification = {
+  type: "multi-select-hint-pref"
+  payload: {
+    hide: boolean
+  }
+}
+
 
 export type PluginNotification =
   | FigmaSelectionChangedNotification
   | FigmaLayerTreeNotification
   | SkinImageNotification
   | ShatterResultNotification
+  | MultiSelectHintPrefNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 
@@ -124,6 +135,16 @@ export type ShatterLayerRequest = {
   }
 }
 
+/**
+ * UI → Plugin: Persist a user preference for hiding the multi-select hint toast.
+ */
+export type SetMultiSelectHintPrefRequest = {
+  type: "set-multi-select-hint-pref"
+  payload: {
+    hide: boolean
+  }
+}
+
 export type PluginRequest =
   | UiReadyRequest
   | FigmaComputeLayersRequest
@@ -132,4 +153,5 @@ export type PluginRequest =
   | PluginViewerStateRequest
   | FigmaClearSceneRequest
   | ShatterLayerRequest
+  | SetMultiSelectHintPrefRequest
 
