@@ -44,5 +44,7 @@ export interface ActionBarProps {
   isShatterPending?: boolean
   glassEnabled: boolean
   onGlassEnabledChange: (enabled: boolean) => void
+  hintsEnabled: boolean
+  onHintsEnabledChange: (enabled: boolean) => void
   className?: string
 }

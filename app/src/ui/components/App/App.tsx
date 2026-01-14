@@ -7,6 +7,7 @@ import type { PluginNotification, PluginRequest } from "../../../shared/messages
 import type { FigmaLayer, FigmaLayerIconInfo } from "../../../shared/types/figma-layer" // Up shared
 import { appKey } from "./app-key"
 import { Toaster } from "../shadcn/sonner"
+import { toast } from "sonner"
 import "./app.scss"
 import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
 import { useSlabSpacingController } from "./use-slab-spacing-controller"
@@ -49,7 +50,7 @@ function App() {
   const [resetViewNonce, setResetViewNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
   const [glassEnabled, setGlassEnabled] = useState(true)
-  const [hideMultiSelectHint, setHideMultiSelectHint] = useState(false)
+  const [hintsEnabled, setHintsEnabled] = useState(true)
 
   // Refs
   const skinImageObjectUrlRef = useRef<string | null>(null)
@@ -66,14 +67,21 @@ function App() {
     parent.postMessage({ pluginMessage }, "*")
   }, [])
 
-  const disableMultiSelectHintForever = useCallback(() => {
-    if (hideMultiSelectHint) return
-    setHideMultiSelectHint(true)
+  const handleHintsEnabledChange = useCallback((enabled: boolean) => {
+    setHintsEnabled(enabled)
+    if (!enabled) {
+      toast.dismiss("multi-select-hint")
+    }
     postToPlugin({
-      type: "set-multi-select-hint-pref",
-      payload: { hide: true },
+      type: "set-hints-enabled",
+      payload: { enabled },
     })
-  }, [hideMultiSelectHint, postToPlugin])
+  }, [postToPlugin])
+
+  const disableHints = useCallback(() => {
+    if (!hintsEnabled) return
+    handleHintsEnabledChange(false)
+  }, [handleHintsEnabledChange, hintsEnabled])
 
   // -- HOOKS --
 
@@ -139,8 +147,8 @@ function App() {
     onAnimateSlabSpacingTo: animateSlabSpacingTo,
     onStopAutoRotate: stopAutoRotate,
     postToPlugin,
-    hideMultiSelectHint,
-    onDisableMultiSelectHintForever: disableMultiSelectHintForever,
+    hintsEnabled,
+    onDisableHints: disableHints,
   })
 
   // -- EFFECTS --
@@ -226,8 +234,8 @@ function App() {
         return
       }
 
-      if (msg.type === "multi-select-hint-pref") {
-        setHideMultiSelectHint(msg.payload.hide)
+      if (msg.type === "hints-enabled") {
+        setHintsEnabled(msg.payload.enabled)
         return
       }
 
@@ -459,6 +467,8 @@ function App() {
         isShatterPending={isShatterPending}
         glassEnabled={glassEnabled}
         onGlassEnabledChange={setGlassEnabled}
+        hintsEnabled={hintsEnabled}
+        onHintsEnabledChange={handleHintsEnabledChange}
       />
 
       {shouldRender3D && (

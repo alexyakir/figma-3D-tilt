@@ -57,10 +57,10 @@ export type ShatterResultNotification = {
 /**
  * Plugin → UI: Persisted user preference for whether to hide the multi-select hint toast.
  */
-export type MultiSelectHintPrefNotification = {
-  type: "multi-select-hint-pref"
+export type HintsEnabledNotification = {
+  type: "hints-enabled"
   payload: {
-    hide: boolean
+    enabled: boolean
   }
 }
 
@@ -70,7 +70,7 @@ export type PluginNotification =
   | FigmaLayerTreeNotification
   | SkinImageNotification
   | ShatterResultNotification
-  | MultiSelectHintPrefNotification
+  | HintsEnabledNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 
@@ -136,12 +136,12 @@ export type ShatterLayerRequest = {
 }
 
 /**
- * UI → Plugin: Persist a user preference for hiding the multi-select hint toast.
+ * UI → Plugin: Persist a user preference for enabling/disabling hints.
  */
-export type SetMultiSelectHintPrefRequest = {
-  type: "set-multi-select-hint-pref"
+export type SetHintsEnabledRequest = {
+  type: "set-hints-enabled"
   payload: {
-    hide: boolean
+    enabled: boolean
   }
 }
 
@@ -153,5 +153,5 @@ export type PluginRequest =
   | PluginViewerStateRequest
   | FigmaClearSceneRequest
   | ShatterLayerRequest
-  | SetMultiSelectHintPrefRequest
+  | SetHintsEnabledRequest
 

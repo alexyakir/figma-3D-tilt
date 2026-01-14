@@ -56,6 +56,8 @@ export function ActionBar({
   isShatterPending = false,
   glassEnabled,
   onGlassEnabledChange,
+  hintsEnabled,
+  onHintsEnabledChange,
   className,
 }: ActionBarProps) {
   const isVisualizing = pluginViewState === "visualizing";
@@ -377,6 +379,8 @@ export function ActionBar({
             <SettingsMenu
               glassEnabled={glassEnabled}
               onGlassEnabledChange={onGlassEnabledChange}
+              hintsEnabled={hintsEnabled}
+              onHintsEnabledChange={onHintsEnabledChange}
             />
           </div>
         )}

@@ -7,7 +7,7 @@ import {
   initializeSelectionListener,
   selectFigmaLayerById,
   selectFigmaLayersById,
-  setHideMultiSelectHint,
+  setHintsEnabled,
   setTiltViewerRenderState,
   shatterFigmaLayer,
 } from "./figma-api/selection-manager"
@@ -59,8 +59,8 @@ figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
     return
   }
 
-  if (pluginMessage.type === "set-multi-select-hint-pref") {
-    await setHideMultiSelectHint(pluginMessage.payload.hide)
+  if (pluginMessage.type === "set-hints-enabled") {
+    await setHintsEnabled(pluginMessage.payload.enabled)
     return
   }
 }

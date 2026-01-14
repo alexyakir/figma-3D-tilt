@@ -5,10 +5,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/shadcn/dropdown-menu";
 import {
   Item,
+  ItemActions,
   ItemContent,
   ItemDescription,
   ItemTitle,
@@ -18,11 +20,15 @@ import { compKey } from "./comp-key";
 interface SettingsMenuProps {
   glassEnabled: boolean;
   onGlassEnabledChange: (enabled: boolean) => void;
+  hintsEnabled: boolean;
+  onHintsEnabledChange: (enabled: boolean) => void;
 }
 
 export function SettingsMenu({
   glassEnabled,
   onGlassEnabledChange,
+  hintsEnabled,
+  onHintsEnabledChange,
 }: SettingsMenuProps) {
   return (
     <DropdownMenu>
@@ -32,7 +38,7 @@ export function SettingsMenu({
           <span className="sr-only">Open settings</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-72 [--radius:0.65rem]" align="end">
+      <DropdownMenuContent className="w-72" align="end">
         <DropdownMenuItem
           onSelect={(e) => e.preventDefault()}
           className="p-0"
@@ -44,10 +50,33 @@ export function SettingsMenu({
                 Turning this off can improve performance on complex scenes
               </ItemDescription>
             </ItemContent>
-            <Switch
-              checked={glassEnabled}
-              onCheckedChange={onGlassEnabledChange}
-            />
+            <ItemActions>
+              <Switch
+                checked={glassEnabled}
+                onCheckedChange={onGlassEnabledChange}
+              />
+            </ItemActions>
+          </Item>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={(e) => e.preventDefault()}
+          className="p-0"
+        >
+          <Item size="sm" className="w-full p-2">
+            <ItemContent>
+              <ItemTitle>Hints</ItemTitle>
+              <ItemDescription>
+                Show helpful tips and hints
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Switch
+                checked={hintsEnabled}
+                onCheckedChange={onHintsEnabledChange}
+              />
+            </ItemActions>
+
           </Item>
         </DropdownMenuItem>
       </DropdownMenuContent>

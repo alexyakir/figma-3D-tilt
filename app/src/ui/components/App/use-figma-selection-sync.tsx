@@ -12,8 +12,8 @@ interface UseFigmaSelectionSyncProps {
   onAnimateSlabSpacingTo: (to: number, durationMs: number) => void
   onStopAutoRotate: () => void
   postToPlugin: (message: PluginRequest) => void
-  hideMultiSelectHint: boolean
-  onDisableMultiSelectHintForever: () => void
+  hintsEnabled: boolean
+  onDisableHints: () => void
 }
 
 interface PendingShatterLayer {
@@ -34,8 +34,8 @@ export function useFigmaSelectionSync({
   onAnimateSlabSpacingTo,
   onStopAutoRotate,
   postToPlugin,
-  hideMultiSelectHint,
-  onDisableMultiSelectHintForever,
+  hintsEnabled,
+  onDisableHints,
 }: UseFigmaSelectionSyncProps) {
   const [focusedSlabIds, setFocusedSlabIds] = useState<string[]>([])
   const focusedSlabIdsRef = useRef<string[]>([])
@@ -60,13 +60,13 @@ export function useFigmaSelectionSync({
       setFocusedSlabIds([figmaLayerId])
 
       // Show multi-select hint on single slab focus
-      if (!hideMultiSelectHint) {
+      if (hintsEnabled) {
         toast.info("Shift + click to select multiple slabs", {
           id: "multi-select-hint",
           action: {
             label: "Don't show again",
             onClick: () => {
-              onDisableMultiSelectHintForever()
+              onDisableHints()
               toast.dismiss("multi-select-hint")
             },
           },
@@ -77,7 +77,7 @@ export function useFigmaSelectionSync({
       const maxScale = sliderToScale(SLAB_SPACING_SLIDER.max)
       onAnimateSlabSpacingTo(maxScale, 600)
     },
-    [hideMultiSelectHint, onAnimateSlabSpacingTo, onDisableMultiSelectHintForever, onStopAutoRotate]
+    [hintsEnabled, onAnimateSlabSpacingTo, onDisableHints, onStopAutoRotate]
   )
 
   const handleFigmaLayerSelect = useCallback(
