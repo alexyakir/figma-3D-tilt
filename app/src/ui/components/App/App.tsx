@@ -48,6 +48,7 @@ function App() {
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
   const [resetViewNonce, setResetViewNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
+  const [glassEnabled, setGlassEnabled] = useState(true)
 
   // Refs
   const skinImageObjectUrlRef = useRef<string | null>(null)
@@ -439,6 +440,8 @@ function App() {
         }}
         onSlabSpacingChange={handleSlabSpacingChange}
         isShatterPending={isShatterPending}
+        glassEnabled={glassEnabled}
+        onGlassEnabledChange={setGlassEnabled}
       />
 
       {shouldRender3D && (
@@ -457,6 +460,7 @@ function App() {
           shatterTrigger={shatterTrigger}
           onShatterComplete={handleShatterComplete}
           resetViewNonce={resetViewNonce}
+          glassEnabled={glassEnabled}
         />
       )}
     </div>

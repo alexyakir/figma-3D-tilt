@@ -50,6 +50,7 @@ export function TiltViewer({
   onShatterComplete,
   autoRotateEnabled = false,
   resetViewNonce,
+  glassEnabled = true,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerContainerRef = useRef<HTMLDivElement | null>(null)
@@ -162,6 +163,7 @@ export function TiltViewer({
     onSceneReady,
     onSceneBuildProgressBarPercent,
     cameraAuthority,
+    glassEnabled,
   })
 
   useSkinTexture({

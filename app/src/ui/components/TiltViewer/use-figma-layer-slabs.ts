@@ -54,6 +54,7 @@ interface UseFigmaLayerSlabsParams {
   onSceneReady?: () => void
   onSceneBuildProgressBarPercent?: (percent: number) => void
   cameraAuthority: TiltCameraAuthority
+  glassEnabled: boolean
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -82,6 +83,7 @@ export function useFigmaLayerSlabs({
   onSceneReady,
   onSceneBuildProgressBarPercent,
   cameraAuthority,
+  glassEnabled,
 }: UseFigmaLayerSlabsParams) {
   const primaryColor = getPrimaryColor()
   // Calculate default border color (lighter version of primary) to match useLayerFocus
@@ -271,6 +273,8 @@ export function useFigmaLayerSlabs({
       meshUserData.figmaLayerId = figmaLayer.id
       // Store unscaled centered depth - slider effect will multiply by scale
       meshUserData.baseDepth = centeredDepth
+      // Store fill state for runtime glass toggling
+      meshUserData.hasFill = hasFill
 
       // Create Skin Geometry from visible rects
       let planeMesh: Mesh
@@ -604,6 +608,38 @@ export function useFigmaLayerSlabs({
     controls.addEventListener("change", updateIconVisibility)
     return () => controls.removeEventListener("change", updateIconVisibility)
   }, [cameraAuthority, cameraAttachVersion, figmaLayerIdToSlabMeshMap, slabSpacingScale])
+
+  // Glass material toggle - swap materials at runtime without rebuilding the scene
+  useEffect(() => {
+    const slabThickness = Math.max(0.1, settings.surfaceThickness)
+
+    figmaLayerIdToSlabMeshMap.current.forEach((pair) => {
+      const userData = pair.box.userData as LayerMeshUserData
+      if (userData.hasFill) return // Only affects no-fill slabs
+
+      // Dispose old material
+      if (pair.box.material) {
+        (pair.box.material as MeshBasicMaterial | MeshPhysicalMaterial).dispose()
+      }
+
+      // Create new material based on glassEnabled
+      pair.box.material = glassEnabled
+        ? new MeshPhysicalMaterial({
+          color: 0xffffff,
+          transmission: 0.85,
+          roughness: 0.35,
+          metalness: 0,
+          ior: 1.45,
+          thickness: slabThickness,
+          transparent: true,
+        })
+        : new MeshBasicMaterial({
+          color: new Color(settings.noFillFigmaLayerColor),
+          transparent: settings.noFillFigmaLayerOpacity < 1,
+          opacity: settings.noFillFigmaLayerOpacity,
+        })
+    })
+  }, [glassEnabled, figmaLayerIdToSlabMeshMap, settings.surfaceThickness, settings.noFillFigmaLayerColor, settings.noFillFigmaLayerOpacity])
 }
 
 // Geometry generation for fragmented plane

@@ -27,6 +27,10 @@ export interface TiltViewerProps {
    * Increment to trigger a camera reset to default view position.
    */
   resetViewNonce?: number
+  /**
+   * Enable glass material for no-fill slabs. When false, uses basic material for performance.
+   */
+  glassEnabled?: boolean
 }
 
 export type LayerMeshUserData = {
@@ -36,6 +40,10 @@ export type LayerMeshUserData = {
    * Used so slabSpacingScale changes can update Z positions without rebuilding meshes.
    */
   baseDepth: number
+  /**
+   * Whether this slab has a Figma fill. Used for runtime glass material toggling.
+   */
+  hasFill: boolean
 }
 
 export type LayerMeshPair = {

@@ -42,5 +42,7 @@ export interface ActionBarProps {
   }
   onSlabSpacingChange: (value: number) => void
   isShatterPending?: boolean
+  glassEnabled: boolean
+  onGlassEnabledChange: (enabled: boolean) => void
   className?: string
 }

@@ -21,6 +21,7 @@ import "./action-bar.scss";
 import type { ActionBarProps } from "./action-bar.types";
 import { compKey } from "./comp-key";
 import { RedundantSlabNav } from "./RedundantSlabNav";
+import { SettingsMenu } from "./SettingsMenu";
 
 /**
  * Tracks display:none timing for items that need to collapse from layout after fading.
@@ -53,6 +54,8 @@ export function ActionBar({
   redundantFigmaLayers,
   onSlabSpacingChange,
   isShatterPending = false,
+  glassEnabled,
+  onGlassEnabledChange,
   className,
 }: ActionBarProps) {
   const isVisualizing = pluginViewState === "visualizing";
@@ -368,7 +371,15 @@ export function ActionBar({
           />
         </div>
 
-
+        {/* Settings menu - visible when visualizing */}
+        {isVisualizing && (
+          <div className={cn(`${compKey}-item`, `${compKey}-item-visible`)}>
+            <SettingsMenu
+              glassEnabled={glassEnabled}
+              onGlassEnabledChange={onGlassEnabledChange}
+            />
+          </div>
+        )}
 
         {/* Visualize button */}
         <div
