@@ -9,6 +9,7 @@ import {
   FrontSide,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   PlaneGeometry,
   Texture,
   TextureLoader,
@@ -141,11 +142,24 @@ export function useFigmaLayerSlabs({
       const baseOpacity = hasFill ? settings.surfaceOpacity : settings.noFillFigmaLayerOpacity
 
       const boxGeometry = new BoxGeometry(width, height, slabThickness)
-      const boxMaterial = new MeshBasicMaterial({
-        color: boxColor,
-        transparent: baseOpacity < 1,
-        opacity: baseOpacity,
-      })
+
+      // Use glass material for no-fill slabs, basic material for filled slabs
+      const boxMaterial = hasFill
+        ? new MeshBasicMaterial({
+          color: boxColor,
+          transparent: baseOpacity < 1,
+          opacity: baseOpacity,
+        })
+        : new MeshPhysicalMaterial({
+          color: 0xffffff,
+          transmission: 0.85,
+          roughness: 0.35,
+          metalness: 0,
+          ior: 1.45,
+          thickness: slabThickness,
+          transparent: true,
+        })
+
       const boxMesh = new Mesh(boxGeometry, boxMaterial)
       boxMesh.layers.enable(1)
 

@@ -3,6 +3,8 @@ import type { RefObject } from "react"
 import type GUI from "lil-gui"
 import {
   ACESFilmicToneMapping,
+  AmbientLight,
+  DirectionalLight,
   Group,
   NoToneMapping,
   PerspectiveCamera,
@@ -75,6 +77,13 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
     const layersGroup = new Group()
     scene.add(layersGroup)
     layersGroupRef.current = layersGroup
+
+    // Minimal lighting for glass materials
+    const ambientLight = new AmbientLight(0xffffff, 0.6)
+    scene.add(ambientLight)
+    const directionalLight = new DirectionalLight(0xffffff, 0.8)
+    directionalLight.position.set(5, 10, 7)
+    scene.add(directionalLight)
 
     const controls = new OrbitControls(camera, canvas)
     controls.enableDamping = true
