@@ -239,15 +239,35 @@ async function sendSkinImage(rootFigmaNode: SceneNode | undefined) {
   }
 
   try {
+    // Detect if we should include content outside the bounding box.
+    // When clipsContent=false and children overflow, we need to export the full render
+    // area so UV mapping aligns with the actual exported PNG dimensions.
+    const clipsContent = "clipsContent" in rootFigmaNode ? rootFigmaNode.clipsContent : true
+    const renderBounds = "absoluteRenderBounds" in rootFigmaNode ? rootFigmaNode.absoluteRenderBounds : null
+    const boundingBox = rootFigmaNode.absoluteBoundingBox
+
+    // Check if there's actual overflow that would be visible
+    const hasVisibleOverflow = !clipsContent && renderBounds && boundingBox && (
+      renderBounds.x < boundingBox.x ||
+      renderBounds.y < boundingBox.y ||
+      renderBounds.x + renderBounds.width > boundingBox.x + boundingBox.width ||
+      renderBounds.y + renderBounds.height > boundingBox.y + boundingBox.height
+    )
+
     const bytes = await rootFigmaNode.exportAsync({
       format: "PNG",
-      useAbsoluteBounds: true,
+      useAbsoluteBounds: !hasVisibleOverflow,
       constraint: { type: "SCALE", value: 2 },
     })
 
+    // CRITICAL: UV mapping must use the same bounds as the export
+    // - No overflow: export clips to boundingBox, UV uses boundingBox
+    // - Overflow: export includes full render area, UV uses renderBounds
+    const rootBounds = hasVisibleOverflow ? renderBounds : boundingBox
+
     figma.ui.postMessage({
       type: "skin-image",
-      payload: { bytes },
+      payload: { bytes, rootBounds },
     } as SkinImageNotification)
   } catch (error) {
     console.error("Failed to export skin image:", error)

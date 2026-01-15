@@ -41,6 +41,8 @@ interface UseFigmaLayerSlabsParams {
   slabSpacingScale: number
   figmaLayerIdToSlabMeshMap: RefObject<Map<string, LayerMeshPair>>
   skinTextureRef: RefObject<Texture | null>
+  /** Root bounds from Figma's absoluteBoundingBox - authoritative for UV mapping */
+  skinRootBounds: { x: number; y: number; width: number; height: number } | null
   layersGroupRef: TiltSceneHandles["layersGroupRef"]
   removeFocusOverlay: () => void
   clearSpatialReference: () => void
@@ -75,6 +77,7 @@ export function useFigmaLayerSlabs({
   slabSpacingScale,
   figmaLayerIdToSlabMeshMap,
   skinTextureRef,
+  skinRootBounds,
   layersGroupRef,
   removeFocusOverlay,
   clearSpatialReference,
@@ -476,7 +479,12 @@ export function useFigmaLayerSlabs({
     removeFocusOverlay()
     clearSpatialReference()
 
-    const figmaBounds = calculateFigmaCanvasBounds(figmaLayers)
+    // Use provided skinRootBounds (from Figma export) for accurate UV mapping,
+    // fall back to computing from children if not available
+    const figmaBounds = skinRootBounds
+      ? { minX: skinRootBounds.x, minY: skinRootBounds.y, width: skinRootBounds.width, height: skinRootBounds.height }
+      : calculateFigmaCanvasBounds(figmaLayers)
+
     const bounds = calculateSceneBounds(figmaLayers, { depthScale: latestSlabSpacingScaleRef.current })
 
     // Time-budgeted scene build - yields based on time budget to avoid long spikes
@@ -526,6 +534,7 @@ export function useFigmaLayerSlabs({
     figmaLayers,
     layersGroupRef,
     skinTextureRef,
+    skinRootBounds, // Ensures mesh rebuilds with correct UV bounds when they arrive
     figmaLayerIdToSlabMeshMap,
     removeFocusOverlay,
     clearSpatialReference,

@@ -1,5 +1,8 @@
 import GUI from "lil-gui"
+import { Group } from "three"
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js"
 import type { SceneSettings } from "./3d-visualization-styling"
+import type { RefObject } from "react"
 
 /**
  * Creates development GUI for real-time 3D visualization styling tweaking.
@@ -11,12 +14,46 @@ import type { SceneSettings } from "./3d-visualization-styling"
  * - Controls (orbit, zoom, pan)
  * - Background and fog
  * - Grid & helpers (debugging aids)
+ * - Export (download GLB)
  */
 export function createDevGUI(
   settings: SceneSettings,
-  onChange: (settings: SceneSettings) => void
+  onChange: (settings: SceneSettings) => void,
+  layersGroupRef?: RefObject<Group | null>
 ): GUI {
   const gui = new GUI({ title: "Scene Settings", width: 320 })
+
+  // Export folder (at top for visibility)
+  if (layersGroupRef) {
+    const exportFolder = gui.addFolder("Export")
+    exportFolder.add({
+      downloadGLB: () => {
+        const group = layersGroupRef.current
+        if (!group) {
+          console.warn("No layers group to export")
+          return
+        }
+
+        const exporter = new GLTFExporter()
+        exporter.parse(
+          group,
+          (result) => {
+            const blob = new Blob([result as ArrayBuffer], { type: "application/octet-stream" })
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement("a")
+            link.href = url
+            link.download = `topography-${Date.now()}.glb`
+            link.click()
+            URL.revokeObjectURL(url)
+          },
+          (error) => {
+            console.error("GLB export failed:", error)
+          },
+          { binary: true }
+        )
+      }
+    }, "downloadGLB").name("Download GLB")
+  }
 
   // Materials folder
   const materials = gui.addFolder("Materials")
@@ -79,3 +116,4 @@ export function createDevGUI(
 
   return gui
 }
+

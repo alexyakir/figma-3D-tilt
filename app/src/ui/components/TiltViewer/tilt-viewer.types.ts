@@ -10,6 +10,8 @@ export interface TiltViewerProps {
   figmaLayers: FigmaLayer[]
   selectedRootIds: string[]
   skinImageUrl: string | null
+  /** Root bounds from Figma's absoluteBoundingBox, used for UV mapping alignment */
+  skinRootBounds: { x: number; y: number; width: number; height: number } | null
   slabSpacingScale?: number
   focusedSlabIds?: string[]
   onFigmaLayerSelect?: (selection: { figmaLayerId: string | null; mode: "replace" | "toggle" }) => void

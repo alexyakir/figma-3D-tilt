@@ -40,6 +40,7 @@ export function TiltViewer({
   className,
   figmaLayers,
   skinImageUrl,
+  skinRootBounds,
   slabSpacingScale = 0,
   focusedSlabIds = [],
   onFigmaLayerSelect,
@@ -155,6 +156,7 @@ export function TiltViewer({
     slabSpacingScale,
     figmaLayerIdToSlabMeshMap,
     skinTextureRef,
+    skinRootBounds,
     layersGroupRef,
     removeFocusOverlay,
     clearSpatialReference,
@@ -494,39 +496,37 @@ export function TiltViewer({
     }
   }, [introNonce, cameraAuthority, cameraAttachVersion])
 
-  /*
-  496:   // Create GUI separately so it persists through React strict mode remounts
-  497:   useEffect(() => {
-  498: 
-  499:     let cancelled = false
-  500: 
-  501:     async function loadDevGui() {
-  502:       if (guiRef.current || cancelled) {
-  503:         return
-  504:       }
-  505: 
-  506:       const { createDevGUI } = await import("../../utils/3d-visualization-styling-gui")
-  507:       if (cancelled) {
-  508:         return
-  509:       }
-  510: 
-  511:       const guiSettings = cloneSceneSettings(defaultSettings)
-  512:       guiRef.current = createDevGUI(guiSettings, (newSettings) => {
-  513:         setSettings(cloneSceneSettings(newSettings))
-  514:       })
-  515:     }
-  516: 
-  517:     loadDevGui()
-  518: 
-  519:     return () => {
-  520:       cancelled = true
-  521:       if (guiRef.current) {
-  522:         guiRef.current.destroy()
-  523:         guiRef.current = null
-  524:       }
-  525:     }
-  526:   }, [])
-  */
+  // Create GUI separately so it persists through React strict mode remounts
+  useEffect(() => {
+
+    let cancelled = false
+
+    async function loadDevGui() {
+      if (guiRef.current || cancelled) {
+        return
+      }
+
+      const { createDevGUI } = await import("../../utils/3d-visualization-styling-gui")
+      if (cancelled) {
+        return
+      }
+
+      const guiSettings = cloneSceneSettings(defaultSettings)
+      guiRef.current = createDevGUI(guiSettings, (newSettings) => {
+        _setSettings(cloneSceneSettings(newSettings))
+      }, layersGroupRef)
+    }
+
+    loadDevGui()
+
+    return () => {
+      cancelled = true
+      if (guiRef.current) {
+        guiRef.current.destroy()
+        guiRef.current = null
+      }
+    }
+  }, [layersGroupRef])
 
   // Update scene when settings change
   useEffect(() => {

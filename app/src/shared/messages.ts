@@ -37,8 +37,8 @@ export type SkinImageNotification = {
   payload: {
     bytes?: Uint8Array
     url?: string
-    width?: number
-    height?: number
+    /** Root node's absoluteBoundingBox - the coordinate system used for PNG export */
+    rootBounds?: { x: number; y: number; width: number; height: number }
   }
 }
 

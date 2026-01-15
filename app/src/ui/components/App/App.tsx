@@ -46,6 +46,7 @@ function App() {
   // Layer data for TiltViewer
   const [figmaLayers, setFigmaLayers] = useState<FigmaLayer[]>([])
   const [skinImageUrl, setSkinImageUrl] = useState<string | null>(null)
+  const [skinRootBounds, setSkinRootBounds] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
   const [tiltIntroNonce, setTiltIntroNonce] = useState(0)
   const [resetViewNonce, setResetViewNonce] = useState(0)
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
@@ -178,10 +179,13 @@ function App() {
           const objectUrl = URL.createObjectURL(blob)
           skinImageObjectUrlRef.current = objectUrl
           setSkinImageUrl(objectUrl)
+          setSkinRootBounds(payload.rootBounds ?? null)
         } else if (payload.url) {
           setSkinImageUrl(payload.url)
+          setSkinRootBounds(payload.rootBounds ?? null)
         } else {
           setSkinImageUrl(null)
+          setSkinRootBounds(null)
         }
         return
       }
@@ -477,6 +481,7 @@ function App() {
           figmaLayers={figmaLayers}
           selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}
           skinImageUrl={skinImageUrl}
+          skinRootBounds={skinRootBounds}
           slabSpacingScale={slabSpacingScale}
           focusedSlabIds={focusedSlabIds}
           onFigmaLayerSelect={handleFigmaLayerSelect}
