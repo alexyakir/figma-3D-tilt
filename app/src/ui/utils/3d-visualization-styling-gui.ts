@@ -1,8 +1,33 @@
 import GUI from "lil-gui"
-import { Group } from "three"
+import { Group, Mesh, Object3D, Texture, MeshBasicMaterial, CanvasTexture } from "three"
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js"
 import type { SceneSettings } from "./3d-visualization-styling"
 import type { RefObject } from "react"
+
+/**
+ * Downscale a texture using canvas for smaller GLB file size.
+ * Creates a new texture at the specified scale factor.
+ */
+function downscaleTexture(texture: Texture, scaleFactor: number): Texture {
+  const image = texture.image as HTMLImageElement | HTMLCanvasElement | undefined
+  if (!image || !image.width || !image.height) return texture
+
+  const newWidth = Math.floor(image.width * scaleFactor)
+  const newHeight = Math.floor(image.height * scaleFactor)
+
+  const canvas = document.createElement("canvas")
+  canvas.width = newWidth
+  canvas.height = newHeight
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return texture
+
+  ctx.drawImage(image, 0, 0, newWidth, newHeight)
+
+  const downscaled = new CanvasTexture(canvas)
+  downscaled.flipY = texture.flipY
+  downscaled.colorSpace = texture.colorSpace
+  return downscaled
+}
 
 /**
  * Creates development GUI for real-time 3D visualization styling tweaking.
@@ -26,6 +51,8 @@ export function createDevGUI(
   // Export folder (at top for visibility)
   if (layersGroupRef) {
     const exportFolder = gui.addFolder("Export")
+
+    // Standard export - unchanged original behavior
     exportFolder.add({
       downloadGLB: () => {
         const group = layersGroupRef.current
@@ -52,7 +79,88 @@ export function createDevGUI(
           { binary: true }
         )
       }
-    }, "downloadGLB").name("Download GLB")
+    }, "downloadGLB").name("Standard")
+
+    // Gallery export - optimized for external viewers like Framer
+    exportFolder.add({
+      downloadGalleryGLB: async () => {
+        const group = layersGroupRef.current
+        if (!group) {
+          console.warn("No layers group to export")
+          return
+        }
+
+        // Clone the group to avoid mutating the live scene
+        const clonedGroup = group.clone(true)
+
+        // Gallery optimization constants
+        const GALLERY_Z_SPACING_MULTIPLIER = 5
+        const TEXTURE_DOWNSCALE_FACTOR = 0.5
+
+        // Walk cloned group: multiply Z positions and strip icons
+        clonedGroup.traverse((obj) => {
+          // Multiply Z position for better depth buffer precision
+          obj.position.z *= GALLERY_Z_SPACING_MULTIPLIER
+
+          // Strip icon children (identified by iconFace userData)
+          if (obj.children) {
+            const toRemove: Object3D[] = []
+            for (const child of obj.children) {
+              if (child.userData.iconFace) {
+                toRemove.push(child)
+              }
+            }
+            toRemove.forEach((child) => obj.remove(child))
+          }
+        })
+
+        // Downscale textures in materials
+        const processedTextures = new Map<Texture, Texture>()
+        clonedGroup.traverse((obj) => {
+          if (obj instanceof Mesh && obj.material) {
+            const mat = obj.material as MeshBasicMaterial
+            if (mat.map && !processedTextures.has(mat.map)) {
+              const downscaled = downscaleTexture(mat.map, TEXTURE_DOWNSCALE_FACTOR)
+              processedTextures.set(mat.map, downscaled)
+            }
+            if (mat.map && processedTextures.get(mat.map)) {
+              mat.map = processedTextures.get(mat.map)!
+              mat.needsUpdate = true
+            }
+          }
+        })
+
+        const exporter = new GLTFExporter()
+        exporter.parse(
+          clonedGroup,
+          (result) => {
+            const blob = new Blob([result as ArrayBuffer], { type: "application/octet-stream" })
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement("a")
+            link.href = url
+            link.download = `topography-gallery-${Date.now()}.glb`
+            link.click()
+            URL.revokeObjectURL(url)
+
+            // Cleanup cloned resources
+            clonedGroup.traverse((obj) => {
+              if (obj instanceof Mesh) {
+                obj.geometry?.dispose()
+                if (obj.material) {
+                  const mat = obj.material as MeshBasicMaterial
+                  mat.map?.dispose()
+                  mat.dispose()
+                }
+              }
+            })
+          },
+          (error) => {
+            console.error("GLB gallery export failed:", error)
+          },
+          { binary: true }
+        )
+      }
+    }, "downloadGalleryGLB").name("Gallery (Optimized)")
   }
 
   // Materials folder
