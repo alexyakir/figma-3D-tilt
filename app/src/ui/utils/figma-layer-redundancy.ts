@@ -341,8 +341,16 @@ function getRedundancyScenarioForFigmaLayerPair(
   parentFigmaLayer: FigmaLayer,
   childFigmaLayer: FigmaLayer
 ): RedundancyScenario | null {
-  const parentIsFigmaFrame = parentFigmaLayer.type === "FRAME"
-  const childIsFigmaFrame = childFigmaLayer.type === "FRAME"
+  // Treat INSTANCE and COMPONENT as FRAME for redundancy detection purposes
+  // (they have the same visual/layout properties as frames)
+  const parentIsFigmaFrame =
+    parentFigmaLayer.type === "FRAME" ||
+    parentFigmaLayer.type === "INSTANCE" ||
+    parentFigmaLayer.type === "COMPONENT"
+  const childIsFigmaFrame =
+    childFigmaLayer.type === "FRAME" ||
+    childFigmaLayer.type === "INSTANCE" ||
+    childFigmaLayer.type === "COMPONENT"
   const parentIsFigmaGroup = parentFigmaLayer.type === "GROUP"
   const childIsFigmaGroup = childFigmaLayer.type === "GROUP"
 
