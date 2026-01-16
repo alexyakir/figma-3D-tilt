@@ -206,6 +206,12 @@ export interface FigmaLayer {
 
   /** Parent figmaLayer's type (needed for variant detection) */
   parentType: string | null
+
+  /**
+   * True if this layer or any ancestor is an INSTANCE node.
+   * Layers inside instances cannot be ungrouped or removed via Figma API.
+   */
+  isInsideInstance: boolean
 }
 
 /**

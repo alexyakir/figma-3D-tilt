@@ -467,8 +467,25 @@ function boundsOverlap(
 }
 
 /**
+ * Checks if a Figma node is inside an INSTANCE by walking up the parent chain.
+ * Returns true if any ancestor (up to PAGE) is an INSTANCE node.
+ *
+ * Layers inside instances cannot be modified (ungrouped/removed) via Figma API.
+ */
+function isNodeInsideInstance(figmaNode: SceneNode): boolean {
+  let current: BaseNode | null = figmaNode.parent
+  while (current && current.type !== "PAGE") {
+    if (current.type === "INSTANCE") {
+      return true
+    }
+    current = current.parent
+  }
+  return false
+}
+
+/**
  * Determines if a Figma node is ABSOLUTE positioned.
- * 
+ *
  * Only trusts Figma's native layoutPositioning property - the single source of truth.
  * No heuristics or naming conventions; users control positioning via Figma's UI.
  */
@@ -584,6 +601,7 @@ function serializeLayer(
     isMask,
     hasImageFill,
     parentType,
+    isInsideInstance: isNodeInsideInstance(figmaNode),
   }
 }
 

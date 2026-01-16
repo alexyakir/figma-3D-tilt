@@ -234,6 +234,26 @@ export function useFigmaSelectionSync({
   const handleShatter = useCallback((figmaLayerIds: string[]) => {
     if (isShatterPending || figmaLayerIds.length === 0) return
 
+    // Validate: Check if any layers are instances or inside instances (cannot be modified)
+    const instanceLockedLayers = figmaLayerIds.filter(id => {
+      const layer = figmaLayers.find(l => l.id === id)
+      if (!layer) return false
+      // Reject if the layer IS an instance or is INSIDE an instance
+      return layer.type === "INSTANCE" || layer.isInsideInstance === true
+    })
+
+    if (instanceLockedLayers.length > 0) {
+      // Show toast explaining why shatter is rejected
+      const layerCount = instanceLockedLayers.length
+      const layerText = layerCount === 1 ? "layer is" : "layers are"
+      toast.error(
+        `Cannot shatter: ${layerCount} ${layerText} locked by Figma instance. Instances and their contents cannot be modified.`,
+        { duration: 4000 }
+      )
+      // TODO: Trigger camera shake animation for rejection feedback
+      return
+    }
+
     // Compute intent for each layer: "ungroup" if redundant, "remove" otherwise
     const redundantIds = new Set(
       identifyRedundantFigmaLayers(figmaLayers).map((f) => f.redundantFigmaLayerId)
