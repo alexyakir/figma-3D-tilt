@@ -17,7 +17,13 @@ export const SLAB_SPACING_SLIDER = {
   step: 1,
   defaultValue: 0,
   label: "Slab spacing",
-}
+} as const
+
+/**
+ * Midpoint of the slider range (50%).
+ * Below midpoint: collapsed to touching; above midpoint: touching to expanded.
+ */
+export const SLAB_SPACING_SLIDER_MIDPOINT = (SLAB_SPACING_SLIDER.max + SLAB_SPACING_SLIDER.min) / 2
 
 /**
  * The scale value at which adjacent slabs exactly touch (zero gap).
@@ -43,15 +49,13 @@ const MAX_SCALE = TOUCHING_SCALE * 4
  * - [50%, 100%] → [TOUCHING_SCALE, MAX_SCALE]: Touching to expanded
  */
 export function sliderToScale(sliderValue: number): number {
-  const midpoint = (SLAB_SPACING_SLIDER.max + SLAB_SPACING_SLIDER.min) / 2
-  
-  if (sliderValue <= midpoint) {
+  if (sliderValue <= SLAB_SPACING_SLIDER_MIDPOINT) {
     // 0-50% maps to 0-TOUCHING_SCALE (linear)
-    return (sliderValue / midpoint) * TOUCHING_SCALE
+    return (sliderValue / SLAB_SPACING_SLIDER_MIDPOINT) * TOUCHING_SCALE
   }
-  
+
   // 50-100% maps to TOUCHING_SCALE-MAX_SCALE (linear)
-  const t = (sliderValue - midpoint) / (SLAB_SPACING_SLIDER.max - midpoint)
+  const t = (sliderValue - SLAB_SPACING_SLIDER_MIDPOINT) / (SLAB_SPACING_SLIDER.max - SLAB_SPACING_SLIDER_MIDPOINT)
   return TOUCHING_SCALE + t * (MAX_SCALE - TOUCHING_SCALE)
 }
 
@@ -60,16 +64,14 @@ export function sliderToScale(sliderValue: number): number {
  * Inverse of sliderToScale.
  */
 export function scaleToSlider(scale: number): number {
-  const midpoint = (SLAB_SPACING_SLIDER.max + SLAB_SPACING_SLIDER.min) / 2
-  
   if (scale <= TOUCHING_SCALE) {
     // 0-TOUCHING_SCALE maps to 0-50%
-    return (scale / TOUCHING_SCALE) * midpoint
+    return (scale / TOUCHING_SCALE) * SLAB_SPACING_SLIDER_MIDPOINT
   }
-  
+
   // TOUCHING_SCALE-MAX_SCALE maps to 50-100%
   const t = (scale - TOUCHING_SCALE) / (MAX_SCALE - TOUCHING_SCALE)
-  return midpoint + t * (SLAB_SPACING_SLIDER.max - midpoint)
+  return SLAB_SPACING_SLIDER_MIDPOINT + t * (SLAB_SPACING_SLIDER.max - SLAB_SPACING_SLIDER_MIDPOINT)
 }
 
 export const DEFAULT_SLAB_SPACING_SCALE = sliderToScale(SLAB_SPACING_SLIDER.defaultValue)

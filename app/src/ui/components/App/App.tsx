@@ -9,7 +9,7 @@ import { appKey } from "./app-key"
 import { Toaster } from "../shadcn/sonner"
 import { toast } from "sonner"
 import "./app.scss"
-import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER, sliderToScale } from "../../utils/slab-spacing"
+import { DEFAULT_SLAB_SPACING_SCALE, SLAB_SPACING_SLIDER_MIDPOINT, sliderToScale } from "../../utils/slab-spacing"
 import { useSlabSpacingController } from "./use-slab-spacing-controller"
 import { useSceneBuildProgress } from "./use-scene-build-progress"
 import { useFigmaSelectionSync } from "./use-figma-selection-sync"
@@ -373,8 +373,7 @@ function App() {
       const INTRO_EXPAND_MS = 1400
 
       // Slider midpoint (50%) = touching topography
-      const sliderMidpoint = (SLAB_SPACING_SLIDER.min + SLAB_SPACING_SLIDER.max) / 2
-      const halfSpacing = sliderToScale(sliderMidpoint)
+      const halfSpacing = sliderToScale(SLAB_SPACING_SLIDER_MIDPOINT)
       setTiltIntroNonce((n) => n + 1)
 
       clearIntroStartTimeout()
