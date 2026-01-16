@@ -14,6 +14,7 @@ interface UseFigmaSelectionSyncProps {
   postToPlugin: (message: PluginRequest) => void
   hintsEnabled: boolean
   onDisableHints: () => void
+  onShatterRejected?: () => void
 }
 
 interface PendingShatterLayer {
@@ -36,6 +37,7 @@ export function useFigmaSelectionSync({
   postToPlugin,
   hintsEnabled,
   onDisableHints,
+  onShatterRejected,
 }: UseFigmaSelectionSyncProps) {
   const [focusedSlabIds, setFocusedSlabIds] = useState<string[]>([])
   const focusedSlabIdsRef = useRef<string[]>([])
@@ -243,14 +245,11 @@ export function useFigmaSelectionSync({
     })
 
     if (instanceLockedLayers.length > 0) {
-      // Show toast explaining why shatter is rejected
-      const layerCount = instanceLockedLayers.length
-      const layerText = layerCount === 1 ? "layer is" : "layers are"
-      toast.error(
-        `Cannot shatter: ${layerCount} ${layerText} locked by Figma instance. Instances and their contents cannot be modified.`,
-        { duration: 4000 }
-      )
-      // TODO: Trigger camera shake animation for rejection feedback
+      // Trigger camera shake for tactile "disagreement" feedback
+      onShatterRejected?.()
+
+      // Show friendly toast explaining why
+      toast.warning("Instance layers are locked", { duration: 3000 })
       return
     }
 

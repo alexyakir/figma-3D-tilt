@@ -127,6 +127,9 @@ function App() {
     (pluginViewState === "loading" && figmaLayers.length > 0)
   const isRendering3D = pluginViewState === "visualizing"
 
+  // Ref to hold rejection handler from TiltViewer (set when TiltViewer mounts)
+  const shatterRejectedHandlerRef = useRef<(() => void) | null>(null)
+
   const {
     focusedSlabIds,
     handleFigmaLayerSelect,
@@ -150,6 +153,7 @@ function App() {
     postToPlugin,
     hintsEnabled,
     onDisableHints: disableHints,
+    onShatterRejected: () => shatterRejectedHandlerRef.current?.(),
   })
 
   // -- EFFECTS --
@@ -490,6 +494,7 @@ function App() {
           autoRotateEnabled={autoRotateEnabled}
           shatterTrigger={shatterTrigger}
           onShatterComplete={handleShatterComplete}
+          onShatterRejected={(handler) => { shatterRejectedHandlerRef.current = handler }}
           resetViewNonce={resetViewNonce}
           glassEnabled={glassEnabled}
         />

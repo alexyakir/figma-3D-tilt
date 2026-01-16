@@ -21,6 +21,11 @@ export interface TiltViewerProps {
   shatterTrigger?: { figmaLayerIds: string[]; nonce: number } | null
   onShatterComplete?: (figmaLayerId: string) => void
   /**
+   * Called when a shatter operation is rejected (e.g., instance-locked layers).
+   * Receives a handler that triggers camera shake for tactile "disagreement" feedback.
+   */
+  onShatterRejected?: (handler: () => void) => void
+  /**
    * Enables a bounded back-and-forth auto-rotate that never swings "behind" the topography.
    * The bounds are centered around the current viewing azimuth at the moment this becomes true.
    */

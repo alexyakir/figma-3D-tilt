@@ -49,6 +49,7 @@ export function TiltViewer({
   introNonce,
   shatterTrigger = null,
   onShatterComplete,
+  onShatterRejected,
   autoRotateEnabled = false,
   resetViewNonce,
   glassEnabled = true,
@@ -112,6 +113,15 @@ export function TiltViewer({
   const { triggerShake } = useCameraShake({
     cameraAuthority,
   })
+
+  // When shatter is rejected, trigger camera shake
+  useEffect(() => {
+    if (onShatterRejected) {
+      // Expose shake trigger to parent
+      const shakeHandler = () => triggerShake(0.8)
+      onShatterRejected(shakeHandler)
+    }
+  }, [onShatterRejected, triggerShake])
 
   const onShatterCompleteStable = useCallback(
     (figmaLayerId: string) => {
