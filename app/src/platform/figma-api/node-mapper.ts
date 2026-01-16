@@ -118,6 +118,20 @@ function nodeClipsContent(figmaNode: SceneNode): boolean {
   return "clipsContent" in figmaNode && figmaNode.clipsContent === true
 }
 
+/**
+ * Converts a Figma paint color to a serializable color object.
+ * Handles opacity extraction and normalization.
+ */
+function serializePaintColor(paint: { color: RGB; opacity?: number }): SerializedColor {
+  const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
+  return {
+    r: paint.color.r,
+    g: paint.color.g,
+    b: paint.color.b,
+    a: opacity,
+  }
+}
+
 function extractFigmaFillData(figmaNode: SceneNode): {
   baseColor: SerializedColor | null
   figmaFillKind: FigmaLayer["figmaFillKind"]
@@ -145,13 +159,7 @@ function extractFigmaFillData(figmaNode: SceneNode): {
     }
 
     if (paint.type === "SOLID" && paint.color) {
-      const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
-      const solidColor = {
-        r: paint.color.r,
-        g: paint.color.g,
-        b: paint.color.b,
-        a: opacity,
-      }
+      const solidColor = serializePaintColor(paint)
 
       if (!baseColor) {
         baseColor = solidColor
@@ -228,13 +236,7 @@ function extractFigmaStrokeData(figmaNode: SceneNode): {
     visibleStrokeCount += 1
 
     if (paint.type === "SOLID" && paint.color) {
-      const opacity = typeof paint.opacity === "number" ? paint.opacity : 1
-      const solidColor = {
-        r: paint.color.r,
-        g: paint.color.g,
-        b: paint.color.b,
-        a: opacity,
-      }
+      const solidColor = serializePaintColor(paint)
 
       visibleSolidStrokeCount += 1
       visibleSolidStrokeColor = visibleSolidStrokeCount === 1 ? solidColor : null
