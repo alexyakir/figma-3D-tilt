@@ -27,3 +27,21 @@ export const HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS = 10
  */
 export const PAINT_ORDER_DEPTH_SPACING_IN_3D_UNITS =
   HIERARCHY_LEVEL_DEPTH_SPACING_IN_3D_UNITS
+
+/**
+ * Intro Animation Timing
+ *
+ * Cinematic intro sequence timing for the 3D scene reveal.
+ */
+
+/**
+ * Duration (ms) to hold the collapsed view before expanding.
+ * Gives users a moment to orient themselves with the flat framing.
+ */
+export const INTRO_HOLD_MS = 650
+
+/**
+ * Duration (ms) for the expansion animation from collapsed to 50% spacing.
+ * Creates the "opening up" reveal effect of the topography.
+ */
+export const INTRO_EXPAND_MS = 1400

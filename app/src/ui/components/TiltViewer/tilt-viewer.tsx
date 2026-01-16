@@ -23,6 +23,7 @@ import {
   type SceneSettings,
 } from "../../utils/3d-visualization-styling"
 import { calculateCameraDistanceToFitBounds, calculateSceneBounds } from "../../utils/figma-to-3d-coordinates"
+import { INTRO_HOLD_MS, INTRO_EXPAND_MS } from "../../../shared/constants"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
 import type { LayerMeshPair, TiltViewerProps } from "./tilt-viewer.types"
@@ -372,8 +373,6 @@ export function TiltViewer({
     }
 
     const target = controls.target.clone()
-    const INTRO_HOLD_MS = 650
-    const INTRO_EXPAND_MS = 1400
     const HALF_SPACING_SCALE = 2
     const minDepthScale = 0.01
     const VIEWPORT_COVERAGE = 0.9

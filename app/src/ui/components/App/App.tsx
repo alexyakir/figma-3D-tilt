@@ -5,6 +5,7 @@ import { ThemeToggle } from "../ThemeToggle" // Sibling in components
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon" // Up one level to utils
 import type { PluginNotification, PluginRequest } from "../../../shared/messages" // Up shared
 import type { FigmaLayer, FigmaLayerIconInfo } from "../../../shared/types/figma-layer" // Up shared
+import { INTRO_HOLD_MS, INTRO_EXPAND_MS } from "../../../shared/constants"
 import { appKey } from "./app-key"
 import { Toaster } from "../shadcn/sonner"
 import { toast } from "sonner"
@@ -373,9 +374,6 @@ function App() {
       setPluginViewState((prev) => (prev === "loading" ? "visualizing" : prev))
 
       // Cinematic intro: anchor points (hold collapsed framing, then expand to 50%).
-      const INTRO_HOLD_MS = 650
-      const INTRO_EXPAND_MS = 1400
-
       // Slider midpoint (50%) = touching topography
       const halfSpacing = sliderToScale(SLAB_SPACING_SLIDER_MIDPOINT)
       setTiltIntroNonce((n) => n + 1)
