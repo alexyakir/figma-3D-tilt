@@ -71,6 +71,12 @@ const textureCache = new Map<string, Texture>()
 
 const minDepthOffset = 0.01
 
+// Icon rendering constants
+const ICON_MAX_SIZE = 16
+const ICON_PADDING_FACTOR = 0.7 // 70% of face dimension
+const ICON_FACE_OFFSET = 0.1 // Distance from slab face
+const ICON_OVERLAY_OFFSET = 0.05 // Overlay depth above icon
+
 export function useFigmaLayerSlabs({
   figmaLayers,
   settings,
@@ -187,38 +193,33 @@ export function useFigmaLayerSlabs({
       }
 
       // Size icons proportionally to each face (with max cap)
-      const maxIconSize = 16
-      const iconPadding = 0.7  // 70% of face dimension
-
-      // Top face: width × slabThickness (XZ plane)
-      const topIconSize = Math.min(width, slabThickness, maxIconSize) * iconPadding
-      // Side faces: height × slabThickness (YZ plane)  
-      const sideIconSize = Math.min(height, slabThickness, maxIconSize) * iconPadding
+      const topIconSize = Math.min(width, slabThickness, ICON_MAX_SIZE) * ICON_PADDING_FACTOR
+      const sideIconSize = Math.min(height, slabThickness, ICON_MAX_SIZE) * ICON_PADDING_FACTOR
 
       // Face configurations: centered on each face
       const faces = [
         {
           name: "top",
           size: topIconSize,
-          pos: [0, height / 2 + 0.1, 0],  // Centered on top face
+          pos: [0, height / 2 + ICON_FACE_OFFSET, 0],
           rot: [-Math.PI / 2, 0, 0],
         },
         {
           name: "bottom",
           size: topIconSize,
-          pos: [0, -height / 2 - 0.1, 0],  // Centered on bottom face
+          pos: [0, -height / 2 - ICON_FACE_OFFSET, 0],
           rot: [Math.PI / 2, 0, 0],
         },
         {
           name: "left",
           size: sideIconSize,
-          pos: [-width / 2 - 0.1, 0, 0],  // Centered on left face
+          pos: [-width / 2 - ICON_FACE_OFFSET, 0, 0],
           rot: [0, -Math.PI / 2, 0],
         },
         {
           name: "right",
           size: sideIconSize,
-          pos: [width / 2 + 0.1, 0, 0],   // Centered on right face
+          pos: [width / 2 + ICON_FACE_OFFSET, 0, 0],
           rot: [0, Math.PI / 2, 0],
         },
       ] as const
@@ -251,10 +252,10 @@ export function useFigmaLayerSlabs({
           const overlayMesh = new Mesh(new PlaneGeometry(face.size, face.size), overlayMaterial)
           overlayMesh.position.copy(iconMesh.position)
           // Offset slightly in face normal direction
-          if (face.name === "top") overlayMesh.position.y += 0.05
-          else if (face.name === "bottom") overlayMesh.position.y -= 0.05
-          else if (face.name === "left") overlayMesh.position.x -= 0.05
-          else overlayMesh.position.x += 0.05
+          if (face.name === "top") overlayMesh.position.y += ICON_OVERLAY_OFFSET
+          else if (face.name === "bottom") overlayMesh.position.y -= ICON_OVERLAY_OFFSET
+          else if (face.name === "left") overlayMesh.position.x -= ICON_OVERLAY_OFFSET
+          else overlayMesh.position.x += ICON_OVERLAY_OFFSET
           overlayMesh.rotation.copy(iconMesh.rotation)
           overlayMesh.userData.iconFace = face.name
           overlayMesh.userData.isOverlay = true
