@@ -252,10 +252,10 @@ export function ActionBar({
             </div>
           )}
           <div className={`${compKey}-figma-root-info-layer-name-container`}>
-            <div className={`${compKey}-figma-root-info-layer-name ${selectedLayerName && displayName != selectedLayerName && 'has-selection'}`}>
+            <div className={`${compKey}-figma-root-info-layer-name ${selectedLayerName && displayName !== selectedLayerName && 'has-selection'}`}>
               {displayName}
             </div>
-            {selectedLayerName != displayName && (
+            {selectedLayerName !== displayName && (
               <div className={`${compKey}-figma-root-info-selected-layer-name ${selectedLayerName && 'has-selection'}`}>
                 {selectedLayerName}
               </div>

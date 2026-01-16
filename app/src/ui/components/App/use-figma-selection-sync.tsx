@@ -273,7 +273,6 @@ export function useFigmaSelectionSync({
       figmaLayerIds: pendingLayers.map(l => l.figmaLayerId),
       nonce: shatterNonceRef.current,
     })
-    console.log("[handleShatter] batch started with", pendingLayers.length, "layers", pendingLayers.map(l => l.figmaLayerId))
   }, [figmaLayers, isShatterPending])
 
   /**
@@ -282,16 +281,13 @@ export function useFigmaSelectionSync({
    */
   const handleShatterComplete = useCallback((figmaLayerId: string) => {
     const batch = pendingShatterBatchRef.current
-    console.log("[handleShatterComplete] called for", figmaLayerId, "batch:", batch ? { layers: batch.layers.length, completed: batch.completedAnimationCount } : null)
     if (!batch) return
 
     // Verify this layer is in our pending batch
     const isInBatch = batch.layers.some(l => l.figmaLayerId === figmaLayerId)
-    console.log("[handleShatterComplete] isInBatch:", isInBatch)
     if (!isInBatch) return
 
     batch.completedAnimationCount += 1
-    console.log("[handleShatterComplete] completedAnimationCount now:", batch.completedAnimationCount, "/", batch.layers.length)
 
     // When all animations complete, send messages to plugin
     if (batch.completedAnimationCount >= batch.layers.length) {
