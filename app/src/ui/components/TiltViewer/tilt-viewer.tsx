@@ -54,6 +54,7 @@ export function TiltViewer({
   autoRotateEnabled = false,
   resetViewNonce,
   glassEnabled = true,
+  skinEnabled = true,
 }: TiltViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerContainerRef = useRef<HTMLDivElement | null>(null)
@@ -69,7 +70,11 @@ export function TiltViewer({
   const latestFigmaLayersRef = useRef(figmaLayers)
   const latestSlabSpacingScaleRef = useRef(slabSpacingScale)
 
-  const [settings, _setSettings] = useState<SceneSettings>(() => cloneSceneSettings(defaultSettings))
+  const [settings, _setSettings] = useState<SceneSettings>(() => {
+    const baseSettings = cloneSceneSettings(defaultSettings)
+    baseSettings.skinEnabled = skinEnabled
+    return baseSettings
+  })
   const [gridBottomYPosition, setGridBottomYPosition] = useState<number>(0)
 
   const autoRotateRafIdRef = useRef<number | null>(null)
@@ -208,6 +213,16 @@ export function TiltViewer({
   useEffect(() => {
     latestSlabSpacingScaleRef.current = slabSpacingScale
   }, [slabSpacingScale])
+
+  // Update settings when skinEnabled changes
+  useEffect(() => {
+    _setSettings((prev) => {
+      if (prev.skinEnabled === skinEnabled) return prev
+      const updated = cloneSceneSettings(prev)
+      updated.skinEnabled = skinEnabled
+      return updated
+    })
+  }, [skinEnabled])
 
   const shatterTriggerNonceRef = useRef<number | null>(null)
   useEffect(() => {

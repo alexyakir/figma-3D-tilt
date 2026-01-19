@@ -53,6 +53,7 @@ function App() {
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
   const [glassEnabled, setGlassEnabled] = useState(true)
   const [hintsEnabled, setHintsEnabled] = useState(true)
+  const [skinEnabled, setSkinEnabled] = useState(true)
   const [preferencesLoaded, setPreferencesLoaded] = useState(false)
 
   // Refs
@@ -498,6 +499,8 @@ function App() {
         onGlassEnabledChange={handleGlassEnabledChange}
         hintsEnabled={hintsEnabled}
         onHintsEnabledChange={handleHintsEnabledChange}
+        skinEnabled={skinEnabled}
+        onSkinEnabledChange={setSkinEnabled}
         preferencesLoaded={preferencesLoaded}
       />
 
@@ -520,6 +523,7 @@ function App() {
           onShatterRejected={(handler) => { shatterRejectedHandlerRef.current = handler }}
           resetViewNonce={resetViewNonce}
           glassEnabled={glassEnabled}
+          skinEnabled={skinEnabled}
         />
       )}
     </div>

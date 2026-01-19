@@ -58,6 +58,8 @@ export function ActionBar({
   onGlassEnabledChange,
   hintsEnabled,
   onHintsEnabledChange,
+  skinEnabled,
+  onSkinEnabledChange,
   preferencesLoaded,
   className,
 }: ActionBarProps) {
@@ -382,6 +384,8 @@ export function ActionBar({
               onGlassEnabledChange={onGlassEnabledChange}
               hintsEnabled={hintsEnabled}
               onHintsEnabledChange={onHintsEnabledChange}
+              skinEnabled={skinEnabled}
+              onSkinEnabledChange={onSkinEnabledChange}
             />
           </div>
         )}

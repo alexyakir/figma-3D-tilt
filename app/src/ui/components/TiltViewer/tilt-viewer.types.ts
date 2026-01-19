@@ -38,6 +38,10 @@ export interface TiltViewerProps {
    * Enable glass material for no-fill slabs. When false, uses basic material for performance.
    */
   glassEnabled?: boolean
+  /**
+   * Show skin projection (rendered appearance texture). When false, hides skin meshes.
+   */
+  skinEnabled?: boolean
 }
 
 export type LayerMeshUserData = {

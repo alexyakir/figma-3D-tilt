@@ -46,6 +46,8 @@ export interface ActionBarProps {
   onGlassEnabledChange: (enabled: boolean) => void
   hintsEnabled: boolean
   onHintsEnabledChange: (enabled: boolean) => void
+  skinEnabled: boolean
+  onSkinEnabledChange: (enabled: boolean) => void
   preferencesLoaded: boolean
   className?: string
 }

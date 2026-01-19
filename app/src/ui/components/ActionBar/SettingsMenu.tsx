@@ -22,6 +22,8 @@ interface SettingsMenuProps {
   onGlassEnabledChange: (enabled: boolean) => void;
   hintsEnabled: boolean;
   onHintsEnabledChange: (enabled: boolean) => void;
+  skinEnabled: boolean;
+  onSkinEnabledChange: (enabled: boolean) => void;
 }
 
 export function SettingsMenu({
@@ -29,6 +31,8 @@ export function SettingsMenu({
   onGlassEnabledChange,
   hintsEnabled,
   onHintsEnabledChange,
+  skinEnabled,
+  onSkinEnabledChange,
 }: SettingsMenuProps) {
   return (
     <DropdownMenu>
@@ -54,6 +58,26 @@ export function SettingsMenu({
               <Switch
                 checked={glassEnabled}
                 onCheckedChange={onGlassEnabledChange}
+              />
+            </ItemActions>
+          </Item>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={(e) => e.preventDefault()}
+          className="p-0"
+        >
+          <Item size="sm" className="w-full p-2">
+            <ItemContent>
+              <ItemTitle>Layer Visuals</ItemTitle>
+              <ItemDescription>
+                Project layer visuals onto geometry face
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Switch
+                checked={skinEnabled}
+                onCheckedChange={onSkinEnabledChange}
               />
             </ItemActions>
           </Item>
