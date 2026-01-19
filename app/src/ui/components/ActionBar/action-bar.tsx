@@ -58,6 +58,7 @@ export function ActionBar({
   onGlassEnabledChange,
   hintsEnabled,
   onHintsEnabledChange,
+  preferencesLoaded,
   className,
 }: ActionBarProps) {
   const isVisualizing = pluginViewState === "visualizing";
@@ -393,7 +394,11 @@ export function ActionBar({
           )}
           style={{ display: visualize.inLayout ? undefined : "none" }}
         >
-          <Button onClick={onVisualize} className={cn(`pl-[4px] gap-[4px]`)}>
+          <Button
+            onClick={onVisualize}
+            className={cn(`pl-[4px] gap-[4px]`)}
+            disabled={!preferencesLoaded}
+          >
             <img src={iconVisualize3DUrl} alt="Visualize 3D" className={`${compKey}-icon`} />
             <span className={cn(`max-w-[90px] truncate`)}>
               {visualizeTargetName

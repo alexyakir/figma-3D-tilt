@@ -1,6 +1,7 @@
 import type {
   FigmaLayerTreeNotification,
   FigmaSelectionChangedNotification,
+  GlassEnabledNotification,
   HintsEnabledNotification,
   ShatterResultNotification,
   SkinImageNotification,
@@ -13,6 +14,7 @@ let tiltViewerActive = false
 
 const STORAGE_KEY_HINTS_ENABLED = "pref.hintsEnabled"
 const STORAGE_KEY_HIDE_MULTI_SELECT_HINT_LEGACY = "pref.hideMultiSelectHint"
+const STORAGE_KEY_GLASS_ENABLED = "pref.glassEnabled"
 
 async function getHintsEnabled(): Promise<boolean> {
   try {
@@ -43,6 +45,32 @@ export async function setHintsEnabled(enabled: boolean): Promise<void> {
     type: "hints-enabled",
     payload: { enabled },
   } as HintsEnabledNotification)
+}
+
+async function getGlassEnabled(): Promise<boolean> {
+  try {
+    const value = await figma.clientStorage.getAsync(STORAGE_KEY_GLASS_ENABLED)
+    if (typeof value === "boolean") {
+      return value
+    }
+    return true // Default to enabled
+  } catch (error) {
+    console.warn("Failed to read glass preference:", error)
+    return true
+  }
+}
+
+export async function setGlassEnabled(enabled: boolean): Promise<void> {
+  try {
+    await figma.clientStorage.setAsync(STORAGE_KEY_GLASS_ENABLED, enabled)
+  } catch (error) {
+    console.warn("Failed to persist glass preference:", error)
+  }
+
+  figma.ui.postMessage({
+    type: "glass-enabled",
+    payload: { enabled },
+  } as GlassEnabledNotification)
 }
 
 function updateFigmaLayerCache(figmaLayers: FigmaLayer[]) {
@@ -96,11 +124,17 @@ export function initializeSelectionListener() {
  */
 export async function handleUiReady() {
   // Send persisted UI preferences first so UI can render/behave correctly.
-  const enabled = await getHintsEnabled()
+  const hintsEnabled = await getHintsEnabled()
   figma.ui.postMessage({
     type: "hints-enabled",
-    payload: { enabled },
+    payload: { enabled: hintsEnabled },
   } as HintsEnabledNotification)
+
+  const glassEnabled = await getGlassEnabled()
+  figma.ui.postMessage({
+    type: "glass-enabled",
+    payload: { enabled: glassEnabled },
+  } as GlassEnabledNotification)
 
   sendLightweightSelectionNotification()
 }

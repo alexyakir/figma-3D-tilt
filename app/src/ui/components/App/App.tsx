@@ -53,6 +53,7 @@ function App() {
   const [autoRotateEnabled, setAutoRotateEnabled] = useState(false)
   const [glassEnabled, setGlassEnabled] = useState(true)
   const [hintsEnabled, setHintsEnabled] = useState(true)
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false)
 
   // Refs
   const skinImageObjectUrlRef = useRef<string | null>(null)
@@ -60,6 +61,8 @@ function App() {
   const lastRenderStateSentRef = useRef<boolean | null>(null)
   const introStartTimeoutIdRef = useRef<number | null>(null)
   const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
+  const hintsLoadedRef = useRef(false)
+  const glassLoadedRef = useRef(false)
 
   // Communication
   const postToPlugin = useCallback((pluginMessage: PluginRequest) => {
@@ -76,6 +79,14 @@ function App() {
     }
     postToPlugin({
       type: "set-hints-enabled",
+      payload: { enabled },
+    })
+  }, [postToPlugin])
+
+  const handleGlassEnabledChange = useCallback((enabled: boolean) => {
+    setGlassEnabled(enabled)
+    postToPlugin({
+      type: "set-glass-enabled",
       payload: { enabled },
     })
   }, [postToPlugin])
@@ -245,6 +256,19 @@ function App() {
 
       if (msg.type === "hints-enabled") {
         setHintsEnabled(msg.payload.enabled)
+        hintsLoadedRef.current = true
+        if (hintsLoadedRef.current && glassLoadedRef.current) {
+          setPreferencesLoaded(true)
+        }
+        return
+      }
+
+      if (msg.type === "glass-enabled") {
+        setGlassEnabled(msg.payload.enabled)
+        glassLoadedRef.current = true
+        if (hintsLoadedRef.current && glassLoadedRef.current) {
+          setPreferencesLoaded(true)
+        }
         return
       }
 
@@ -471,9 +495,10 @@ function App() {
         onSlabSpacingChange={handleSlabSpacingChange}
         isShatterPending={isShatterPending}
         glassEnabled={glassEnabled}
-        onGlassEnabledChange={setGlassEnabled}
+        onGlassEnabledChange={handleGlassEnabledChange}
         hintsEnabled={hintsEnabled}
         onHintsEnabledChange={handleHintsEnabledChange}
+        preferencesLoaded={preferencesLoaded}
       />
 
       {shouldRender3D && (

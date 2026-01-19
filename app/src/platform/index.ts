@@ -7,6 +7,7 @@ import {
   initializeSelectionListener,
   selectFigmaLayerById,
   selectFigmaLayersById,
+  setGlassEnabled,
   setHintsEnabled,
   setTiltViewerRenderState,
   shatterFigmaLayer,
@@ -66,6 +67,11 @@ figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
 
   if (pluginMessage.type === "set-hints-enabled") {
     await setHintsEnabled(pluginMessage.payload.enabled)
+    return
+  }
+
+  if (pluginMessage.type === "set-glass-enabled") {
+    await setGlassEnabled(pluginMessage.payload.enabled)
     return
   }
 }

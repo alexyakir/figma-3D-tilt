@@ -64,6 +64,16 @@ export type HintsEnabledNotification = {
   }
 }
 
+/**
+ * Plugin → UI: Persisted user preference for glass effect rendering.
+ */
+export type GlassEnabledNotification = {
+  type: "glass-enabled"
+  payload: {
+    enabled: boolean
+  }
+}
+
 
 export type PluginNotification =
   | FigmaSelectionChangedNotification
@@ -71,6 +81,7 @@ export type PluginNotification =
   | SkinImageNotification
   | ShatterResultNotification
   | HintsEnabledNotification
+  | GlassEnabledNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 
@@ -145,6 +156,16 @@ export type SetHintsEnabledRequest = {
   }
 }
 
+/**
+ * UI → Plugin: Persist a user preference for enabling/disabling glass effect.
+ */
+export type SetGlassEnabledRequest = {
+  type: "set-glass-enabled"
+  payload: {
+    enabled: boolean
+  }
+}
+
 export type PluginRequest =
   | UiReadyRequest
   | FigmaComputeLayersRequest
@@ -154,4 +175,5 @@ export type PluginRequest =
   | FigmaClearSceneRequest
   | ShatterLayerRequest
   | SetHintsEnabledRequest
+  | SetGlassEnabledRequest
 
