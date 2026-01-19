@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { TiltViewer } from "../TiltViewer" // Sibling in components
+import { TiltViewer, type TiltViewerHandle } from "../TiltViewer" // Sibling in components
 import { ActionBar, type PluginViewState } from "../ActionBar" // Sibling in components
 import { ThemeToggle } from "../ThemeToggle" // Sibling in components
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon" // Up one level to utils
@@ -64,6 +64,7 @@ function App() {
   const autoRotateStartTimeoutIdRef = useRef<number | null>(null)
   const hintsLoadedRef = useRef(false)
   const glassLoadedRef = useRef(false)
+  const tiltViewerRef = useRef<TiltViewerHandle>(null)
 
   // Communication
   const postToPlugin = useCallback((pluginMessage: PluginRequest) => {
@@ -501,11 +502,19 @@ function App() {
         onHintsEnabledChange={handleHintsEnabledChange}
         skinEnabled={skinEnabled}
         onSkinEnabledChange={setSkinEnabled}
+        onExport={(format) => {
+          if (format === "png") {
+            tiltViewerRef.current?.exportPNG()
+          } else if (format === "glb") {
+            tiltViewerRef.current?.exportGLB()
+          }
+        }}
         preferencesLoaded={preferencesLoaded}
       />
 
       {shouldRender3D && (
         <TiltViewer
+          ref={tiltViewerRef}
           className={pluginViewState === "loading" ? "figma-3d-tilt-viewer-hidden" : undefined}
           figmaLayers={figmaLayers}
           selectedRootIds={visualizedRoot ? [visualizedRoot.id] : []}

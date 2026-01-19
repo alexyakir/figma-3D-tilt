@@ -60,6 +60,7 @@ export function ActionBar({
   onHintsEnabledChange,
   skinEnabled,
   onSkinEnabledChange,
+  onExport,
   preferencesLoaded,
   className,
 }: ActionBarProps) {
@@ -386,6 +387,7 @@ export function ActionBar({
               onHintsEnabledChange={onHintsEnabledChange}
               skinEnabled={skinEnabled}
               onSkinEnabledChange={onSkinEnabledChange}
+              onExport={onExport}
             />
           </div>
         )}

@@ -1,3 +1,2 @@
 export { TiltViewer } from "./tilt-viewer"
-export type { TiltViewerProps } from "./tilt-viewer.types"
-
+export type { TiltViewerProps, TiltViewerHandle } from "./tilt-viewer.types"

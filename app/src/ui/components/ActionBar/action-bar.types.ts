@@ -48,6 +48,7 @@ export interface ActionBarProps {
   onHintsEnabledChange: (enabled: boolean) => void
   skinEnabled: boolean
   onSkinEnabledChange: (enabled: boolean) => void
+  onExport?: (format: "png" | "glb") => void
   preferencesLoaded: boolean
   className?: string
 }

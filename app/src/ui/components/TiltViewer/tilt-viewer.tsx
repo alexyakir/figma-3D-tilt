@@ -1,5 +1,5 @@
 import type GUI from "lil-gui"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react"
 import {
   ACESFilmicToneMapping,
   Group,
@@ -26,7 +26,7 @@ import { calculateCameraDistanceToFitBounds, calculateSceneBounds } from "../../
 import { INTRO_HOLD_MS, INTRO_EXPAND_MS } from "../../../shared/constants"
 import { compKey } from "./comp-key"
 import "./tilt-viewer.scss"
-import type { LayerMeshPair, TiltViewerProps } from "./tilt-viewer.types"
+import type { LayerMeshPair, TiltViewerHandle, TiltViewerProps } from "./tilt-viewer.types"
 import { useCameraShake } from "./use-camera-shake"
 import { useFigmaLayerSlabs } from "./use-figma-layer-slabs"
 import { useSkinTexture } from "./use-skin-texture"
@@ -36,8 +36,9 @@ import { useSpatialReferenceGrid } from "./use-spatial-reference-grid"
 import { useTiltCameraAttachVersion, useTiltCameraAuthority } from "./use-tilt-camera-authority"
 import { useTiltScene } from "./use-tilt-scene"
 import { useViewportGizmo } from "./use-viewport-gizmo"
+import { exportTopographyAsGLB, exportTopographyAsPNG } from "../../utils/topography-export"
 
-export function TiltViewer({
+export const TiltViewer = forwardRef<TiltViewerHandle, TiltViewerProps>(function TiltViewer({
   className,
   figmaLayers,
   skinImageUrl,
@@ -55,7 +56,7 @@ export function TiltViewer({
   resetViewNonce,
   glassEnabled = true,
   skinEnabled = true,
-}: TiltViewerProps) {
+}: TiltViewerProps, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerContainerRef = useRef<HTMLDivElement | null>(null)
   const sceneRef = useRef<Scene | null>(null)
@@ -599,9 +600,41 @@ export function TiltViewer({
     cameraAttachVersion,
   ])
 
+  // Expose export methods to parent via ref
+  useImperativeHandle(ref, () => ({
+    exportPNG: async () => {
+      const three = cameraAuthority.getThree()
+      if (!canvasRef.current || !sceneRef.current || !rendererRef.current || !three || !layersGroupRef.current) {
+        console.warn("Export PNG: missing required refs")
+        return
+      }
+      await exportTopographyAsPNG({
+        canvas: canvasRef.current,
+        renderer: rendererRef.current,
+        scene: sceneRef.current,
+        camera: three.camera,
+        layersGroup: layersGroupRef.current,
+      })
+    },
+    exportGLB: async () => {
+      const three = cameraAuthority.getThree()
+      if (!canvasRef.current || !sceneRef.current || !rendererRef.current || !three || !layersGroupRef.current) {
+        console.warn("Export GLB: missing required refs")
+        return
+      }
+      await exportTopographyAsGLB({
+        canvas: canvasRef.current,
+        renderer: rendererRef.current,
+        scene: sceneRef.current,
+        camera: three.camera,
+        layersGroup: layersGroupRef.current,
+      })
+    },
+  }), [cameraAuthority])
+
   return (
     <div className={className ? `${compKey} ${className}` : compKey} ref={viewerContainerRef}>
       <canvas className={`${compKey}-3d-viewport`} ref={canvasRef} />
     </div>
   )
-}
+})

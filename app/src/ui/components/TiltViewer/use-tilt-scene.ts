@@ -64,6 +64,7 @@ export function useTiltScene(options: UseTiltSceneOptions): TiltSceneHandles {
       canvas,
       antialias: true,
       alpha: true,
+      preserveDrawingBuffer: true, // Required for screenshot export
     })
 
     renderer.setSize(canvas.clientWidth, canvas.clientHeight)

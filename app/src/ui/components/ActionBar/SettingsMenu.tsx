@@ -2,6 +2,13 @@ import { Settings } from "lucide-react";
 import { Button } from "@/ui/components/shadcn/button";
 import { Switch } from "@/ui/components/shadcn/switch";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/shadcn/select";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -24,6 +31,7 @@ interface SettingsMenuProps {
   onHintsEnabledChange: (enabled: boolean) => void;
   skinEnabled: boolean;
   onSkinEnabledChange: (enabled: boolean) => void;
+  onExport?: (format: "png" | "glb") => void;
 }
 
 export function SettingsMenu({
@@ -33,6 +41,7 @@ export function SettingsMenu({
   onHintsEnabledChange,
   skinEnabled,
   onSkinEnabledChange,
+  onExport,
 }: SettingsMenuProps) {
   return (
     <DropdownMenu>
@@ -101,6 +110,28 @@ export function SettingsMenu({
               />
             </ItemActions>
 
+          </Item>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={(e) => e.preventDefault()}
+          className="p-0"
+        >
+          <Item size="sm" className="w-full p-2 cursor-pointer">
+            <ItemContent>
+              <ItemTitle>Export</ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <Select onValueChange={(v) => onExport?.(v as "png" | "glb")}>
+                <SelectTrigger size="sm">
+                  <SelectValue placeholder="Format" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="png">Screenshot (PNG)</SelectItem>
+                  <SelectItem value="glb">3D Model (GLB)</SelectItem>
+                </SelectContent>
+              </Select>
+            </ItemActions>
           </Item>
         </DropdownMenuItem>
       </DropdownMenuContent>

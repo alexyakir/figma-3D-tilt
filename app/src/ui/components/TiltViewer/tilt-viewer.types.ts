@@ -1,6 +1,16 @@
 import type { Mesh, LineSegments } from "three"
 import type { FigmaLayer } from "../../../shared/types/figma-layer"
 
+export type ExportFormat = "png" | "glb"
+
+/**
+ * Imperative handle exposed by TiltViewer for parent-triggered actions.
+ */
+export type TiltViewerHandle = {
+  exportPNG: () => void
+  exportGLB: () => void
+}
+
 /**
  * Pure visualization component - renders 3D scene from Figma layer data
  * No application logic, no empty states, no flow control
