@@ -21,6 +21,10 @@ export default defineConfig({
       input: path.resolve(__dirname, "app/src/ui/ui.html"),
     },
   },
+  define: {
+    __BUILD_STAMP__: JSON.stringify(process.env.BUILD_STAMP),
+    __DEV_GUI_ENABLED__: process.env.DEV_GUI_ENABLED !== 'false',
+  },
 })
 
 

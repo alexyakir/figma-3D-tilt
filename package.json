@@ -16,7 +16,8 @@
     "dev:plugin:ui": "vite build --watch --config vite.plugin.config.ts",
     "build:plugin:ui": "vite build --config vite.plugin.config.ts",
     "dev:plugin:code": "esbuild app/src/platform/index.ts --bundle --outfile=dist/code.js --format=iife --platform=browser --loader:.html=text --target=es2019 --watch",
-    "build:plugin:code": "esbuild app/src/platform/index.ts --bundle --outfile=dist/code.js --format=iife --platform=browser --loader:.html=text --target=es2019"
+    "build:plugin:code": "esbuild app/src/platform/index.ts --bundle --outfile=dist/code.js --format=iife --platform=browser --loader:.html=text --target=es2019",
+    "build:stamped": "node scripts/build-stamped.js"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.3.3",

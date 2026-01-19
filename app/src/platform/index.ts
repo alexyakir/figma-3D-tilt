@@ -16,6 +16,11 @@ figma.showUI(ui, { width: 800, height: 600 })
 
 initializeSelectionListener()
 
+// Build fingerprinting for private beta testing
+if (typeof __BUILD_STAMP__ !== "undefined") {
+  console.log(`Build: ${__BUILD_STAMP__}`)
+}
+
 figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
   if (!pluginMessage || typeof pluginMessage !== "object") {
     return

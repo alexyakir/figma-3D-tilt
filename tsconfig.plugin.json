@@ -5,16 +5,19 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022"],
-    "types": ["@figma/plugin-typings"],
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "@figma/plugin-typings"
+    ],
     "composite": true,
     "noEmit": false,
     "outDir": "dist/plugin"
   },
   "include": [
+    "global.d.ts",
     "app/src/platform/**/*.ts",
     "app/src/shared/**/*.ts"
   ]
 }
-
-

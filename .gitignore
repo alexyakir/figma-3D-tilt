@@ -25,3 +25,6 @@ dist-ssr
 
 # MCP config (contains API tokens)
 .cursor/mcp.json
+
+# Build fingerprinting
+builds

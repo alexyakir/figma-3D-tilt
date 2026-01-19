@@ -507,6 +507,10 @@ export function TiltViewer({
 
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {
+    // Skip loading dev GUI if disabled at build time
+    if (typeof __DEV_GUI_ENABLED__ !== "undefined" && !__DEV_GUI_ENABLED__) {
+      return
+    }
 
     let cancelled = false
 
