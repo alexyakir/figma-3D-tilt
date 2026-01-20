@@ -37,7 +37,6 @@
     }
   },
   "include": [
-    "global.d.ts",
     "app/src/ui",
     "app/src/shared"
   ],

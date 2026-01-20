@@ -16,7 +16,6 @@
     "outDir": "dist/plugin"
   },
   "include": [
-    "global.d.ts",
     "app/src/platform/**/*.ts",
     "app/src/shared/**/*.ts"
   ]

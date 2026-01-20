@@ -99,6 +99,97 @@ export class TiltCameraAuthority {
   private attachVersionListeners = new Set<() => void>()
   private resetAnimationRafId: number | null = null
 
+  // Centralized animation state
+  private animationRafId: number | null = null
+  private animationTarget: { position: Vector3; target: Vector3 } | null = null
+
+  /**
+   * Smoothly animates camera to a new pose. Features:
+   * - Skips animation if already at destination (prevents re-selection jumps)
+   * - Captures current mid-animation pose as start (smooth transitions)
+   * - Single animation at a time (cancels previous)
+   * @param pose Target position and look-at target
+   * @param durationMs Animation duration (default 600ms)
+   * @param onBeforeStart Optional callback before animation starts (e.g., to adjust controls)
+   * @param onComplete Optional callback when animation finishes
+   */
+  animateTo(
+    pose: { target: Vector3; position: Vector3 },
+    durationMs = 600,
+    options?: {
+      onBeforeStart?: () => void
+      onComplete?: () => void
+    }
+  ): void {
+    const ctx = this.getThree()
+    if (!ctx) return
+
+    // Skip if already at same destination (threshold for floating point)
+    const EPSILON = 0.01
+    if (this.animationTarget) {
+      const targetDist = this.animationTarget.target.distanceTo(pose.target)
+      const posDist = this.animationTarget.position.distanceTo(pose.position)
+      if (targetDist < EPSILON && posDist < EPSILON) {
+        return
+      }
+    }
+
+    // Cancel any existing animation
+    if (this.animationRafId !== null) {
+      cancelAnimationFrame(this.animationRafId)
+      this.animationRafId = null
+    }
+
+    // Store new target for future comparison
+    this.animationTarget = {
+      position: pose.position.clone(),
+      target: pose.target.clone(),
+    }
+
+    // Capture current pose (works mid-animation - uses live camera/controls values)
+    const startTarget = ctx.controls.target.clone()
+    const startPosition = ctx.camera.position.clone()
+
+    options?.onBeforeStart?.()
+
+    const startedAt = performance.now()
+
+    // Cubic ease-in-out
+    const easeInOut = (t: number) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+
+    const tick = () => {
+      const elapsed = performance.now() - startedAt
+      const t = Math.min(1, elapsed / durationMs)
+      const e = easeInOut(t)
+
+      const currentTarget = startTarget.clone().lerp(pose.target, e)
+      const currentPosition = startPosition.clone().lerp(pose.position, e)
+
+      this.setPose({ target: currentTarget, position: currentPosition })
+
+      if (t < 1) {
+        this.animationRafId = requestAnimationFrame(tick)
+      } else {
+        this.animationRafId = null
+        options?.onComplete?.()
+      }
+    }
+
+    this.animationRafId = requestAnimationFrame(tick)
+  }
+
+  /**
+   * Cancels any in-progress animateTo animation.
+   */
+  cancelAnimation(): void {
+    if (this.animationRafId !== null) {
+      cancelAnimationFrame(this.animationRafId)
+      this.animationRafId = null
+    }
+    this.animationTarget = null
+  }
+
   attach(camera: PerspectiveCamera, controls: OrbitControls) {
     if (this.camera === camera && this.controls === controls) return
     this.detach()
@@ -123,6 +214,8 @@ export class TiltCameraAuthority {
       cancelAnimationFrame(this.resetAnimationRafId)
       this.resetAnimationRafId = null
     }
+    // Cancel centralized animation
+    this.cancelAnimation()
     if (this.controls && this.onControlsChange) {
       this.controls.removeEventListener("change", this.onControlsChange)
     }

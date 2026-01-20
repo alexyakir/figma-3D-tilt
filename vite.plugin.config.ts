@@ -4,7 +4,7 @@ import { defineConfig } from "vite"
 import { viteSingleFile } from "vite-plugin-singlefile"
 import tailwindcss from "@tailwindcss/vite"
 
-export default defineConfig({
+export default defineConfig(() => ({
   root: path.resolve(__dirname, "app/src/ui"),
   resolve: {
     alias: {
@@ -23,8 +23,7 @@ export default defineConfig({
   },
   define: {
     __BUILD_STAMP__: JSON.stringify(process.env.BUILD_STAMP),
-    __DEV_GUI_ENABLED__: process.env.DEV_GUI_ENABLED !== 'false',
   },
-})
+}))
 
 

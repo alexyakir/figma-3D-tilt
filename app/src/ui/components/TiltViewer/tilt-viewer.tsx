@@ -38,6 +38,12 @@ import { useTiltScene } from "./use-tilt-scene"
 import { useViewportGizmo } from "./use-viewport-gizmo"
 import { exportTopographyAsGLB, exportTopographyAsPNG } from "../../utils/topography-export"
 
+/**
+ * Toggle to show/hide the lil-gui Three.js debug interface.
+ * Set to `true` to enable the debug GUI, `false` to hide it.
+ */
+const DEV_GUI_ENABLED = false
+
 export const TiltViewer = forwardRef<TiltViewerHandle, TiltViewerProps>(function TiltViewer({
   className,
   figmaLayers,
@@ -523,8 +529,7 @@ export const TiltViewer = forwardRef<TiltViewerHandle, TiltViewerProps>(function
 
   // Create GUI separately so it persists through React strict mode remounts
   useEffect(() => {
-    // Skip loading dev GUI if disabled at build time
-    if (typeof __DEV_GUI_ENABLED__ !== "undefined" && !__DEV_GUI_ENABLED__) {
+    if (!DEV_GUI_ENABLED) {
       return
     }
 
@@ -556,6 +561,7 @@ export const TiltViewer = forwardRef<TiltViewerHandle, TiltViewerProps>(function
       }
     }
   }, [layersGroupRef])
+
 
   // Update scene when settings change
   useEffect(() => {

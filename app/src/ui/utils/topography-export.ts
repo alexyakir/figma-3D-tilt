@@ -7,6 +7,7 @@ import {
   Scene,
   Texture,
   TextureLoader,
+  Vector2,
   WebGLRenderer,
 } from "three"
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js"
@@ -137,27 +138,56 @@ export async function exportTopographyAsGLB(ctx: ExportContext): Promise<void> {
 /**
  * Capture a WebGL canvas as a PNG and trigger download.
  * Includes logo watermark overlay.
- * Requires the WebGLRenderer to have preserveDrawingBuffer: true
+ * Renders at 4x resolution for crisp exports.
  */
 export async function exportTopographyAsPNG(ctx: ExportContext): Promise<void> {
+  const EXPORT_SCALE = 4 // 4x resolution for high-quality exports
+
   const logoTexture = await getLogoTexture()
   const logoMesh = createLogoPlane(ctx.camera, logoTexture)
 
   // Temporarily add logo to scene
   ctx.scene.add(logoMesh)
 
-  // Render with logo
+  // Save current renderer size
+  const currentSize = ctx.renderer.getSize(new Vector2())
+  const currentPixelRatio = ctx.renderer.getPixelRatio()
+
+  // Temporarily increase resolution for export
+  const exportWidth = currentSize.x * EXPORT_SCALE
+  const exportHeight = currentSize.y * EXPORT_SCALE
+
+  ctx.renderer.setSize(exportWidth, exportHeight, false)
+  ctx.renderer.setPixelRatio(1) // Already scaled up, no need for additional pixel ratio
+
+  // Update camera aspect for new size
+  const originalAspect = ctx.camera.aspect
+  ctx.camera.aspect = exportWidth / exportHeight
+  ctx.camera.updateProjectionMatrix()
+
+  // Render at high resolution
   ctx.renderer.render(ctx.scene, ctx.camera)
 
-  // Capture
+  // Capture high-res image
   const dataUrl = ctx.canvas.toDataURL("image/png")
   const link = document.createElement("a")
   link.href = dataUrl
   link.download = `topography-${Date.now()}.png`
   link.click()
 
-  // Cleanup - remove logo from scene
+  // Restore original renderer settings
+  ctx.renderer.setSize(currentSize.x, currentSize.y, false)
+  ctx.renderer.setPixelRatio(currentPixelRatio)
+
+  // Restore camera aspect
+  ctx.camera.aspect = originalAspect
+  ctx.camera.updateProjectionMatrix()
+
+  // Render once more to restore display
   ctx.scene.remove(logoMesh)
+  ctx.renderer.render(ctx.scene, ctx.camera)
+
+  // Cleanup
   logoMesh.geometry.dispose()
     ; (logoMesh.material as MeshBasicMaterial).dispose()
 }

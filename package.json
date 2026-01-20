@@ -13,7 +13,7 @@
     "typecheck:app": "tsc -p tsconfig.app.json --noEmit",
     "typecheck:node": "tsc -p tsconfig.node.json --noEmit",
     "lint": "eslint .",
-    "dev:plugin:ui": "vite build --watch --config vite.plugin.config.ts",
+    "dev:plugin:ui": "vite build --watch --mode development --config vite.plugin.config.ts",
     "build:plugin:ui": "vite build --config vite.plugin.config.ts",
     "dev:plugin:code": "esbuild app/src/platform/index.ts --bundle --outfile=dist/code.js --format=iife --platform=browser --loader:.html=text --target=es2019 --watch",
     "build:plugin:code": "esbuild app/src/platform/index.ts --bundle --outfile=dist/code.js --format=iife --platform=browser --loader:.html=text --target=es2019",

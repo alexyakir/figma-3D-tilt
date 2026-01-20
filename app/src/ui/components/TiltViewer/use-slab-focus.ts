@@ -207,7 +207,6 @@ export function useSlabFocus({
   const [hoveredSlabId, setHoveredSlabId] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const focusOverlayMapRef = useRef<Map<string, Group>>(new Map())
-  const cameraAnimationRef = useRef<number | null>(null)
   const focusedSlabIdSet = useMemo(() => new Set(focusedSlabIds), [focusedSlabIds])
   const singleFocusedSlabId =
     focusedSlabIds.length === 1 ? focusedSlabIds[0] : null
@@ -338,12 +337,6 @@ export function useSlabFocus({
     const camera = three?.camera ?? null
     const controls = three?.controls ?? null
     if (!camera || !controls) return
-
-    // Cancel any ongoing camera animation
-    if (cameraAnimationRef.current !== null) {
-      cancelAnimationFrame(cameraAnimationRef.current)
-      cameraAnimationRef.current = null
-    }
 
     // Only animate when selecting a layer (not when deselecting)
     if (focusedSlabIds.length === 0) return
@@ -492,55 +485,8 @@ export function useSlabFocus({
       return
     }
 
-    // Capture starting pose for animation interpolation.
-    const startTarget = controls.target.clone()
-    const startCameraPos = camera.position.clone()
-
-    // Remove zoom limits during animation to allow close zoom
-    const savedMinDistance = controls.minDistance
-    cameraAuthority.mutateControls((controlsNow) => {
-      controlsNow.minDistance = 0
-    })
-
-    // Animation parameters
-    const ANIMATION_DURATION_MS = 600
-    const startedAt = performance.now()
-    // Reuse the captured start pose above (also used to preserve direction).
-
-    const easeInOut = (t: number) =>
-      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-
-    const tick = (now: number) => {
-      const elapsed = now - startedAt
-      const t = Math.min(1, elapsed / ANIMATION_DURATION_MS)
-      const e = easeInOut(t)
-
-      // Interpolate target first
-      const currentTarget = new Vector3().lerpVectors(startTarget, newTarget, e)
-
-      // Pure smooth interpolation - no arc, just buttery motion
-      const currentPos = new Vector3().lerpVectors(startCameraPos, newCameraPos, e)
-
-      cameraAuthority.setPose({ target: currentTarget, position: currentPos })
-
-      if (t < 1) {
-        cameraAnimationRef.current = requestAnimationFrame(tick)
-      } else {
-        cameraAnimationRef.current = null
-      }
-    }
-
-    cameraAnimationRef.current = requestAnimationFrame(tick)
-
-    return () => {
-      if (cameraAnimationRef.current !== null) {
-        cancelAnimationFrame(cameraAnimationRef.current)
-        cameraAnimationRef.current = null
-      }
-      cameraAuthority.mutateControls((controlsNow) => {
-        controlsNow.minDistance = savedMinDistance
-      })
-    }
+    // Use centralized animation with same-target detection (prevents jump on re-selection)
+    cameraAuthority.animateTo({ target: newTarget, position: newCameraPos }, 600)
   }, [
     focusedSlabIds,
     focusedSlabIdSet,

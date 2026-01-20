@@ -18,6 +18,8 @@ figma.showUI(ui, { width: 800, height: 600 })
 initializeSelectionListener()
 
 // Build fingerprinting for private beta testing
+// __BUILD_STAMP__ is injected by esbuild during stamped builds (see scripts/build-stamped.js)
+declare const __BUILD_STAMP__: string | undefined
 if (typeof __BUILD_STAMP__ !== "undefined") {
   console.log(`Build: ${__BUILD_STAMP__}`)
 }
