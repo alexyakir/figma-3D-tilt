@@ -122,7 +122,7 @@ export async function exportTopographyAsGLB(ctx: ExportContext): Promise<void> {
     exportGroup,
     (result) => {
       const blob = new Blob([result as ArrayBuffer], { type: "application/octet-stream" })
-      downloadBlob(blob, `topography-${Date.now()}.glb`)
+      downloadBlob(blob, `figma-3d-tilt-${Date.now()}.glb`)
 
       // Cleanup
       logoMesh.geometry.dispose()
@@ -172,7 +172,7 @@ export async function exportTopographyAsPNG(ctx: ExportContext): Promise<void> {
   const dataUrl = ctx.canvas.toDataURL("image/png")
   const link = document.createElement("a")
   link.href = dataUrl
-  link.download = `topography-${Date.now()}.png`
+  link.download = `figma-3d-tilt-${Date.now()}.png`
   link.click()
 
   // Restore original renderer settings

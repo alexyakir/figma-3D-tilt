@@ -69,7 +69,7 @@ export function createDevGUI(
             const url = URL.createObjectURL(blob)
             const link = document.createElement("a")
             link.href = url
-            link.download = `topography-${Date.now()}.glb`
+            link.download = `figma-3d-tilt-${Date.now()}.glb`
             link.click()
             URL.revokeObjectURL(url)
           },
