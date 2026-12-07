@@ -1,0 +1,23 @@
+.author-credit {
+  position: fixed;
+  top: 50%;
+  right: 10px;
+  transform: translateY(50%);
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  z-index: 40;
+
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--foreground);
+  }
+}

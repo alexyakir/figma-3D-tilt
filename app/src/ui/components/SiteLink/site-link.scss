@@ -1,0 +1,26 @@
+// The left edge's rail, mirroring the author credit on the right: same type,
+// same tone, reading up the same way, so the two read as one pair of margins
+// around the scene rather than two separate labels.
+.site-link {
+  position: fixed;
+  top: 50%;
+  left: 10px;
+  transform: translateY(50%);
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  z-index: 40;
+
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--foreground);
+  }
+}
