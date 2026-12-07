@@ -4,12 +4,14 @@ import "./next-tool-link.scss"
 // The one way out of this plugin, and into the next tool someone who has just
 // taken a file apart is likely to want. Shadow Stack is the other half of the
 // same question: this plugin shows where a layer stands, that one gives the
-// standing layers their shadows. The link carries this plugin's slug so the
-// far side knows who sent the reader.
+// standing layers their shadows.
+//
+// The rail says it the way one maker tells you about the other thing they
+// made, not the way a site sells you something. The link carries this plugin's
+// slug, which the far side can read because it lands on our own site.
 //
 // This is chrome, not a control: it hugs the iframe's edge rather than joining
-// the bar, so the bar stays a list of things you do to the scene. Shadow
-// Stack's plugin carries the same rail pointing back here, in the same words.
+// the bar, so the bar stays a list of things you do to the scene.
 const NEXT_TOOL_URL = "https://shadowstack.alexyakir.com/?utm_source=figma-3d-tilt"
 
 export function NextToolLink() {
@@ -28,7 +30,7 @@ export function NextToolLink() {
         window.open(NEXT_TOOL_URL, "_blank", "noopener")
       }}
     >
-      Shadow Stack — a system for your shadows
+      Try our new plugin, Shadow Stack
     </a>
   )
 }
