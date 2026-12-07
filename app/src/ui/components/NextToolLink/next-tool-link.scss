@@ -1,8 +1,10 @@
-.author-credit {
+// A quiet rail down the iframe's left edge, clear of the scene and the bar: a
+// margin around the work rather than a label on it.
+.next-tool-link {
   position: fixed;
   top: 50%;
-  right: 10px;
-  transform: translateY(50%);
+  left: 10px;
+  translate: 0 -50%;
   writing-mode: vertical-rl;
   rotate: 180deg;
   z-index: 40;
@@ -12,6 +14,7 @@
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--muted-foreground);
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
   user-select: none;

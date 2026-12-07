@@ -2,8 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { TiltViewer, type TiltViewerHandle } from "../TiltViewer" // Sibling in components
 import { ActionBar, type PluginViewState } from "../ActionBar" // Sibling in components
 import { ThemeToggle } from "../ThemeToggle" // Sibling in components
-import { AuthorCredit } from "../AuthorCredit" // Sibling in components
-import { SiteLink } from "../SiteLink" // Sibling in components
+import { NextToolLink } from "../NextToolLink" // Sibling in components
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon" // Up one level to utils
 import type { PluginNotification, PluginRequest } from "../../../shared/messages" // Up shared
 import type { FigmaLayer, FigmaLayerIconInfo } from "../../../shared/types/figma-layer" // Up shared
@@ -473,8 +472,7 @@ function App() {
     <div className={appKey}>
       <Toaster position="top-center" />
       <ThemeToggle />
-      <AuthorCredit />
-      <SiteLink />
+      <NextToolLink />
       <ActionBar
         pluginViewState={pluginViewState}
         currentIndicator={currentIndicator}
