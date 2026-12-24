@@ -24,6 +24,9 @@ import {
 } from "@/ui/components/shadcn/item";
 import { compKey } from "./comp-key";
 
+// Carries this plugin's slug, so the portfolio can tell who sent the reader.
+const PORTFOLIO_URL = "https://alexyakir.com/?utm_source=figma-3d-tilt";
+
 interface SettingsMenuProps {
   glassEnabled: boolean;
   onGlassEnabledChange: (enabled: boolean) => void;
@@ -133,6 +136,14 @@ export function SettingsMenu({
               </Select>
             </ItemActions>
           </Item>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {/* window.open, because a plain link may not leave Figma's iframe. */}
+        <DropdownMenuItem
+          onSelect={() => window.open(PORTFOLIO_URL, "_blank", "noopener")}
+          className="cursor-pointer justify-center text-xs text-muted-foreground"
+        >
+          Made by @alexyakir
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
