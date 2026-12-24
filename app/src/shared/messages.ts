@@ -74,6 +74,15 @@ export type GlassEnabledNotification = {
   }
 }
 
+/**
+ * Plugin → UI: Anonymous id kept in clientStorage, so one person counts once.
+ */
+export type PluginVisitorNotification = {
+  type: "plugin-visitor"
+  payload: {
+    visitorId: string
+  }
+}
 
 export type PluginNotification =
   | FigmaSelectionChangedNotification
@@ -82,6 +91,7 @@ export type PluginNotification =
   | ShatterResultNotification
   | HintsEnabledNotification
   | GlassEnabledNotification
+  | PluginVisitorNotification
 
 // ─── UI → Platform Requests ──────────────────────────────────────────────────
 

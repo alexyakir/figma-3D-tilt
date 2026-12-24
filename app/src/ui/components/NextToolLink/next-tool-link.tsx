@@ -1,3 +1,4 @@
+import { sendPluginEvent } from "../../analytics/plugin-analytics"
 import { compKey } from "./comp-key"
 import "./next-tool-link.scss"
 
@@ -27,6 +28,7 @@ export function NextToolLink() {
       // stays so the link is still a link — hoverable, readable, copyable.
       onClick={(event) => {
         event.preventDefault()
+        sendPluginEvent("designer_moving_on:next_tool_opened")
         window.open(NEXT_TOOL_URL, "_blank", "noopener")
       }}
     >

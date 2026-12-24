@@ -9,8 +9,9 @@
   "ui": "dist/ui.html",
   "networkAccess": {
     "allowedDomains": [
-      "none"
-    ]
+      "https://lumen.alexyakir.com"
+    ],
+    "reasoning": "Sends anonymous counts of how often the plugin's main actions are used. Nothing from your file is sent, and nothing is recorded."
   },
   "documentAccess": "dynamic-page"
 }

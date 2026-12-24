@@ -12,6 +12,7 @@ import {
   setTiltViewerRenderState,
   shatterFigmaLayer,
 } from "./figma-api/selection-manager"
+import { sendPluginVisitorToUI } from "./figma-api/plugin-visitor"
 
 figma.showUI(ui, { width: 800, height: 600 })
 
@@ -30,6 +31,7 @@ figma.ui.onmessage = async (pluginMessage: PluginRequest) => {
   }
 
   if (pluginMessage.type === "ui-ready") {
+    await sendPluginVisitorToUI()
     await handleUiReady()
     return
   }

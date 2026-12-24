@@ -5,6 +5,7 @@ import { ThemeToggle } from "../ThemeToggle" // Sibling in components
 import { NextToolLink } from "../NextToolLink" // Sibling in components
 import { getFigmaLayerIcons } from "../../utils/figma-layer-icon" // Up one level to utils
 import type { PluginNotification, PluginRequest } from "../../../shared/messages" // Up shared
+import { sendPluginEvent, sendPluginEventForRequest, startPluginAnalytics } from "../../analytics/plugin-analytics"
 import type { FigmaLayer, FigmaLayerIconInfo } from "../../../shared/types/figma-layer" // Up shared
 import { INTRO_HOLD_MS, INTRO_EXPAND_MS } from "../../../shared/constants"
 import { appKey } from "./app-key"
@@ -73,6 +74,7 @@ function App() {
       return
     }
     parent.postMessage({ pluginMessage }, "*")
+    sendPluginEventForRequest(pluginMessage)
   }, [])
 
   const handleHintsEnabledChange = useCallback((enabled: boolean) => {
@@ -257,6 +259,11 @@ function App() {
         return
       }
 
+      if (msg.type === "plugin-visitor") {
+        startPluginAnalytics(msg.payload.visitorId)
+        return
+      }
+
       if (msg.type === "hints-enabled") {
         setHintsEnabled(msg.payload.enabled)
         hintsLoadedRef.current = true
@@ -367,6 +374,7 @@ function App() {
     startSceneBuildProgressBarPercentAutofillUntilRealUpdates()
     setPluginViewState("loading")
     postToPlugin({ type: "compute-layers" })
+    sendPluginEvent("designer_tilting_layers:layers_tilted")
   }, [
     cancelSlabSpacingIntro,
     clearIntroStartTimeout,
@@ -505,6 +513,11 @@ function App() {
         skinEnabled={skinEnabled}
         onSkinEnabledChange={setSkinEnabled}
         onExport={(format) => {
+          sendPluginEvent(
+            format === "png"
+              ? "designer_tilting_layers:picture_exported"
+              : "designer_tilting_layers:model_exported"
+          )
           if (format === "png") {
             tiltViewerRef.current?.exportPNG()
           } else if (format === "glb") {
