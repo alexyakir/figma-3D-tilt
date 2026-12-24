@@ -31,7 +31,3 @@ pnpm build    # production build
 ```
 
 In Figma Desktop, choose **Plugins > Development > Import plugin from manifest** and pick `manifest.json`. The architecture is described in [CLAUDE.md](CLAUDE.md).
-
-## More
-
-Made by [Alex Yakir](https://alexyakir.com/), who also makes [Shadow Stack](https://shadowstack.alexyakir.com/), smooth shadows for Figma and CSS.
