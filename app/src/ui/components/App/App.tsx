@@ -374,6 +374,7 @@ function App() {
     startSceneBuildProgressBarPercentAutofillUntilRealUpdates()
     setPluginViewState("loading")
     postToPlugin({ type: "compute-layers" })
+    sendPluginEvent("designer_tilting_layers:layers_tilted")
   }, [
     cancelSlabSpacingIntro,
     clearIntroStartTimeout,

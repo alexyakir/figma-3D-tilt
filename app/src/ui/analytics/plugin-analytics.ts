@@ -49,8 +49,6 @@ export function sendPluginEvent(event: string, properties?: Record<string, strin
 
 export function sendPluginEventForRequest(request: PluginRequest) {
   switch (request.type) {
-    case "compute-layers":
-      return sendPluginEvent("designer_tilting_layers:layers_tilted")
     case "shatter-layer":
       return sendPluginEvent(
         request.payload.intent === "ungroup"
